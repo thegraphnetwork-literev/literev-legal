@@ -12,19 +12,28 @@ class Project(models.Model):
     query = models.CharField(max_length=4096)
     range_begin_date = models.DateField(default=datetime.date(1900, 1, 1))
     range_end_date = models.DateField(default=datetime.date(1900, 1, 1))
-    estimated_documents = models.IntegerField(default=0)
-    step = models.CharField(max_length=256, default="get_documents")
+    total_documents = models.IntegerField(default=0)
+    step = models.CharField(max_length=256, default="getting_documents")
+    step_number = models.IntegerField(default=0)
     is_finish = models.BooleanField(default=False)
     is_running = models.BooleanField(default=False)
+    best_dbcv = models.FloatField(default=0.0)
 
 
 class Document(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
+    decision_type = models.CharField(max_length=256, default="")
+    decision_date = models.DateField(
+        default=datetime.date(1900, 1, 1), null=True, blank=True
+    )  # Some docs have it as a None
+    procedure_type = models.CharField(max_length=256, default="")
+    descriptors = models.TextField(default="")
+    standards = models.CharField(max_length=256, default="")  # normes
+    result = models.CharField(max_length=256, default="")
     raw_document_id = models.CharField(max_length=256, default="")
     raw_document_text = models.TextField(default="")  # added for debugging
     preprocessed_document = models.TextField(default="")
     procedure_year = models.DateField(default=datetime.date(1900, 1, 1))
-    decision_date = models.DateField(default=datetime.date(1900, 1, 1))
 
 
 class Cluster(models.Model):
