@@ -142,8 +142,17 @@ USE_TZ = True
 
 # Static files settings
 STATIC_URL = "/static/"
-STATIC_ROOT = ROOT_DIR / "staticfiles"
-STATICFILES_DIRS = [ROOT_DIR / "src" / "static"]
+
+STATICFILES_DIRS = [
+    os.path.join(APPS_DIR, "static/"),
+]
+
+STATIC_ROOT = os.environ.get("STATIC_ROOT") or str(APPS_DIR / "staticfiles")
+
+STATICFILES_FINDERS = [
+    "django.contrib.staticfiles.finders.FileSystemFinder",
+    "django.contrib.staticfiles.finders.AppDirectoriesFinder",
+]
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
