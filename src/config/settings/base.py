@@ -288,31 +288,6 @@ DOWNLOAD_PDF_ARTICLE = False
 CACHE_DIR = Path(env("LITEREV_CACHE_DIR", default="/tmp/literev/cache"))
 CACHE_ACTIVE = env.bool("LITEREV_CACHE_ACTIVE", False)
 CACHE_EXPIRATION = 3600  # seconds
-# note: maybe in a future we could use something more robust
-#       but for now, it would good enough
-# CACHES = {
-#     "default": {
-#         "BACKEND": "diskcache.DjangoCache",
-#         "LOCATION": CACHE_DIR,
-#         # Django setting for default timeout of each key.
-#         "TIMEOUT": 300,
-#         "SHARDS": 8,
-#         # Timeout for each DjangoCache database transaction.
-#         "DATABASE_TIMEOUT": 0.010,  # 10 milliseconds
-#         "OPTIONS": {"size_limit": 2**30},  # 1 gigabyte
-#     },
-# }
-
-
-# REQUEST TIME INTERVAL
-COLLECTOR_REQUEST_TIME_INTERVAL = {
-    "pubmed": env.float("PUBMED_REQUEST_TIME_INTERVAL", 1),
-    "pmc": env.float("PUBMEDCENTRAL_REQUEST_TIME_INTERVAL", 1),  # TODO: review
-    "arxiv": env.float("ARXIV_REQUEST_TIME_INTERVAL", 0),
-    "biorxiv": env.float("BIORXIV_REQUEST_TIME_INTERVAL", 0),
-    "medrxiv": env.float("MEDRXIV_REQUEST_TIME_INTERVAL", 0),
-}
-
 
 # LOGGING
 

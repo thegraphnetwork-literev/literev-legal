@@ -17,12 +17,6 @@ from config.settings.base import ALLOWED_HOSTS
 DEBUG = True
 SECURE_SSL_REDIRECT = False
 
-ALLOWED_HOSTS.extend(
-    [
-        "legal.literev.com",
-    ]
-)
-
 # INSTALLED_APPS += [
 #     # https://django-debug-toolbar.readthedocs.io/en/latest/configuration.html#debug-toolbar-config
 #     "debug_toolbar",
