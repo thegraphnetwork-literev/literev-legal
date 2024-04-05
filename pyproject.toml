@@ -30,6 +30,8 @@ optuna = "^3.6.1"
 pacmap = "^0.7.2"
 bokeh = "^3.4.0"
 pandas = "^2.2.1"
+python-dotenv = "^1.0.1"
+scipy = "<=1.12.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.2"
