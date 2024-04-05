@@ -30,7 +30,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 os.environ["PYTHONWARNINGS"] = "default"
 
 env = environ.Env()
-env.read_env(str(ROOT_DIR / ".env"))
+# env.read_env(str(ROOT_DIR / ".env"))
 
 SERVICE_NAME = "literev"
 

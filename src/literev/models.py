@@ -22,18 +22,30 @@ class Project(models.Model):
 
 class Document(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
-    decision_type = models.CharField(max_length=256, default="")
+    decision_type = models.CharField(
+        max_length=256, default="", null=True, blank=True
+    )
     decision_date = models.DateField(
         default=datetime.date(1900, 1, 1), null=True, blank=True
     )  # Some docs have it as a None
     procedure_type = models.CharField(max_length=256, default="")
-    descriptors = models.TextField(default="")
-    standards = models.CharField(max_length=256, default="")  # normes
-    result = models.CharField(max_length=256, default="")
-    raw_document_id = models.CharField(max_length=256, default="")
-    raw_document_text = models.TextField(default="")  # added for debugging
-    preprocessed_document = models.TextField(default="")
-    procedure_year = models.DateField(default=datetime.date(1900, 1, 1))
+    descriptors = models.TextField(default="", null=True, blank=True)
+    standards = models.CharField(
+        max_length=256, default="", null=True, blank=True
+    )  # normes
+    result = models.CharField(
+        max_length=256, default="", null=True, blank=True
+    )
+    raw_document_id = models.CharField(
+        max_length=256, default="", null=True, blank=True
+    )
+    raw_document_text = models.TextField(
+        default="", null=True, blank=True
+    )  # added for debugging
+    preprocessed_document = models.TextField(default="", null=True, blank=True)
+    procedure_year = models.DateField(
+        default=datetime.date(1900, 1, 1), null=True, blank=True
+    )
 
 
 class Cluster(models.Model):
