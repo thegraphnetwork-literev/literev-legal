@@ -566,18 +566,19 @@ def back_process(project: Project) -> None:
             project.save()
             print("Success getting documents")
 
-    if project.step == "preprocessing":
-        back_preprocess_documents(project)
-        project.step = "clustering"
-        project.save()
+    # TODO: Fix bugs in the preprocessing step
+    # if project.step == "preprocessing":
+    #     back_preprocess_documents(project)
+    #     project.step = "clustering"
+    #     project.save()
 
-    # TODO: implement clustering
-    if project.step == "clustering":
-        back_clustering_documents(project)
-        project.step = ""
-        project.is_finish = True
-        project.is_running = False
-        project.save()
+    # # TODO: implement clustering
+    # if project.step == "clustering":
+    #     back_clustering_documents(project)
+    #     project.step = ""
+    #     project.is_finish = True
+    #     project.is_running = False
+    #     project.save()
 
 
 def launch_process(project: Project) -> bool:
