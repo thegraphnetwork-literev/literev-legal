@@ -1,5 +1,7 @@
 import concurrent.futures
 
+from literev.models import Project
+
 from .utils import (
     create_ngrams,
     create_stopwords,
@@ -48,10 +50,11 @@ def clean_corpus_mp(corpus: str, pk: int) -> tuple[str, int]:
 
 
 def preprocessing(
-    pk_list: list[int], corpuses: list[str]
+    project: Project, pk_list: list[int], corpuses: list[str]
 ) -> tuple[set[int], list[str]]:
     prepared_for_ngrams = []
     rejected_pk = set()
+
     print("starting preprocessing")
     print("documents: ", len(corpuses))
     for index, corpus in zip(pk_list, corpuses):
@@ -70,6 +73,8 @@ def preprocessing(
 
         prepared_for_ngrams.append(cleaned_corpus)
 
+        project.step_number += 1
+        project.save()
         print("preprocessed document index: ", index)
 
     print("starting trigrams")

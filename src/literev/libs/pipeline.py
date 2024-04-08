@@ -151,9 +151,8 @@ def back_preprocess_documents(project: Project) -> None:
     try:
         # using preprocessing_mpo from literev_core
         rejected_pk_documents, preprocessed_corpus_list = preprocessing(
-            document_pk_list, document_corpus_list
+            project, document_pk_list, document_corpus_list
         )
-
         print("rejected articles number ", len(rejected_pk_documents))
     except Exception as e:
         print("literev_core failed in preprocessing_mp")
@@ -491,13 +490,19 @@ def hover_with_keywords(
             pos_y = embedding_df[1][i]
 
             document = Document.objects.filter(pk=list_id[i])[0]
-            cluster_element, created = ClusterElement.objects.get_or_create(
+            ClusterElement.objects.get_or_create(
                 document=document,
                 cluster=cluster,
                 pos_x=pos_x,
                 pos_y=pos_y,
             )
-            cluster_element.save()
+            # cluster_element, created = ClusterElement.objects.get_or_create(
+            #     document=document,
+            #     cluster=cluster,
+            #     pos_x=pos_x,
+            #     pos_y=pos_y,
+            # )
+            # cluster_element.save()
 
         # After the clustering is done, we generate the topic description
         # TODO: Implement summary text use open AI functions
@@ -552,6 +557,10 @@ def back_clustering_documents(project: Project) -> None:
         print(e)
         return
 
+    print("success in clustering")
+
+
+def back_plotting_documents(project: Project) -> None:
     try:
         path = settings.TEMPORARY_DATA / f"{project.pk}_plot.html"
         div_path = settings.PLOT_DATA / f"{project.pk}_div.html"
@@ -564,7 +573,7 @@ def back_clustering_documents(project: Project) -> None:
         print(e)
         return
 
-    print("success in clustering")
+    print("Success creating plot")
 
 
 def back_process(project: Project) -> None:
@@ -574,18 +583,25 @@ def back_process(project: Project) -> None:
 
         if back_get_documents(project):
             project.step = "preprocessing"
+            project.step_number = 0
             project.save()
             print("Success getting documents")
 
-    # TODO: Fix bugs in the preprocessing step
     if project.step == "preprocessing":
         back_preprocess_documents(project)
         project.step = "clustering"
+        project.step_number = 0
         project.save()
 
     # TODO: implement clustering
     if project.step == "clustering":
         back_clustering_documents(project)
+        project.step_number = 0
+        project.step = "plotting"
+        project.save()
+
+    if project.step == "plotting":
+        back_plotting_documents(project)
         project.step = ""
         project.is_finish = True
         project.is_running = False

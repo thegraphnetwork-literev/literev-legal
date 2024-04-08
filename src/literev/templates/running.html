@@ -61,7 +61,7 @@
                 {{ project|created_documents }}
               </div>
               {% with percentage=project|created_percentage %}
-                <div class="pe-5 col-2 pt-2">
+                <div class="pe-5 col-2">
                   <div class="progress"
                        role="progressbar"
                        aria-label=""
@@ -81,20 +81,26 @@
                 {{ project|preprocessed_progress }}
               </div>
               {% with percentage=project|preprocessed_percentage %}
-                <div class="pe-5 col-2 pt-2">
-                  <div class="progress"
-                       role="progressbar"
-                       aria-label=""
-                       aria-valuenow="{{ percentage }}"
-                       aria-valuemin="0"
-                       aria-valuemax="100"
-                       style="height: 30px">
-                    <div class="progress-bar bg-warning fs-6"
-                         style="width: {{ percentage }}%">
-                      {{ percentage }}%
+                {% if percentage > 99 %}
+                  <div class="pe-5 col-2">
+                    Creating n grams
+                  </div>
+                {% else %}
+                  <div class="pe-5 col-2">
+                    <div class="progress"
+                         role="progressbar"
+                         aria-label=""
+                         aria-valuenow="{{ percentage }}"
+                         aria-valuemin="0"
+                         aria-valuemax="100"
+                         style="height: 30px">
+                      <div class="progress-bar bg-warning fs-6"
+                           style="width: {{ percentage }}%">
+                        {{ percentage }}%
+                      </div>
                     </div>
                   </div>
-                </div>
+                {% endif %}
               {% endwith %}
             {% elif project.step == "clustering" %}
               <div class="col-1">
