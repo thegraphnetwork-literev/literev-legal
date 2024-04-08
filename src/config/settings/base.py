@@ -30,8 +30,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 os.environ["PYTHONWARNINGS"] = "default"
 
 env = environ.Env()
-# TODO: Check if importing in this way is correct
-# env.read_env(str(ROOT_DIR / ".env"))
 
 SERVICE_NAME = "literev"
 
@@ -49,11 +47,11 @@ DOCKER_VOLUME_CONTAINER_PATH = Path(
 
 # define the repertory where there is aul temporary data
 TEMPORARY_DATA = DOCKER_VOLUME_CONTAINER_PATH / "data"
-os.makedirs(TEMPORARY_DATA, exist_ok=True)
 ARTICLE_DATA = DOCKER_VOLUME_CONTAINER_PATH / "articles"
-os.makedirs(ARTICLE_DATA, exist_ok=True)
 PLOT_DATA = DOCKER_VOLUME_CONTAINER_PATH / "plot"
-os.makedirs(PLOT_DATA, exist_ok=True)
+
+for dir in [TEMPORARY_DATA, ARTICLE_DATA, PLOT_DATA]:
+    os.makedirs(dir, exist_ok=True)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
