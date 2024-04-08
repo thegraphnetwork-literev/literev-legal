@@ -19,7 +19,7 @@ from django.conf import settings
 from literev.libs.collectors import ElasticSearchCollector, MetaData
 from literev.models import Cluster, ClusterElement, Document, Project
 from literev_core.clustering import cluster
-from literev_core.preprocessing import preprocessing_mp
+from literev_core.preprocessing import preprocessing
 
 thread_dict = dict()
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
@@ -133,32 +133,45 @@ def back_preprocess_documents(project: Project) -> None:
     documents = Document.objects.filter(project=project)
     document_pk_list = []
     document_corpus_list = []
-    for document in documents:
-        if document.preprocessed_document != "":
-            document.project = project
-            document.save()
-        else:
-            document_pk_list.append(document.pk)
-            document_corpus_list.append(document.raw_document_text)
-    # document_pk_list = [document.pk for document in documents]
-    # document_corpus_list = [
-    #     document.raw_document_text for document in documents
-    # ]
+    print("getting documents from database")
+
+    # Getting all documents with no emtpy document_text field
+    document_pk_list = [
+        document.pk for document in documents if document.raw_document_text
+    ]
+    document_corpus_list = [
+        document.raw_document_text
+        for document in documents
+        if document.raw_document_text
+    ]
+
+    print("got documents")
+    # TODO use cache articles
 
     try:
         # using preprocessing_mpo from literev_core
-        preprocessed_corpus_list = preprocessing_mp(document_corpus_list)
+        rejected_pk_documents, preprocessed_corpus_list = preprocessing(
+            document_pk_list, document_corpus_list
+        )
 
+        print("rejected articles number ", len(rejected_pk_documents))
     except Exception as e:
         print("literev_core failed in preprocessing_mp")
         print(e)
         return
 
-    for pk, pp_corpus in zip(document_pk_list, preprocessed_corpus_list):
+    new_document_pk_list = []
+
+    for pk in document_pk_list:
+        if pk not in rejected_pk_documents:
+            new_document_pk_list.append(pk)
+
+    for pk, pp_corpus in zip(new_document_pk_list, preprocessed_corpus_list):
         try:
             update_pp_document(pk, pp_corpus)
+
         except Exception as e:
-            print("Adding preprocessed document failed. Doc id:", id)
+            print("Adding preprocessed document failed. Doc id:", pk)
             print(e)
 
 
@@ -567,18 +580,18 @@ def back_process(project: Project) -> None:
             print("Success getting documents")
 
     # TODO: Fix bugs in the preprocessing step
-    # if project.step == "preprocessing":
-    #     back_preprocess_documents(project)
-    #     project.step = "clustering"
-    #     project.save()
+    if project.step == "preprocessing":
+        back_preprocess_documents(project)
+        project.step = "clustering"
+        project.save()
 
-    # # TODO: implement clustering
-    # if project.step == "clustering":
-    #     back_clustering_documents(project)
-    #     project.step = ""
-    #     project.is_finish = True
-    #     project.is_running = False
-    #     project.save()
+    # TODO: implement clustering
+    if project.step == "clustering":
+        back_clustering_documents(project)
+        project.step = ""
+        project.is_finish = True
+        project.is_running = False
+        project.save()
 
 
 def launch_process(project: Project) -> bool:

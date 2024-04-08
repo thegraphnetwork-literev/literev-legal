@@ -1,4 +1,4 @@
-import concurrent
+import concurrent.futures._base
 
 from .utils import (
     create_ngrams,
@@ -7,7 +7,6 @@ from .utils import (
     lemmatization,
     pre_processing,
     remove_common_and_unique,
-    remove_empty,
     remove_words,
     sentences_to_words,
 )
@@ -47,37 +46,52 @@ def clean_corpus_mp(corpus: str, index: int) -> tuple[str, int]:
     return corpus_without_stopwords, index
 
 
-def preprocessing(corpuses: list[str]) -> list[str]:
+def preprocessing(
+    pk_list: list[int], corpuses: list[str]
+) -> tuple[set[int], list[str]]:
     prepared_for_ngrams = []
-    for index, corpus in enumerate(corpuses):
-        print(f"Preprocessing corpus: {index}")
+    rejected_pk = set()
+    print("starting preprocessing")
+    print("documents: ", len(corpuses))
+    for index, corpus in zip(pk_list, corpuses):
+        print("Processing document:", index)
         if not define_languages(corpus):
             print("discarting, not french: ", index)
+            rejected_pk.add(index)
             continue
 
         cleaned_corpus = clean_corpus(corpus)
 
         if not cleaned_corpus:
             print("discarting, emtpy after removing stopwords: ", index)
+            rejected_pk.add(index)
             continue
 
         prepared_for_ngrams.append(cleaned_corpus)
 
+        print("preprocessed document index: ", index)
+
+    print("starting trigrams")
+
     list_trigrams = create_ngrams(prepared_for_ngrams)
 
+    print("trigrams have been generated")
     # remove common and unique
 
+    print("removing common an unique")
     corpuses_wo_common_and_unique = remove_common_and_unique(list_trigrams)
 
+    # moved to the clustering
     # clean empty corpus
-    preprocessed_corpus = remove_empty(corpuses_wo_common_and_unique)
+    # preprocessed_corpus = remove_empty(corpuses_wo_common_and_unique)
 
-    return preprocessed_corpus
+    return rejected_pk, corpuses_wo_common_and_unique  # preprocessed_corpus
 
 
 def preprocessing_mp(corpuses: list[str]) -> list[str]:
     prepared_for_ngrams_dict = dict()
     prepared_for_ngrams = []
+    print("mp started")
     with concurrent.futures.ProcessPoolExecutor() as executor:
         futures = [
             executor.submit(clean_corpus_mp, corpus, index)
