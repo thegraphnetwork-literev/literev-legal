@@ -132,6 +132,9 @@
             <div class="text-center col-2">
               <div class="row gap-2 gap-lg-1 justify-content-xl-center">
                 <div class="col-sm-12 col-xxl-4">
+                  <input type="hidden"
+                         name="project_id"
+                         value="{{ project.id }}" />
                   <button type="submit"
                           name="submit"
                           value="restart"
@@ -141,17 +144,12 @@
                 </div>
 
                 <!-- Button trigger modal -->
-                <div class="ms-2 col-sm-12 col-xxl-4">
-                  <input type="hidden"
-                         name="project_id"
-                         value="{{ project.id }}" />
-                  <button type="submit"
-                          name="submit"
-                          value="delete"
-                          class="btn btn-danger text-white">
+                <!-- <div class="ms-2 col-sm-12 col-xxl-4">
+                  <input type="hidden" name="project_id" value="{{ project.id }}" />
+                  <button type="submit" name="submit" value="delete" class="btn btn-danger text-white">
                     <i class="fa-regular fa-trash-can"></i>
                   </button>
-                </div>
+</div> -->
 
               </div>
             </div>

@@ -44,11 +44,15 @@ DOCKER_VOLUME_CONTAINER_PATH = Path(
     env("DOCKER_VOLUME_CONTAINER_PATH", default="/tmp/literev/files")
 )
 
+# TEMP_DATA = ROOT_DIR / "tmp"
+
 # define the repertory where there is aul temporary data
 TEMPORARY_DATA = DOCKER_VOLUME_CONTAINER_PATH / "data"
+os.makedirs(TEMPORARY_DATA, exist_ok=True)
 ARTICLE_DATA = DOCKER_VOLUME_CONTAINER_PATH / "articles"
 os.makedirs(ARTICLE_DATA, exist_ok=True)
 PLOT_DATA = DOCKER_VOLUME_CONTAINER_PATH / "plot"
+os.makedirs(PLOT_DATA, exist_ok=True)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
@@ -341,5 +345,3 @@ ES_USERNAME = os.environ.get(
 ES_PASSWORD = os.environ.get(
     "ES_PASSWORD", default=""
 )  # Elastic Search password
-
-TEMP_DATA = ROOT_DIR / "tmp"

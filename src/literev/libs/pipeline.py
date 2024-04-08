@@ -553,11 +553,9 @@ def back_clustering_documents(project: Project) -> None:
         return
 
     try:
-        path = settings.TEMP_DATA / "html" / f"{project.pk}_plot.html"
-        div_path = settings.TEMP_DATA / "plot" / f"{project.pk}_div.html"
-        script_path = (
-            settings.TEMP_DATA / "script" / f"{project.pk}_script.html"
-        )
+        path = settings.TEMPORARY_DATA / f"{project.pk}_plot.html"
+        div_path = settings.PLOT_DATA / f"{project.pk}_div.html"
+        script_path = settings.PLOT_DATA / f"{project.pk}_script.html"
 
         scatter_with_hover(project, path, div_path, script_path)
 
