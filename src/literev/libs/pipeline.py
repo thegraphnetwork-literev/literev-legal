@@ -496,6 +496,7 @@ def hover_with_keywords(
                 pos_x=pos_x,
                 pos_y=pos_y,
             )
+            # TODO: Review the code and uses of the returned variables
             # cluster_element, created = ClusterElement.objects.get_or_create(
             #     document=document,
             #     cluster=cluster,

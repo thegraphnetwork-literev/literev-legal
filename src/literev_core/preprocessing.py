@@ -87,8 +87,7 @@ def preprocessing(
     print("removing common an unique")
     corpuses_wo_common_and_unique = remove_common_and_unique(list_trigrams)
 
-    # moved to the clustering
-    # clean empty corpus
+    # The web app is removing empty corpuses before clustering
     # preprocessed_corpus = remove_empty(corpuses_wo_common_and_unique)
 
     return rejected_pk, corpuses_wo_common_and_unique  # preprocessed_corpus
@@ -128,6 +127,7 @@ def preprocessing_mp(pk_list: list[int], corpuses: list[str]) -> list[str]:
 
     corpuses_wo_common_and_unique = remove_common_and_unique(list_trigrams)
 
+    # The web app is removing empty corpuses before clustering
     # preprocessed_corpuses = remove_empty(corpuses_wo_common_and_unique)
 
     return rejected, corpuses_wo_common_and_unique  # preprocessed_corpuses

@@ -30,6 +30,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 os.environ["PYTHONWARNINGS"] = "default"
 
 env = environ.Env()
+# TODO: Check if importing in this way is correct
 # env.read_env(str(ROOT_DIR / ".env"))
 
 SERVICE_NAME = "literev"
