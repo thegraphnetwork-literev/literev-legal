@@ -85,8 +85,10 @@ jobs:
     #   if: ${{ success() || failure() }}
     #   run: makim tests.lint
     
-    - name: Clean-up
-      run: makim clean.all
+    - name: Clean-up and Setup
+      run: |
+        makim clean.all
+        makim containers.host-setup
 
     - name: Remove old database
       run: sugar down --options --volumes || true
