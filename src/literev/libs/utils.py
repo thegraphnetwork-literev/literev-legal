@@ -16,3 +16,15 @@ def get_number_documents(
         print(e)
 
     return result
+
+
+def count_all_corpus():
+    es_collector = ElasticSearchCollector()
+    result = 0
+    try:
+        result += es_collector.count_all_corpus()
+    except Exception as e:
+        print("getting all documents")
+        print(e)
+
+    return result

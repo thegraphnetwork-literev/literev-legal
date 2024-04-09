@@ -143,3 +143,11 @@ class ElasticSearchCollector:
     def create_document_from_metadata(self, metadata: MetaData) -> None:
         """Create document from metadata."""
         pass
+
+    def count_all_corpus(self):
+        """Counts total number of articles for a given query."""
+        es_query = {"query": {"match_all": {}}}
+
+        response = self.es.count(index=self.ES_INDEX_NAME, body=es_query)
+
+        return int(response["count"])
