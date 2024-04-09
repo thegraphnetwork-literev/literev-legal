@@ -341,7 +341,7 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
                 status=HTTPStatus.NOT_FOUND,
             )
 
-        summary_text = nlp_topic_description(cluster)
+        summary_text = ""  # nlp_topic_description(cluster)
 
         if not summary_text:
             # in case the openai service is still not

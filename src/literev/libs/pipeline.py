@@ -306,7 +306,7 @@ def scatter_with_hover(
 
     clusters_point = ClusterElement.objects.filter(cluster__project=project)
     n_cluster = Cluster.objects.filter(project=project).count()
-    cluster_number = list(range(1, n_cluster + 1))
+    ## cluster_number = list(range(1, n_cluster + 1))
 
     for point in clusters_point:
         config["x"].append(point.pos_x)
