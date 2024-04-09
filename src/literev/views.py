@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 
+from http import HTTPStatus
 from typing import Any, Optional
 
 from django.conf import settings
@@ -10,6 +11,8 @@ from django.shortcuts import redirect, render
 from django.views.generic import TemplateView
 
 from literev.forms import SearchForm
+
+# from literev.libs.nlp import nlp_topic_description
 from literev.libs.pipeline import (
     get_color_map,
     launch_process,
@@ -307,3 +310,60 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     #         context["filters"] = ""
 
     return render(request, "previousgraph.html", context)
+
+
+def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
+    """Generate a cluster topic summary text by calling openAI API"""
+
+    # check if the request is ajax
+    is_ajax = request.headers.get("X-Requested-With", None) == "XMLHttpRequest"
+
+    # fails if request is not ajax
+    if not is_ajax:
+        return JsonResponse(
+            {
+                "message": (
+                    "Invalid Request. X-Requested-With header "
+                    "not found or not equal to XMLHttpRequest"
+                )
+            },
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    # resolves POST requests only
+    if request.method == "POST":
+        # try to get cluster object
+        try:
+            cluster = Cluster.objects.get(pk=cluster_id)
+        except Cluster.DoesNotExist:
+            return JsonResponse(
+                {"message": f"Cluster with id={cluster_id} does not exist"},
+                status=HTTPStatus.NOT_FOUND,
+            )
+
+        summary_text = nlp_topic_description(cluster)
+
+        if not summary_text:
+            # in case the openai service is still not
+            # working and returning an empty string
+            return JsonResponse(
+                {
+                    "message": "Service Unavailable",
+                    "content": "It seems the service is still not available. Please, try again later.",
+                },
+                status=HTTPStatus.SERVICE_UNAVAILABLE,
+            )
+        else:
+            # update cluster summary text
+            cluster.summary = summary_text
+            cluster.save()
+            return JsonResponse(
+                {"message": "Success. Created.", "content": summary_text},
+                status=HTTPStatus.CREATED,
+            )
+    else:
+        # fails if request http method is not POST
+        return JsonResponse(
+            {"message": "Invalid Request. Http method should be POST"},
+            status=HTTPStatus.BAD_REQUEST,
+        )

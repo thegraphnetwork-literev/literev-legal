@@ -305,6 +305,8 @@ def scatter_with_hover(
     # config["url_link"] = []
 
     clusters_point = ClusterElement.objects.filter(cluster__project=project)
+    n_cluster = Cluster.objects.filter(project=project).count()
+    cluster_number = list(range(1, n_cluster + 1))
 
     for point in clusters_point:
         config["x"].append(point.pos_x)
@@ -496,6 +498,10 @@ def hover_with_keywords(
                 pos_x=pos_x,
                 pos_y=pos_y,
             )
+<<<<<<< HEAD
+=======
+
+>>>>>>> b8b44f4 (add generate button in plot page)
             # TODO: Review the code and uses of the returned variables
             # cluster_element, created = ClusterElement.objects.get_or_create(
             #     document=document,
