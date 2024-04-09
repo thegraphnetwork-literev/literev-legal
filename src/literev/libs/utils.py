@@ -1,6 +1,8 @@
 import datetime
 
 from literev.libs.collectors import ElasticSearchCollector
+from literev.libs.pipeline import launch_process
+from literev.models import Project
 
 
 def get_number_documents(
@@ -28,3 +30,21 @@ def count_all_corpus():
         print(e)
 
     return result
+
+
+def process_all_documents():
+    total_documents = count_all_corpus()
+
+    project = Project.objects.create(
+        name="Process all corpus",
+        creation_date=datetime.datetime.now(),
+        query="#PROCESS-ALL-CORPUS-LITEREV-00",
+        total_documents=total_documents,
+    )
+
+    if launch_process(project):
+        print("Starting processing the whole corpus")
+    else:
+        print("error trying to process the whole corpus")
+
+    return

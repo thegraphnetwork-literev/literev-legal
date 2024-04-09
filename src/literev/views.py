@@ -18,7 +18,11 @@ from literev.libs.pipeline import (
     launch_process,
     running_restart,
 )
-from literev.libs.utils import count_all_corpus, get_number_documents
+from literev.libs.utils import (
+    count_all_corpus,
+    get_number_documents,
+    process_all_documents,
+)
 from literev.models import (
     Cluster,
     ClusterElement,
@@ -173,8 +177,11 @@ def search(request: HttpRequest) -> HttpResponse:
             print("counting all corpus")
             print(result_all)
             print()
-            # print('running all corpus') # process_all_corpus()
-            # print('')
+
+        elif query_text == "#PROCESS-ALL-CORPUS-LITEREV-00":
+            process_all_documents()
+            print("processing all corpus")
+
         else:
             context = search_search(request, context)
 

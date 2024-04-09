@@ -102,9 +102,15 @@ def back_get_documents(project: Project) -> bool:
     es_collector = ElasticSearchCollector()
 
     try:
-        documents_list = es_collector.collect_documents(
-            project.query, project.range_begin_date, project.range_end_date
-        )
+        # Just to get all documents
+        print(project.query)
+        print(project.query == "#PROCESS-ALL-CORPUS-LITEREV-00")
+        if project.query == "#PROCESS-ALL-CORPUS-LITEREV-00":
+            documents_list = es_collector.collect_all_documents()
+        else:
+            documents_list = es_collector.collect_documents(
+                project.query, project.range_begin_date, project.range_end_date
+            )
 
     except Exception as e:
         print("ElasticSearchCollector Failed")
