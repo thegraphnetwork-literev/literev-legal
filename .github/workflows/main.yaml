@@ -56,7 +56,7 @@ jobs:
       with:
         miniconda-version: "latest"
         mamba-version: "*"
-        environment-file: conda/environment.yaml
+        environment-file: conda/base.yaml
         channels: conda-forge,nodefaults
         activate-environment: literev-legal
         use-mamba: true
