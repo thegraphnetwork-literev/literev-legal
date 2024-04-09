@@ -232,11 +232,8 @@ def optimization(
             f"postgresql://{db['USER']}:{db['PASSWORD']}@"
             f"{db['HOST']}:{db['PORT']}/{db['NAME']}"
         )
-    elif "sqlite" in db["ENGINE"]:
-        storage = db["NAME"]
     else:
-        raise Exception(f"Database source {db['ENGINE']} not recognized.")
-
+        raise Exception(f"Unsupported database engine: {db['ENGINE']}")
     try:
         objective = Objective(tf_idf, project)
     except Exception as e:
