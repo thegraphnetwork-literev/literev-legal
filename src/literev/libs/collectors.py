@@ -138,7 +138,7 @@ class ElasticSearchCollector:
         self, document: dict[str, str]
     ) -> MetaData | None:
         """
-        Extracts metadata from a source document and creates a `MetaData` instance.
+        Extract metadata from a source document and creates a `MetaData` instance.
 
         This function parses a dictionary representing a document and extracts various
         pieces of metadata. If the document contains text, it creates a `MetaData`

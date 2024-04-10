@@ -1,6 +1,7 @@
-import datetime
+import datetime as dt
 import logging
 
+from datetime import datetime
 from pathlib import Path
 from threading import Thread
 from typing import Optional, Sequence, Union, cast
@@ -89,46 +90,48 @@ def running_restart(project_id: str) -> None:
     return
 
 
-def transform_value(value: str, target_type: type = str) -> type:
+def convert_to_target_type(
+    value: str, target_type: type = str
+) -> str | int | datetime:
     """
-    Transform the given value to the specified target type, with special handling for None values.
+    Convert the given value to the specified target type, handling `None` values appropriately.
 
-    Transforms the given value to the specified target type, providing a default value
-    for `None` according to the target type. This is useful for ensuring that data
-    conforms to the expected type in Django model fields, especially when handling
-    potentially nullable fields in database operations.
+    This function ensures data conforms to the expected type in Django model fields,
+    especially when dealing with potentially nullable fields in database operations.
 
     Parameters
     ----------
-    value : string
-        The value to be transformed. Can be any type including `None`.
+    value : str
+        The value to be converted. Can be a string representation of any type including `None`.
     target_type : type, optional
-        The target data type to which the value should be converted. Default is `str`.
-        Supported types include `str`, `list`, and `dict` for typical use cases.
+        The target data type to which the value should be converted. Supports `str`, `int`,
+        and `datetime`. Default is `str`.
 
     Returns
     -------
-    target_type
+    str | int | datetime
         The value converted to the target type. If the original value is `None`,
         returns a default value appropriate for the specified `target_type`: an
-        empty string (`""`) for `str`, an empty list (`[]`) for `list`, and an
-        empty dictionary (`{}`) for `dict`.
+        empty string for `str`, `0` for `int`, and the current datetime for `datetime`.
     """
 
-    if value is None:
+    if value is None or value == "":
         if target_type == str:
             return ""
-        elif target_type == list:
-            return []
-        elif target_type == dict:
-            return {}
+        elif target_type == int:
+            return 0
+        elif target_type == datetime:
+            return datetime.now()
     else:
-        return target_type(value)
+        if target_type == datetime:
+            return datetime.strptime(value, "%Y-%m-%d")
+        else:
+            return target_type(value)
 
 
 def create_document_db(project: Project, document: MetaData) -> None:
     """
-    Creates and saves a document object in the database.
+    Create and save a document object in the database.
 
     This function takes a project instance and a MetaData instance containing document
     metadata. It transforms the metadata values to ensure they are stored correctly in the
@@ -150,14 +153,14 @@ def create_document_db(project: Project, document: MetaData) -> None:
 
     Document.objects.create(
         project=project,
-        raw_document_id=transform_value(document.doc_id),
-        raw_document_text=transform_value(document.document_text),
+        raw_document_id=convert_to_target_type(document.doc_id),
+        raw_document_text=convert_to_target_type(document.document_text),
         decision_date=document.decision_date,
-        decision_type=transform_value(document.decision_type),
-        procedure_type=transform_value(document.procedure_type),
-        descriptors=transform_value(document.descriptors),
-        standards=transform_value(document.standards),
-        result=transform_value(document.result),
+        decision_type=convert_to_target_type(document.decision_type),
+        procedure_type=convert_to_target_type(document.procedure_type),
+        descriptors=convert_to_target_type(document.descriptors),
+        standards=convert_to_target_type(document.standards),
+        result=convert_to_target_type(document.result),
     )
 
 
@@ -358,9 +361,7 @@ def scatter_with_hover(
             tools=["box_zoom", "reset", "tap"],
         )
 
-    config: dict[str, list[Optional[Union[float, str, datetime.date]]]] = (
-        dict()
-    )
+    config: dict[str, list[Optional[Union[float, str, dt.date]]]] = dict()
     config["x"] = []
     config["y"] = []
     config["procedure_type"] = []
