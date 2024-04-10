@@ -89,17 +89,41 @@ def running_restart(project_id: str) -> None:
     return
 
 
+def transform_value(value, target_type=str):
+    """
+    Transforms the given value to the specified target type. Provides default
+    values for specific types if the value is None.
+
+    Args:
+        value: The value to transform.
+        target_type: The type to transform the value into. Defaults to str.
+
+    Returns:
+        The transformed value.
+    """
+    if value is None:
+        if target_type == str:
+            return ""
+        elif target_type == list:
+            return []
+        elif target_type == dict:
+            return {}
+
+    return value
+
+
+# Use the transform_value function in your create_document_db function
 def create_document_db(project: Project, document: MetaData) -> None:
     Document.objects.create(
         project=project,
-        raw_document_id=document.doc_id,
-        raw_document_text=document.document_text,
-        decision_date=document.decision_date,
-        decision_type=document.decision_type,
-        procedure_type=document.procedure_type,
-        descriptors=document.descriptors,
-        standards=document.standards,
-        result=document.result,
+        raw_document_id=transform_value(document.doc_id),
+        raw_document_text=transform_value(document.document_text),
+        decision_date=document.decision_date,  # Assuming decision_date handling is different
+        decision_type=transform_value(document.decision_type),
+        procedure_type=transform_value(document.procedure_type),
+        descriptors=transform_value(document.descriptors),
+        standards=transform_value(document.standards),
+        result=transform_value(document.result),
     )
 
 
