@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 
 from dataclasses import dataclass
 from typing import cast
@@ -55,7 +56,7 @@ class ElasticSearchCollector:
             if metadata:
                 result.append(metadata)
             else:
-                print(
+                logging.warning(
                     f"This document does not have document_text field: {doc}"
                 )
 
@@ -168,7 +169,7 @@ class ElasticSearchCollector:
             if metadata:
                 result.append(metadata)
             else:
-                print(
+                logging.warning(
                     f"This document does not have document_text field: {doc}"
                 )
 

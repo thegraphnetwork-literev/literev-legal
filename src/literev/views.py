@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import datetime
+import logging
+
+logging.basicConfig(level=logging.INFO)
 
 from http import HTTPStatus
 from typing import Any, Optional
@@ -57,7 +60,6 @@ def search_search(
     context["search_form"] = search_form
 
     if search_form.is_valid():
-        print("valid form")
         project_name = search_form.cleaned_data["project_name"]
         query = search_form.cleaned_data["query"]
         range_begin_date = search_form.cleaned_data["range_begin_date"]
@@ -77,7 +79,7 @@ def search_search(
             "range_end_date": range_end_date.strftime("%Y/%m/%d"),
             "total_documents": total_documents,
         }
-        print("updatin request session")
+        logging.info("updating request session")
         # update context variables
         context.update(new_data)
         # save in request session the data
@@ -131,7 +133,6 @@ def search_evaluate(
     context["search_form"] = search_form
 
     if search_form.is_valid():
-        print("evaluate valid form")
         # project_name = search_form.cleaned_data["project_name"]
         query = search_form.cleaned_data["query"]
         range_begin_date = search_form.cleaned_data["range_begin_date"]
@@ -147,7 +148,7 @@ def search_evaluate(
 
 
 def search(request: HttpRequest) -> HttpResponse:
-    print("executing the search function")
+    logging.info("executing the search function")
     context: dict[str, Any] = dict()
 
     # Actual form
@@ -169,18 +170,17 @@ def search(request: HttpRequest) -> HttpResponse:
     submit = request.POST["submit"]
 
     if submit == "search":
-        print("search search")
+        logging.info("search search")
         query_text = SearchForm(request.POST)["query"].value()
-        print(query_text)
+        logging.info(query_text)
         if query_text == "#COUNT-ALL-CORPUS-LITEREV-00":
             result_all = count_all_corpus()
-            print("counting all corpus")
-            print(result_all)
-            print()
+            logging.info("counting all corpus")
+            logging.info(result_all)
 
         elif query_text == "#PROCESS-ALL-CORPUS-LITEREV-00":
             process_all_documents()
-            print("processing all corpus")
+            logging.info("processing all corpus")
 
         else:
             context = search_search(request, context)
@@ -189,7 +189,7 @@ def search(request: HttpRequest) -> HttpResponse:
         # TODO: Implement this
         # return to the saved variables from
         # request session
-        print("search evaluate")
+        logging.info("search evaluate")
         context = search_evaluate(request, context)
 
     elif submit == "continue":
@@ -215,7 +215,8 @@ def running(request: HttpRequest) -> HttpResponse:
             pass
 
         if submit == "restart":
-            print(request.POST)
+            logging.info("Restarting project")
+            logging.info(request.POST)
             project_id = request.POST["project_id"]
             running_restart(project_id)
 

@@ -1,4 +1,5 @@
 import datetime
+import logging
 
 from literev.libs.collectors import ElasticSearchCollector
 from literev.libs.pipeline import launch_process
@@ -15,7 +16,7 @@ def get_number_documents(
             query, range_begin_date, range_end_date
         )
     except Exception as e:
-        print(e)
+        logging.warning(e)
 
     return result
 
@@ -23,11 +24,13 @@ def get_number_documents(
 def count_all_corpus():
     es_collector = ElasticSearchCollector()
     result = 0
+    # fetch the total documents from elastic search
+    # It could happen that ES is not working at the moment
     try:
         result += es_collector.count_all_corpus()
     except Exception as e:
-        print("getting all documents")
-        print(e)
+        logging.warning("ElasticSearch Error in counting all documents")
+        logging.warning(e)
 
     return result
 
@@ -43,8 +46,8 @@ def process_all_documents():
     )
 
     if launch_process(project):
-        print("Starting processing the whole corpus")
+        logging.info("Starting processing the whole corpus")
     else:
-        print("error trying to process the whole corpus")
+        logging.warning("error trying to process the whole corpus")
 
     return
