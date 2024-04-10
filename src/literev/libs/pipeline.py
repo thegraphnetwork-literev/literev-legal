@@ -89,18 +89,32 @@ def running_restart(project_id: str) -> None:
     return
 
 
-def transform_value(value, target_type=str):
+def transform_value(value: str, target_type: type = str) -> type:
     """
-    Transforms the given value to the specified target type. Provides default
-    values for specific types if the value is None.
+    Transform the given value to the specified target type, with special handling for None values.
 
-    Args:
-        value: The value to transform.
-        target_type: The type to transform the value into. Defaults to str.
+    Transforms the given value to the specified target type, providing a default value
+    for `None` according to the target type. This is useful for ensuring that data
+    conforms to the expected type in Django model fields, especially when handling
+    potentially nullable fields in database operations.
 
-    Returns:
-        The transformed value.
+    Parameters
+    ----------
+    value : string
+        The value to be transformed. Can be any type including `None`.
+    target_type : type, optional
+        The target data type to which the value should be converted. Default is `str`.
+        Supported types include `str`, `list`, and `dict` for typical use cases.
+
+    Returns
+    -------
+    target_type
+        The value converted to the target type. If the original value is `None`,
+        returns a default value appropriate for the specified `target_type`: an
+        empty string (`""`) for `str`, an empty list (`[]`) for `list`, and an
+        empty dictionary (`{}`) for `dict`.
     """
+
     if value is None:
         if target_type == str:
             return ""
@@ -108,17 +122,37 @@ def transform_value(value, target_type=str):
             return []
         elif target_type == dict:
             return {}
+    else:
+        return target_type(value)
 
-    return value
 
-
-# Use the transform_value function in your create_document_db function
 def create_document_db(project: Project, document: MetaData) -> None:
+    """
+    Creates and saves a document object in the database.
+
+    This function takes a project instance and a MetaData instance containing document
+    metadata. It transforms the metadata values to ensure they are stored correctly in the
+    database, particularly converting None values to empty strings where necessary, and then
+    creates a new Document object in the database.
+
+    Parameters
+    ----------
+    project : Project
+        The project instance to which the document belongs.
+    document : MetaData
+        The MetaData instance containing the document's metadata.
+
+    Returns
+    -------
+    None
+
+    """
+
     Document.objects.create(
         project=project,
         raw_document_id=transform_value(document.doc_id),
         raw_document_text=transform_value(document.document_text),
-        decision_date=document.decision_date,  # Assuming decision_date handling is different
+        decision_date=document.decision_date,
         decision_type=transform_value(document.decision_type),
         procedure_type=transform_value(document.procedure_type),
         descriptors=transform_value(document.descriptors),
@@ -334,10 +368,8 @@ def scatter_with_hover(
     config["decision_date"] = []
     config["descriptors"] = []
     config["topic"] = []
-    # config["summary"] = []
     config["standards"] = []
     config["result"] = []
-    # config["url_link"] = []
 
     clusters_point = ClusterElement.objects.filter(cluster__project=project)
     # TODO: Initial code to plot cluster numbering
