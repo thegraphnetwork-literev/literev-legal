@@ -95,6 +95,10 @@ def create_document_db(project: Project, document: MetaData) -> None:
         raw_document_id=document.doc_id,
         raw_document_text=document.document_text,
         decision_date=document.decision_date,
+        decision_type=document.decision_type,
+        procedure_type=document.procedure_type,
+        descriptors=document.descriptors,
+        standards=document.standards,
         result=document.result,
     )
 
@@ -301,12 +305,13 @@ def scatter_with_hover(
     )
     config["x"] = []
     config["y"] = []
-    # config["decision_type"] = []
+    config["procedure_type"] = []
+    config["decision_type"] = []
     config["decision_date"] = []
-    # config["result"] = []
-    # config["descriptors"] = []
-    # config["standards"] = []
+    config["descriptors"] = []
     config["topic"] = []
+    # config["summary"] = []
+    config["standards"] = []
     config["result"] = []
     # config["url_link"] = []
 
@@ -318,16 +323,22 @@ def scatter_with_hover(
     for point in clusters_point:
         config["x"].append(point.pos_x)
         config["y"].append(point.pos_y)
-        config["topic"].append(point.cluster.topic)
-        # TODO: Solve getting date
+
         decision_date = (
             point.document.decision_date
             if point.document.decision_date
             else None
         )
 
+        config["decision_type"].append(point.document.decision_type)
+        config["procedure_type"].append(point.document.procedure_type)
         config["decision_date"].append(decision_date)
+        config["descriptors"].append(point.document.descriptors)
+        config["topic"].append(point.cluster.topic)
+        # config["summary"].append(point.document.summary)
+        config["standards"].append(point.document.standards)
         config["result"].append(point.document.result)
+
         # config["title"].append(points.article.title)
         # config["abstract"].append(points.article.abstract)
         # note: remove that after the refactoring in the migration files
@@ -374,9 +385,30 @@ def scatter_with_hover(
 
     <div>
     <span style="font-size: 12px; color: blue;">
+    Decision type:</span>
+    <span style="font-size: 12px; font-weight: bold;">
+    @decision_type</span>
+    </div>
+
+    <div>
+    <span style="font-size: 12px; color: blue;">
     Decision Date: </span>
     <span style="font-size: 12px; font-weight: bold; ">
     @decision_date</span>
+    </div>
+
+    <div>
+    <span style="font-size: 12px; color: blue;">
+    Descriptors:</span>
+    <span style="font-size: 12px; font-weight: bold;">
+    @descriptors</span>
+    </div>
+
+    <div>
+    <span style="font-size: 12px; color: blue;">
+    Standards:</span>
+    <span style="font-size: 12px; font-weight: bold;">
+    @standards</span>
     </div>
 
     <div>
@@ -394,6 +426,7 @@ def scatter_with_hover(
     </div>
 
     </div>
+
     """
     hover = HoverTool(name=name, tooltips=tooltips)
 

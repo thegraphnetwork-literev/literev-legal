@@ -4,7 +4,6 @@ import datetime
 import logging
 
 from dataclasses import dataclass
-from typing import cast
 
 from django.conf import settings
 from elasticsearch import Elasticsearch
@@ -15,9 +14,13 @@ from literev.libs.parsing import process_search_query_elasticsearch
 @dataclass
 class MetaData:
     doc_id: str
-    summary: str
     document_text: str
-    decision_date: datetime.date
+    procedure_type: str
+    decision_type: str
+    decision_date: str
+    descriptors: str
+    summary: str
+    standards: str
     result: str
 
 
@@ -107,19 +110,28 @@ class ElasticSearchCollector:
         self, document: dict[str, str]
     ) -> MetaData | None:
         """Create Metadata from source article."""
+        # TODO: Implement char_limit only in the plot
 
-        doc_id = document.get("id", "")
+        doc_id = document.get("id")
+        document_text = document.get("document_text", "")  # [:char_limit]
+        procedure_type = document.get("procedure_type", "")
+        decision_type = document.get("decision_type", "")
+        decision_date = document.get("decision_date", "")
+        descriptors = document.get("descriptors", "")
         summary = document.get("summary", "")
-        document_text = document.get("document_text")
-        date_decision = document.get("date_decision")
+        standards = document.get("standards", "")
         result = document.get("result", "")
 
         if document_text:
             metadata = MetaData(
                 doc_id=doc_id,
-                summary=summary,
                 document_text=document_text,
-                decision_date=cast(datetime.date, date_decision),
+                procedure_type=procedure_type,
+                decision_type=decision_type,
+                decision_date=decision_date,
+                descriptors=descriptors,
+                summary=summary,
+                standards=standards,
                 result=result,
             )
 
