@@ -158,6 +158,14 @@ groups:
           export POSTGRES_HOST=localhost
           python src/manage.py shell_plus --lab
 
+      shell:
+        help: Run the Django console interpreter inside the container.
+        env-file: .env
+        run: |
+          export POSTGRES_HOST=localhost
+          python src/manage.py shell
+
+
   containers:
     targets:
       wait:
