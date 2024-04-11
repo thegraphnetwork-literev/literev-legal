@@ -87,6 +87,7 @@ groups:
             type: bool
             action: store_true
         run: |
+
           sugar ext start \
             --services literev-postgres --options -d
 
@@ -99,7 +100,7 @@ groups:
             CMD="python manage.py makemigrations ${CMD_FLAG} ${app}"
 
             if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-              sugar exec --service literev --cmd $CMD
+              sugar run --service literev --options --rm --cmd $CMD
             else
               cd "${CWD}/src/"
               export POSTGRES_HOST=localhost
