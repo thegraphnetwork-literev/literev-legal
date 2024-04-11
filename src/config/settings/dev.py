@@ -15,12 +15,12 @@ from config.settings.base import *  # noqa: F403
 DEBUG = True
 SECURE_SSL_REDIRECT = False
 
-# INSTALLED_APPS += [
-#     # https://django-debug-toolbar.readthedocs.io/en/latest/configuration.html#debug-toolbar-config
-#     "debug_toolbar",
-#     # https://django-extensions.readthedocs.io/en/latest/installation_instructions.html#configuration
-#     "django_extensions",
-# ]  # F405
+INSTALLED_APPS += [  # NOQA F405
+    # https://django-debug-toolbar.readthedocs.io/en/latest/configuration.html#debug-toolbar-config
+    "debug_toolbar",
+    # https://django-extensions.readthedocs.io/en/latest/installation_instructions.html#configuration
+    "django_extensions",
+]
 
 # MIDDLEWARE += ["debug_toolbar.middleware.DebugToolbarMiddleware"]
 
