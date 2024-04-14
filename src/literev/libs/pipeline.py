@@ -661,7 +661,6 @@ def hover_with_keywords(
             cluster_created.topic = labels
             cluster_created.save()
 
-        print("cluster created")
         position_article = []
 
         for i in range(len(best_study_clusterer.labels_)):
