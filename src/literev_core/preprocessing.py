@@ -1,6 +1,9 @@
 import concurrent.futures
+import logging
 
-from literev.models import Project
+from typing import Optional
+
+from literev.models import Document
 
 from .utils import (
     create_ngrams,
@@ -49,48 +52,47 @@ def clean_corpus_mp(corpus: str, pk: int) -> tuple[str, int]:
     return corpus_without_stopwords, pk
 
 
-def preprocessing(
-    project: Project, pk_list: list[int], corpuses: list[str]
-) -> tuple[set[int], list[str]]:
-    prepared_for_ngrams = []
-    rejected_pk = set()
+def update_prepared_document(
+    document: Document, prepared_document: str
+) -> None:
+    document.prepared_for_ngrams = prepared_document
+    document.save()
 
-    print("starting preprocessing")
-    print("documents: ", len(corpuses))
-    for index, corpus in zip(pk_list, corpuses):
-        print("Processing document:", index)
-        if not define_languages(corpus):
-            print("discarting, not french: ", index)
-            rejected_pk.add(index)
-            continue
 
-        cleaned_corpus = clean_corpus(corpus)
+def prepare_document(document: Document) -> Optional[str]:
+    corpus = document.raw_document_text
+    if not define_languages(corpus):
+        print(
+            f"discarting, not french: {document.raw_document_id} pk: {document.raw_document_id}"
+        )
+        return None
 
-        if not cleaned_corpus:
-            print("discarting, emtpy after removing stopwords: ", index)
-            rejected_pk.add(index)
-            continue
+    cleaned_corpus = clean_corpus(corpus)
 
-        prepared_for_ngrams.append(cleaned_corpus)
+    if not cleaned_corpus:
+        logging.info(
+            f"discarting, empty after removing stopwords: {document.raw_document_id} pk: {document.raw_document_id}"
+        )
+        return None
 
-        project.step_number += 1
-        project.save()
-        print("preprocessed document index: ", index)
+    logging.info(
+        f"prepared document index: {document.raw_document_id} pk: {document.pk}"
+    )
 
-    print("starting trigrams")
+    return cleaned_corpus
 
-    list_trigrams = create_ngrams(prepared_for_ngrams)
 
-    print("trigrams have been generated")
+def preprocess_documents(list_trigrams: list[list[str]]) -> list[str]:
+    logging.info("trigrams have been generated")
     # remove common and unique
 
-    print("removing common an unique")
+    logging.info("removing common an unique")
     corpuses_wo_common_and_unique = remove_common_and_unique(list_trigrams)
 
     # The web app is removing empty corpuses before clustering
     # preprocessed_corpus = remove_empty(corpuses_wo_common_and_unique)
 
-    return rejected_pk, corpuses_wo_common_and_unique  # preprocessed_corpus
+    return corpuses_wo_common_and_unique  # preprocessed_corpus
 
 
 def preprocessing_mp(pk_list: list[int], corpuses: list[str]) -> list[str]:
