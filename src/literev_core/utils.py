@@ -189,7 +189,7 @@ def create_ngrams(
     """
 
     sentence_stream = [doc.split(" ") for doc in corpus_list]
-    # threshold to 0.85
+
     bigram = phrases.Phrases(
         sentence_stream, min_count=2, threshold=0.85, scoring="npmi"
     )

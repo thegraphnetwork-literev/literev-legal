@@ -164,8 +164,7 @@ class Objective:
 
         return_data = study.evaluate()
 
-        # TODO: Check number of trials
-        # increment the number of finish trial
+        # using step_number to store number of trials
         self.project.step_number += 1
         self.project.save()
 

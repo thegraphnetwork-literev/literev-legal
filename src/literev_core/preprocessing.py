@@ -32,9 +32,9 @@ def clean_corpus(corpus: str) -> str:
 
 
 def clean_corpus_mp(corpus: str, pk: int) -> tuple[str, int]:
-    print("preprocessing: ", pk)
+    logging.info(f"preprocessing: {pk}")
     if not define_languages(corpus):
-        print("discarding, not french: ", pk)
+        logging.info(f"discarding, not french: {pk}")
         return "", pk
 
     cleaned_corpus = pre_processing(corpus)
@@ -46,7 +46,7 @@ def clean_corpus_mp(corpus: str, pk: int) -> tuple[str, int]:
     corpus_without_stopwords = remove_words(lemmatized, stopwords_list)
 
     if not corpus_without_stopwords:
-        print("discarding, emtpy after removing stopwords: ", pk)
+        logging.info("discarding, emtpy after removing stopwords: ", pk)
         return "", pk
 
     return corpus_without_stopwords, pk
@@ -62,7 +62,7 @@ def update_prepared_document(
 def prepare_document(document: Document) -> Optional[str]:
     corpus = document.raw_document_text
     if not define_languages(corpus):
-        print(
+        logging.info(
             f"discarting, not french: {document.raw_document_id} pk: {document.raw_document_id}"
         )
         return None
@@ -90,16 +90,17 @@ def preprocess_documents(list_trigrams: list[list[str]]) -> list[str]:
     corpuses_wo_common_and_unique = remove_common_and_unique(list_trigrams)
 
     # The web app is removing empty corpuses before clustering
+    # Keeping this piece of code to check if we need to remove remove_empty function
     # preprocessed_corpus = remove_empty(corpuses_wo_common_and_unique)
 
-    return corpuses_wo_common_and_unique  # preprocessed_corpus
+    return corpuses_wo_common_and_unique
 
 
 def preprocessing_mp(pk_list: list[int], corpuses: list[str]) -> list[str]:
     prepared_for_ngrams_dict = dict()
     prepared_for_ngrams = []
     rejected = set()
-    print("mp started")
+    logging.info("mp started")
     with concurrent.futures.ProcessPoolExecutor() as executor:
         futures = [
             executor.submit(clean_corpus_mp, corpus, index)
@@ -113,10 +114,10 @@ def preprocessing_mp(pk_list: list[int], corpuses: list[str]) -> list[str]:
                 continue
             try:
                 prepared_for_ngrams_dict[pk] = corpus
-                print("processed index: ", pk)
+                logging.info(f"processed index: {pk} ")
 
             except Exception as e:
-                print(f"Error processing future: {e}")
+                logging.info(f"Error processing future: {e}")
 
         concurrent.futures.wait(futures)
 
