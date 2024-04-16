@@ -170,7 +170,7 @@ def get_filtered_document(
                         regex_key = r".*" + keyword + r".*"
                         document_list = Document.objects.filter(
                             project=project
-                        ).filter(Q(document_text__iregex=regex_key))
+                        ).filter(Q(preprocessed_document__iregex=regex_key))
 
                         for document in document_list:
                             excluded_documents.add(document.pk)
