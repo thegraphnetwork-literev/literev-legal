@@ -52,14 +52,14 @@ def get_filtered_document(
     project: Project, filters: dict[str, Any]
 ) -> list[int]:
     """
-    Return a list of articles id that have been filtered
+    Return a list of documents id that have been filtered
 
     Using the `filters` dictionary and `research` get the filtered
-    articles and return its id in a list.
+    documents and return its id in a list.
 
     Parameters
     ----------
-    research : Research object Model database
+    project : Project object Model database
         The research object model where is used to store
         search query, status and related data.
     filters : A dictionary of filters
@@ -68,7 +68,7 @@ def get_filtered_document(
     Returns
     -------
     list_id : list[int]
-        A list of filtered articles id.
+        A list of filtered documents id.
     """
     union_documents = set()
     excluded_documents = set()
@@ -100,7 +100,7 @@ def get_filtered_document(
                         document_list = Document.objects.filter(
                             project=project,
                         ).filter(
-                            Q(standard__iregex=regex_key),
+                            Q(standards__iregex=regex_key),
                         )
 
                         for document in document_list:
@@ -111,7 +111,7 @@ def get_filtered_document(
                         regex_key = r".*" + keyword + r".*"
                         document_list = Document.objects.filter(
                             project=project
-                        ).filter(Q(document_text__iregex=regex_key))
+                        ).filter(Q(preprocessed_document__iregex=regex_key))
 
                         for document in document_list:
                             keyword_set.add(document.pk)
