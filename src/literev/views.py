@@ -92,6 +92,7 @@ def search_search(
 def search_continue(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
+    # use when implement login
     # user = cast(User, request.user)
     project_name = request.session["project_name"]
     query = request.session["query"]
@@ -328,6 +329,7 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
         script_plot = f.read()
     context["script_plot"] = script_plot
 
+    # Use in case we  want to export html file
     # Get the html plot
     # data = ""
 
@@ -355,19 +357,7 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
         topic: color for topic, color in zip(topics, palette)
     }
 
-    # authors_list_query = Author.objects.filter(
-    #     article__researcharticle__research=research
-    # ).distinct()
-
-    # authors_list = []
-    # if authors_list_query.exists():
-    #     for author in authors_list_query:
-    #         last_name = author.last_name if author.last_name else ""
-    #         first_name = author.first_name if author.first_name else ""
-    #         authors_list.append(last_name + ", " + first_name)
-
-    # context["authors_list"] = authors_list
-
+    # Use in case of we want to restart filters
     # if request.session.get("id_research", False) == research_id:
     #     filters = request.session.get("filters", False)
     #     if filters:
