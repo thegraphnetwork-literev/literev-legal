@@ -154,10 +154,25 @@
                       {{ summary.total_documents }}
                     </p>
                   </td>
-                  <td class="fs-6 py-4">
-
-                    Representative document
-
+                  <td class="py-4">
+                    {% if summary.document_id %}
+                      <div class="px-2">
+                        <i>Document ID: </i> <b>{{ summary.document_id }}</b>
+                      </div>
+                      <div class="px-2">
+                        <i>Procedure Type: </i> <b>{{ summary.procedure_type }}</b>
+                      </div>
+                      <div class="px-2">
+                        <i>Decision Type: </i> <b>{{ summary.decision_type }}</b>
+                      </div>
+                      <div class="px-2">
+                        <i>Result: </i> <b>{{ summary.result }}</b>
+                      </div>
+                    {% else %}
+                      <p class="px-2">
+                        N/A
+                      </p>
+                    {% endif %}
                   </td>
                 </tr>
               {% endfor %}
