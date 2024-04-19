@@ -182,7 +182,7 @@ def build_prompt(cluster: Cluster) -> str:
             " ".join(
                 random.choices(population=abstract_words, k=30)
             )  # random selection 30 words
-            if len(abstract_words) < 30
+            if len(abstract_words) > 30
             else document.preprocessed_document
         )
 

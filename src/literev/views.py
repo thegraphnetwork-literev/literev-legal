@@ -432,8 +432,6 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
 def tableselect(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     current_page = 1
-    print("-------------------")
-    print(request.GET)
 
     project_id = request.GET.get("project_id", None)
 

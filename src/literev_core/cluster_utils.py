@@ -253,7 +253,7 @@ def optimization(
             objective,
             n_trials=n_trials,
             gc_after_trial=True,
-            # n_jobs=2,  # TODO: note: 2 cpus for user just 1 change not use!
+            # n_jobs=2,  # TODO: check why no more than one
             catch=(AttributeError, ValueError),
             # callbacks=[close_connections_on_done], TODO: add later
         )
