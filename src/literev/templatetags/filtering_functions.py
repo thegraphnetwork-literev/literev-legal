@@ -20,7 +20,7 @@ UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
 @register.filter
 def get_sample_document(document: Document) -> str:
-    return document.raw_document_text[:300]
+    return document.raw_document_text[:650]
 
 
 @register.filter

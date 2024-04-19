@@ -19,7 +19,7 @@
             <div class="p-4 bg-light">
               <div class="row text-center mb-4 mt-3">
                 <div class="col-12">
-                  Article initial : <span class="fw-bold">{{ number_Article_initial }}</span>
+                  Initial documents number : <span class="fw-bold">{{ number_Article_initial }}</span>
                 </div>
               </div>
               <div class="row ps-3 mb-4">
@@ -28,13 +28,13 @@
                   <span class="fw-bold"> number_k_neighbour </span>
                 </div>
                 <div class="col">
-                  New Articles :
+                  New documents :
                   <span class="fw-bold">{{ number_Article_neighbour }}</span>
                 </div>
               </div>
               <div class="ps-3 row mb-4">
                 <div class="col">
-                  Article checked :
+                  Document checked :
                   <span class="article-counter fw-bold">{{ number_Article_chosen }}</span>
                 </div>
                 <div class="col">
@@ -47,12 +47,7 @@
             </div>
             <div class="col-10 mx-auto">
               <div class="row justify-content-center mt-3 gap-md-3 gap-sm-2 gap-lg-5">
-                <button type="submit"
-                        name="submit"
-                        value="redo"
-                        class="col-md-2 col-sm-12 btn btn-dark mb-2">
-                  Back to filter
-                </button>
+
                 <button type="submit"
                         name="submit"
                         value="iterate"
@@ -68,7 +63,8 @@
                 <button type="submit"
                         name="submit"
                         value="finish"
-                        class="col-md-2 col-sm-12 btn btn-primary mb-2">
+                        class="col-md-2 col-sm-12 btn btn-primary mb-2"
+                        disabled>
                   Export Selected
                 </button>
               </div>
@@ -126,18 +122,27 @@
                 {% endif %}
               </div>
               <div class="col-11">
-
-                <h2>
-                  Prodecure Type: {{ tablechoice.document.procedure_type }}
-                </h2>
-                <div class="ms-auto mt-3 text-center mb-3">
-                  <b>Decision Type: </b>
-                  {{ tablechoice.document.decision_type }}
+                <h3 class="text-end">
+                  <span class="badge text-bg-dark">{{ tablechoice.document.procedure_type }}</span>
+                </h3>
+                <div class="ms-auto mt-3 text-start mb-3">
+                  <div>
+                    <b> {{ tablechoice.document.decision_type }} </b>
+                    , du {{ tablechoice.document.decision_date }}
+                    <b>Result: </b>
+                    {{ table.document.result }}
+                  </div>
                 </div>
                 <div class="mb-3 ms-auto">
                   <div>
-                    <b>Abstract: </b>
-                    {{ tablechoice.document | get_sample_document }}
+                    <b>Normes: </b>
+                    {{ tablechoice.document.standards }}
+                  </div>
+                </div>
+                <div class="mb-3 ms-auto">
+                  <div>
+                    <b>Extraits: </b>
+                    {{ tablechoice.document | get_sample_document }} ...
                   </div>
                 </div>
               </div>
