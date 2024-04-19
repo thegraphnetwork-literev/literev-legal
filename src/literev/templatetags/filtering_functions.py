@@ -19,6 +19,11 @@ UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
 
 @register.filter
+def get_sample_document(document: Document) -> str:
+    return document.raw_document_text[:300]
+
+
+@register.filter
 def clustering_percentage(project: Project) -> int:
     n_total_trials = int(settings.NUMBER_TRIALS)
     step_number = project.step_number
