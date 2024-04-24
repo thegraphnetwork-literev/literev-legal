@@ -588,6 +588,9 @@ def scatter_with_hover(
     with open(script_path, "w") as f:
         f.write(script)
 
+    print(path)
+    print(div_path)
+
 
 def hover_with_keywords(
     project: Project,

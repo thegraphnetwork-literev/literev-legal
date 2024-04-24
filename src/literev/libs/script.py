@@ -1,5 +1,8 @@
 import os
 
+from pathlib import Path
+
+import joblib
 import optuna
 
 from joblib import Parallel, delayed
@@ -24,7 +27,8 @@ def _optimize(objective, n_trials, storage):
 
 
 if __name__ == "__main__":
-    data = get_data(1000)
+    number = 4
+    data = get_data(number)
     corpuses = [corpus for _, __, corpus in data]
     print("------------------corpuses")
     print(type(corpuses))
@@ -50,18 +54,36 @@ if __name__ == "__main__":
         load_if_exists=True,
     )
 
+    path = "/tmp/storage/"
+
     r = Parallel(n_jobs=4)(
         [
             delayed(_optimize)(
                 objective=objective, n_trials=5, storage=storage
             )
-            for _ in range(10)
+            for _ in range(5)
         ]
     )
 
     print("Number of finished trials: ", len(study.trials))
 
     best_study_clusterer = _retrieve_best_study(tf_idf, study)
+
+    TEMP_DATA = Path("/tmp/storage/")
+    joblib.dump(
+        best_study_clusterer,
+        TEMP_DATA / f"best_study_{number}.pkl",
+    )
+
+    joblib.dump(
+        tf_idf,
+        TEMP_DATA / f"tf_idf_{number}.pkl",
+    )
+
+    joblib.dump(
+        embedding_2d_array,
+        TEMP_DATA / f"embedding_{number}.pkl",
+    )
 
     print(best_study_clusterer)
     print(type(best_study_clusterer))
