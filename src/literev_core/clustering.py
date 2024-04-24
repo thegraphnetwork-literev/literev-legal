@@ -35,13 +35,14 @@ def optimize(objective, n_trials, storage, name):
 def cluster(
     project: Project, corpuses: list[str]
 ) -> tuple[npt.NDArray[np.float_], hdbscan.HDBSCAN, pd.DataFrame]:
+    PKL_PATH = settings.PKL_DATA
     try:
-        tf_idf = joblib.load(f"/tmp/storage/tf_idf_{project.pk}.pkl")
+        tf_idf = joblib.load(PKL_PATH / f"tf_idf_{project.pk}.pkl")
         embedding_2d_array = joblib.load(
-            f"/tmp/storage/best_study__{project.pk}.pkl"
+            PKL_PATH / f"embedding_{project.pk}.pkl"
         )
         best_study_clusterer = joblib.load(
-            f"/tmp/storage/best_study_{project.pk}.pkl"
+            PKL_PATH / f"best_study_{project.pk}.pkl"
         )
     except:
         tf_idf, tf_idf_sorted = create_tfidf_matrix(corpuses)

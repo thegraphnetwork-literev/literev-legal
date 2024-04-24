@@ -27,7 +27,7 @@ def _optimize(objective, n_trials, storage):
 
 
 if __name__ == "__main__":
-    number = 4
+    number = 1
     data = get_data(number)
     corpuses = [corpus for _, __, corpus in data]
     print("------------------corpuses")
@@ -40,7 +40,7 @@ if __name__ == "__main__":
     print(type(tf_idf))
     user = os.environ.get("POSTGRES_DB_LITEREV", "postgres")
     password = os.environ.get("POSTGRES_PASSWORD_LITEREV", "literevqsx3409po")
-    host = "172.22.0.2"  # os.environ.get("POSTGRES_HOST", "172.22.0.2")
+    host = "172.24.0.3"  # os.environ.get("POSTGRES_HOST", "172.22.0.2")
     port = os.environ.get("POSTGRES_PORT", "35432")
     name = os.environ.get("POSTGRES_DB_LITEREV", "literev")
 
@@ -53,8 +53,6 @@ if __name__ == "__main__":
         direction="maximize",
         load_if_exists=True,
     )
-
-    path = "/tmp/storage/"
 
     r = Parallel(n_jobs=4)(
         [
@@ -69,20 +67,23 @@ if __name__ == "__main__":
 
     best_study_clusterer = _retrieve_best_study(tf_idf, study)
 
-    TEMP_DATA = Path("/tmp/storage/")
+    PKL_DATA = Path("/tmp/literev/pkl")
+
+    os.makedirs(PKL_DATA, exist_ok=True)
+
     joblib.dump(
         best_study_clusterer,
-        TEMP_DATA / f"best_study_{number}.pkl",
+        PKL_DATA / f"best_study_{number}.pkl",
     )
 
     joblib.dump(
         tf_idf,
-        TEMP_DATA / f"tf_idf_{number}.pkl",
+        PKL_DATA / f"tf_idf_{number}.pkl",
     )
 
     joblib.dump(
         embedding_2d_array,
-        TEMP_DATA / f"embedding_{number}.pkl",
+        PKL_DATA / f"embedding_{number}.pkl",
     )
 
     print(best_study_clusterer)
