@@ -66,7 +66,7 @@ def cluster(
         logging.info("embedding done")
 
         try:
-            objective = Objective(tf_idf)  # , project)
+            objective = Objective(tf_idf, project)  # , project)
         except Exception as e:
             logging.warning(e)
             logging.warning("objective error")

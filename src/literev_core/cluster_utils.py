@@ -115,7 +115,7 @@ class PacMapHDBScan:
                 metric="cosine",
             )
         except ValueError as e:
-            print(e)
+            logging.warning(e)
             self.coherence = -1
 
         self.score = self.clusterer.relative_validity_
@@ -130,15 +130,11 @@ class PacMapHDBScan:
 
 class Objective:
     tf_idf: csr_matrix
-    # project: Project
+    project: Project
 
-    def __init__(
-        self,
-        tf_idf: csr_matrix,
-        # project: Project
-    ) -> None:
+    def __init__(self, tf_idf: csr_matrix, project: Project) -> None:
         self.tf_idf = tf_idf
-        # self.project = project
+        self.project = project
 
     def __call__(self, trial: optuna.trial.Trial) -> float:
         tf_idf = self.tf_idf
@@ -169,12 +165,13 @@ class Objective:
         return_data = study.evaluate()
 
         # using step_number to store number of trials
-        # self.project.step_number += 1
-        # self.project.save()
+        self.project.step_number += 1
+        self.project.save()
 
         # write the score if it is greater
 
         # TODO: Check this part of db to store best_dbcv
+        # This part is done in retrive best study function
         # current_score = self.project.best_dbcv
         # new_score = study.score
         # if new_score > current_score:
@@ -236,8 +233,8 @@ def optimization(
     try:
         objective = Objective(tf_idf, project)
     except Exception as e:
-        print(e)
-        print("objective error")
+        logging.warning(e)
+        logging.warning("objective error")
         raise (Exception)
 
     try:
@@ -248,8 +245,8 @@ def optimization(
             load_if_exists=True,
         )
     except Exception as e:
-        print("error in create study")
-        print(e)
+        logging.warning("error in create study")
+        logging.warning(e)
         raise (Exception)
 
     try:
@@ -257,12 +254,12 @@ def optimization(
             objective,
             n_trials=n_trials,
             gc_after_trial=True,
-            n_jobs=2,  # TODO: note: 2 cpus for user just 1
+            n_jobs=1,  # TODO: just 1 for normal query
             catch=(AttributeError, ValueError),
             # callbacks=[close_connections_on_done], TODO: add later
         )
     except:
-        print("error in optimize study")
+        logging.warning("error in optimize study")
         raise (Exception)
 
     return study
@@ -316,13 +313,13 @@ def create_tfidf_matrix(
     try:
         tfidfVectorizer = TfidfVectorizer()
     except Exception as e:
-        print("error tfidfvectorizer")
-        print(e)
+        logging.warning("error tfidfvectorizer")
+        logging.warning(e)
     try:
         tf_idf = tfidfVectorizer.fit_transform(corpuses)
     except Exception as e:
-        print("error tfidfvectorizer fitting")
-        print(e)
+        logging.warning("error tfidfvectorizer fitting")
+        logging.warning(e)
 
     tf_idf_sorted = (
         pd.DataFrame(
