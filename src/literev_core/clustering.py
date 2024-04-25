@@ -35,27 +35,35 @@ def cluster(
     project: Project, corpuses: list[str]
 ) -> tuple[npt.NDArray[np.float_], hdbscan.HDBSCAN, pd.DataFrame]:
     PKL_PATH = settings.PKL_DATA
+    db = settings.DATABASES["default"]
+    if "postgres" in db["ENGINE"]:
+        storage = (
+            f"postgresql://{db['USER']}:{db['PASSWORD']}@"
+            f"{db['HOST']}:{db['PORT']}/{db['NAME']}"
+        )
+    else:
+        raise Exception(f"Unsupported database engine: {db['ENGINE']}")
+
     try:
         best_study_clusterer = joblib.load(
             PKL_PATH / f"best_study_{project.pk}.pkl"
         )
+
         tf_idf, tf_idf_sorted = create_tfidf_matrix(corpuses)
+        # To use when best_study is not saved extract directly from DB
+        # name = f"study_{project.id}"
+        # study = optuna.load_study(study_name=name, storage=storage)
+        # best_study_clusterer = retrieve_best_study(project, tf_idf, study)
+
         embedding_2d_array = pacmap_default(tf_idf)
+
+        logging.info("getting best from saved data")
 
     except:
         tf_idf, tf_idf_sorted = create_tfidf_matrix(corpuses)
         logging.info("tf idf created")
         embedding_2d_array = pacmap_default(tf_idf)
         logging.info("embedding done")
-
-        db = settings.DATABASES["default"]
-        if "postgres" in db["ENGINE"]:
-            storage = (
-                f"postgresql://{db['USER']}:{db['PASSWORD']}@"
-                f"{db['HOST']}:{db['PORT']}/{db['NAME']}"
-            )
-        else:
-            raise Exception(f"Unsupported database engine: {db['ENGINE']}")
 
         try:
             objective = Objective(tf_idf)  # , project)
