@@ -10,7 +10,6 @@ import optuna
 import pandas as pd
 
 from django.conf import settings
-from joblib import Parallel, delayed
 
 from literev.models import Project
 
@@ -37,13 +36,12 @@ def cluster(
 ) -> tuple[npt.NDArray[np.float_], hdbscan.HDBSCAN, pd.DataFrame]:
     PKL_PATH = settings.PKL_DATA
     try:
-        tf_idf = joblib.load(PKL_PATH / f"tf_idf_{project.pk}.pkl")
-        embedding_2d_array = joblib.load(
-            PKL_PATH / f"embedding_{project.pk}.pkl"
-        )
         best_study_clusterer = joblib.load(
             PKL_PATH / f"best_study_{project.pk}.pkl"
         )
+        tf_idf, tf_idf_sorted = create_tfidf_matrix(corpuses)
+        embedding_2d_array = pacmap_default(tf_idf)
+
     except:
         tf_idf, tf_idf_sorted = create_tfidf_matrix(corpuses)
         logging.info("tf idf created")
@@ -74,19 +72,9 @@ def cluster(
             load_if_exists=True,
         )
 
-        # n_trials = settings.NUMBER_TRIALS
+        n_trials = settings.NUMBER_TRIALS
 
-        r = Parallel(n_jobs=4)(  # noqa: F841
-            [
-                delayed(optimize)(
-                    objective=objective,
-                    n_trials=5,
-                    storage=storage,
-                    name=f"study_{project.id}",
-                )
-                for _ in range(10)
-            ]
-        )
+        optimize(objective, n_trials, storage, f"study_{project.id}")
 
         print("Number of finished trials: ", len(study.trials))
 

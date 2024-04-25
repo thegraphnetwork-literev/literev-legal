@@ -12,7 +12,7 @@ logging.basicConfig(
 
 # Retrieve database connection info from environment variables
 POSTGRES_DB = os.getenv("POSTGRES_DB", "literev")
-POSTGRES_HOST = os.getenv("POSTGRES_HOST", "192.168.16.2")
+POSTGRES_HOST = "172.18.0.3"  # os.getenv("POSTGRES_HOST", "192.168.16.2")
 POSTGRES_USER = os.getenv("POSTGRES_USER", "literev")
 POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "literevqsx3409po")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "35432")
@@ -54,8 +54,8 @@ def get_data(project_id: int) -> list:
         cursor.execute(
             f"SELECT id, raw_document_id, preprocessed_document FROM public.literev_document WHERE project_id = {project_id};"
         )
-        # data = cursor.fetchall()
-        data = cursor.fetchmany(size=500)
+        data = cursor.fetchall()
+        # data = cursor.fetchmany(size=1000)
         conn.close()
         logging.info(f"Retrieved {len(data)} records for project {project_id}")
         return data
