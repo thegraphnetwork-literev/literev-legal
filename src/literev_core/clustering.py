@@ -10,6 +10,7 @@ import optuna
 import pandas as pd
 
 from django.conf import settings
+from joblib import Parallel, delayed
 
 from literev.models import Project
 
@@ -80,11 +81,25 @@ def cluster(
             load_if_exists=True,
         )
 
-        n_trials = settings.NUMBER_TRIALS
+        # in this way we send chunk of 10s to the optimize function
+        n_trials = settings.NUMBER_TRIALS // 30  # 300/30 = 10
 
-        optimize(objective, n_trials, storage, f"study_{project.id}")
+        with joblib.parallel_backend("threading", n_jobs=5):
+            Parallel()(
+                [
+                    delayed(optimize)(
+                        objective,
+                        n_trials=n_trials,
+                        storage=storage,
+                        name=f"study_{project.id}",
+                    )
+                    for _ in range(30)
+                ]
+            )
+        # uncomment this code if you want to run with one core
+        # optimize(objective, n_trials, storage, f"study_{project.id}")
 
-        print("Number of finished trials: ", len(study.trials))
+        logging.info("Number of finished trials: ", len(study.trials))
 
         logging.info("Optimization end", project.id)
         # extract best study

@@ -11,6 +11,7 @@ import pandas as pd
 import scipy
 
 from django.conf import settings
+from django.db import transaction
 from scipy.sparse import csr_matrix
 from sklearn import metrics  # Unused cluster
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -165,8 +166,9 @@ class Objective:
         return_data = study.evaluate()
 
         # using step_number to store number of trials
-        self.project.step_number += 1
-        self.project.save()
+        with transaction.atomic():
+            self.project.step_number += 1
+            self.project.save()
 
         # write the score if it is greater
 
