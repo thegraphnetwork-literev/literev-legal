@@ -18,7 +18,6 @@ from literev.forms import SearchForm
 from literev.libs.nlp import nlp_topic_description
 from literev.libs.pipeline import (
     get_color_map,
-    launch_process,
     running_delete,
     running_restart,
 )
@@ -46,6 +45,7 @@ from literev.models import (
     Project,
     TableChoice,
 )
+from literev.tasks import launch_process
 from tasks.sample_tasks import add_one_task, run_pipeline  # type: ignore
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"

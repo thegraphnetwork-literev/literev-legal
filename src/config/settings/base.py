@@ -195,9 +195,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER", default="")
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_BROKER", default="")
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_TASK_SERIALIZER = "pickle"
-CELERY_RESULT_SERIALIZER = "pickle"
-CELERY_ACCEPT_CONTENT = ["pickle"]
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_WORKER_CONCURRENCY = os.environ.get(
+    "CELERY_WORKER_CONCURRENCY", default=4
+)
+CELERY_WORKER_POOL_RESTARTS = True
 
 # STATIC / MEDIA
 # ------------------------------------------------------------------------------
@@ -243,14 +247,19 @@ for dir in [
 # DOCUMENTS COLLECTORS
 # ------------------------------------------------------------------------------
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000000
+mp.set_start_method("spawn", True)  # This needs to be set at the program start
 NUMBER_THREADS_ALLOWED = env.int(
     "NUMBER_THREADS_ALLOWED", default=mp.cpu_count()
 )
 NUMBER_TRIALS = env.int("NUMBER_TRIALS", default=10)
 NUMBER_ARTICLE_BY_PAGE = env.int("NUMBER_ARTICLE_BY_PAGE", default=30)
 
-# SECURITY
+# Limit the number of threads for OpenMP to 1 to avoid unsafe forking issues.
+os.environ["OMP_NUM_THREADS"] = "1"
 
+
+# SECURITY
+# ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#session-cookie-httponly
 SESSION_COOKIE_HTTPONLY = True
 # https://docs.djangoproject.com/en/dev/ref/settings/#csrf-cookie-httponly

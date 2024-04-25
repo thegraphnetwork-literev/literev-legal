@@ -88,7 +88,7 @@ services:
     build:
       context: ..
       dockerfile: containers/literev/Dockerfile
-    command: celery --app=config worker --loglevel=info
+    command: celery --app=config worker --loglevel=INFO  --concurrency=${CELERY_WORKER_CONCURRENCY}
     env_file:
       - ../.env
     depends_on:
