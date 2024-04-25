@@ -99,9 +99,9 @@ def cluster(
         # uncomment this code if you want to run with one core
         # optimize(objective, n_trials, storage, f"study_{project.id}")
 
-        logging.info("Number of finished trials: ", len(study.trials))
+        logging.info(f"Number of finished trials: {len(study.trials)}")
 
-        logging.info("Optimization end", project.id)
+        logging.info(f"Optimization end {project.pk}")
         # extract best study
         best_study_clusterer = retrieve_best_study(project, tf_idf, study)
 
