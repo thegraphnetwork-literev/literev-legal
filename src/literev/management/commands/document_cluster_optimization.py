@@ -108,21 +108,7 @@ def _create_tfidf_matrix(
         logging.warning("error tfidfvectorizer fitting")
         logging.warning(e)
 
-    tf_idf_sorted = (
-        pd.DataFrame(
-            tf_idf.toarray(), columns=tfidfVectorizer.get_feature_names_out()
-        )
-        .transpose()
-        .iloc[
-            list(
-                np.argsort(
-                    np.array(tf_idf.transpose().sum(axis=1)).reshape(-1)
-                )
-            )
-        ]
-    )
-
-    return tf_idf, tf_idf_sorted
+    return tf_idf
 
 
 class _PacMapHDBScan:
