@@ -51,11 +51,9 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.50'
-          memory: 2048M
+          cpus: ${DOCKER_CPU_LIMIT}
         reservations:
-          cpus: '0.25'
-          memory: 1024M
+          cpus: ${DOCKER_CPU_RESERVATION}
 
   literev-postgres:
     hostname: literev-postgres
