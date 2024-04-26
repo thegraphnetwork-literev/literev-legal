@@ -40,7 +40,7 @@ def get_data(project_id: int) -> list:
         cursor.execute(
             f"SELECT id, raw_document_id, preprocessed_document FROM public.literev_document WHERE project_id={project_id};"
         )
-        data = cursor.fetchmany(size=500)
+        data = cursor.fetchall()
         conn.close()
         logging.info(f"Retrieved {len(data)} records for project {project_id}")
         return data

@@ -83,7 +83,6 @@ def _pacmap_default(tf_idf: csr_matrix) -> npt.NDArray[np.float_]:
         distance="angular",
         apply_pca=False,
         verbose=False,
-        random_state=5,
     )
 
     return cast(
@@ -179,7 +178,6 @@ class _PacMapHDBScan:
             FP_ratio=self.pacmap_FP_ratio,
             distance=self.pacmap_distance,
             apply_pca=False,
-            random_state=self.random_state,
         ).fit_transform(self.matrix.toarray(), init=self.pacmap_init)
 
         self.clusterer = hdbscan.HDBSCAN(
