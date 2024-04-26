@@ -17,7 +17,7 @@ import multiprocessing as mp
 import os
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 import environ
 
@@ -106,7 +106,9 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [str(BASE_DIR / "templates")], # TODO: Check if refer to /src/literev/templates/
+        "DIRS": [
+            str(BASE_DIR / "templates")
+        ],  # TODO: Check if refer to /src/literev/templates/
         "APP_DIRS": True,
         "OPTIONS": {
             "debug": True,
@@ -127,7 +129,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/4.0/ref/settings/#databases
 
-DATABASES: dict[str, dict[str, Any]] = {
+DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql_psycopg2",
         "NAME": os.environ.get("POSTGRES_DB_LITEREV", "x_db_name_x"),
@@ -137,9 +139,24 @@ DATABASES: dict[str, dict[str, Any]] = {
         ),
         "HOST": os.environ.get("POSTGRES_HOST", "x_db_host_x"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-        # 'OPTIONS': {'sslmode': 'require'}
     }
 }
+
+
+def get_database_uri():
+    """
+    Constructs the database URI from environment variables.
+
+    Returns
+    -------
+    str
+        A string representing the PostgreSQL database URI.
+    """
+    db = DATABASES["default"]
+    return f"postgresql://{db['USER']}:{db['PASSWORD']}@{db['HOST']}:{db['PORT']}/{db['NAME']}"
+
+
+DATABASE_URI = get_database_uri()
 
 
 # Password validation
@@ -213,7 +230,13 @@ ARTICLE_DATA = DOCKER_VOLUME_CONTAINER_PATH / "articles"
 PLOT_DATA = DOCKER_VOLUME_CONTAINER_PATH / "plot"
 PKL_DATA = DOCKER_VOLUME_CONTAINER_PATH / "pkl"
 
-for dir in [MEDIA_ROOT, DOCKER_VOLUME_CONTAINER_PATH, ARTICLE_DATA, PLOT_DATA, PKL_DATA]:
+for dir in [
+    MEDIA_ROOT,
+    DOCKER_VOLUME_CONTAINER_PATH,
+    ARTICLE_DATA,
+    PLOT_DATA,
+    PKL_DATA,
+]:
     os.makedirs(dir, exist_ok=True)
 
 
