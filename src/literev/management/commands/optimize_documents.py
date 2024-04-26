@@ -16,7 +16,7 @@ from .document_cluster_optimization import (
 )
 from .fetch_documents import generate_database_uri, get_data
 
-PKL_DATA = Path("/tmp/literev/pkl")
+PKL_DATA = Path("/opt/data/literev/pkl")
 
 
 class Command(BaseCommand):

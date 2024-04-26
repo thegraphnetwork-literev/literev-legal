@@ -152,6 +152,22 @@ groups:
             $CMD
           fi
 
+      optimize-documents:
+        help: Run the optimization of the documents
+        env-file: .env
+        run: |
+          sugar ext restart --services literev --options -d
+
+          CMD="python manage.py optimize_documents"
+
+          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
+            sugar run --service literev --options --rm
+          else
+            cd src
+            export POSTGRES_HOST=localhost
+            $CMD
+          fi
+
       notebook:
         help: Run the django environment in a jupyter notebook
         env-file: .env

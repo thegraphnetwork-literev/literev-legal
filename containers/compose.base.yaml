@@ -17,11 +17,14 @@ services:
         - GID=${HOST_GID:-1000}
         - ENV=${ENV:-prod}
         - DOCKER_VOLUME_CONTAINER_PATH=${DOCKER_VOLUME_CONTAINER_PATH}
-        - STATIC_ROOT=${STATIC_ROOT:-/tmp/literev/static}
-        - MEDIA_ROOT=${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
+        - STATIC_ROOT=${STATIC_ROOT:-/opt/data/literev/static}
+        - MEDIA_ROOT=${MEDIA_ROOT:-/opt/data/literev/static/media}
         - HTTP_PROXY=${http_proxy}
         - HTTPS_PROXY=${https_proxy}
     user: "literev:literev"
+    volumes:
+      - ${DOCKER_VOLUME_CONTAINER_PATH}:${DOCKER_VOLUME_CONTAINER_PATH}
+
 
   literev:
     extends: literev-base
@@ -35,9 +38,8 @@ services:
     depends_on:
       - literev-postgres
     volumes:
-      - ${DOCKER_VOLUME_CONTAINER_PATH}:${DOCKER_VOLUME_CONTAINER_PATH}
-      - static_root:${STATIC_ROOT:-/tmp/literev/static}
-      - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
+      - static_root:${STATIC_ROOT:-/opt/data/literev/static}
+      - media_root:${MEDIA_ROOT:-/opt/data/literev/static/media}
     networks:
       - literev
     healthcheck:
@@ -93,8 +95,8 @@ services:
       - literev-redis
       - literev-postgres
     volumes:
-      - static_root:${STATIC_ROOT:-/tmp/literev/static}
-      - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
+      - static_root:${STATIC_ROOT:-/opt/data/literev/static}
+      - media_root:${MEDIA_ROOT:-/opt/data/literev/static/media}
     networks:
       - literev
 
