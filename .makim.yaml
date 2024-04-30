@@ -340,6 +340,73 @@ groups:
 
               logger.info("Data loaded into Elasticsearch successfully!")
 
+      get-ip-address:
+        shell: python
+        args:
+          container_name:
+            help: Specify the path for the backup
+            type: string
+            required: false
+            default: "literev-postgres"
+        run: |
+          import os
+          import json
+          import subprocess
+          from pathlib import Path
+
+          def get_ip_address(container_name):
+            # Run docker inspect to get container details
+            result = subprocess.run(
+                ["docker", "inspect", f"{container_name}"],
+                capture_output=True,
+                text=True
+            )
+
+            if result.returncode != 0:
+                print("Failed to get container info:", result.stderr)
+            else:
+                # Parse the output as JSON
+                container_info = json.loads(result.stdout)
+                # Attempt to extract the IP address from the default network settings
+                try:
+                    container_networks = container_info[0]["NetworkSettings"]["Networks"]
+                    container_ip = next(iter(container_networks.values()))["IPAddress"]
+                    print(container_ip)
+                    # return container_ip
+                except (IndexError, KeyError) as e:
+                    print("Error extracting IP address:", str(e))
+
+          get_ip_address("${{ args.container_name }}")
+
+      postgres-database-backup:
+        shell: bash
+        args:
+          container_name:
+            help: Specify the path for the backup
+            type: string
+            required: false
+            default: "literev-postgres"
+          path:
+            help: Specify the path for the backup
+            type: string
+            required: false
+            default: "/opt/data/backup-literev/"
+          dump_name:
+            help: Specify the name for the dump file
+            type: string
+            required: false
+            default: "literev-legal-$(date +%d-%m-%y_%H-%M).sql.gz"
+        run: |
+          FILTERED_IP="(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})"
+          POSTGRES_HOST=$(makim containers.get-ip-address --container_name ${{ args.container_name }} | grep -oP $FILTERED_IP)
+          if [ -z "$POSTGRES_HOST" ]; then
+              echo "Failed to retrieve IP address. Check container status."
+              exit 1
+          fi
+          echo "Backup path: $dir"
+          pg_dump -U postgres -h "$POSTGRES_HOST" -p 35432 -U postgres literev | gzip > "${{args.path}}/${{args.dump_name}}"
+
+
   release:
     vars:
       app: |
