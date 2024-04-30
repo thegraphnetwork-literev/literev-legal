@@ -1,6 +1,7 @@
 import logging
 import os
 
+import optuna
 import psycopg2
 
 from psycopg2 import OperationalError
@@ -80,5 +81,10 @@ if __name__ == "__main__":
         project_id = 1
         project_data = get_data(project_id)
         logging.info(project_data[:1])  # Log first record for verification
+        storage = (
+            generate_database_uri()
+        )  # enable when fix ownership DATABASE_URI
+        study_names = optuna.study.get_all_study_names(storage=storage)
+        logging.info(study_names)
     except Exception as e:
         logging.error(f"Error retrieving data: {e}")
