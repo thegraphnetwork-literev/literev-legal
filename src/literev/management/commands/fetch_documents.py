@@ -3,7 +3,6 @@ import os
 
 import psycopg2
 
-from django.conf import settings
 from psycopg2 import OperationalError
 
 # Set up logging
@@ -23,7 +22,8 @@ def generate_database_uri():
     return f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
 
 
-DATABASE_URI = settings.DATABASE_URI
+# enable when fix ownership in bd
+# DATABASE_URI = settings.DATABASE_URI
 
 
 def get_data(project_id: int) -> list:
