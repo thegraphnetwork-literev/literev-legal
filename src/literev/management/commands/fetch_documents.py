@@ -83,7 +83,9 @@ if __name__ == "__main__":
         logging.info(project_data[:1])  # Log first record for verification
         storage = (
             generate_database_uri()
-        )  # enable when fix ownership DATABASE_URI
+        )  # enable DATABASE_URI when fix ownership
+
+        # show existing study names
         study_names = optuna.study.get_all_study_names(storage=storage)
         logging.info(study_names)
     except Exception as e:
