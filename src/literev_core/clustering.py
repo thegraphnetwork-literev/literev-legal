@@ -88,7 +88,7 @@ def cluster(
         )
 
         # in this way we send chunk of 10s to the optimize function
-        n_trials = settings.NUMBER_TRIALS // 10  # 300/30 = 10
+        n_trials = settings.NUMBER_TRIALS // 10  # 100/10 = 10
 
         with joblib.parallel_backend("threading", n_jobs=4):
             Parallel()(

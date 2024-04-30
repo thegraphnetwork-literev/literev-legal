@@ -56,7 +56,7 @@ def create_final_file(project: Project) -> str:
     metadata["standards"] = []
     metadata["result"] = []
     metadata["summary"] = []
-    # metadata["raw_document"] = []
+    metadata["raw_document"] = []
 
     clusters = Cluster.objects.filter(project=project)
 
@@ -85,7 +85,6 @@ def create_final_file(project: Project) -> str:
         except ClusterElement.DoesNotExist:
             continue
 
-        # metadata["number_cluster"].append(cluster_element.cluster.topic)
         topic = cluster_element.cluster.topic
         metadata["number_cluster"].append(number_topic[topic])
         metadata["topic"].append(", ".join(topic.split(", ")[:10]))
@@ -95,7 +94,7 @@ def create_final_file(project: Project) -> str:
         metadata["standards"].append(document.standards)
         metadata["result"].append(document.result)
         metadata["summary"].append(document.descriptors)
-        # metadata["raw_document"].append(document.raw_document_text)
+        metadata["raw_document"].append(document.raw_document_text)
 
     path_to_file = f"{settings.ARTICLE_DATA}/export_project_{project.id}_"
 
