@@ -15,6 +15,7 @@ from .document_cluster_optimization import (
 )
 from .fetch_documents import generate_database_uri, get_data
 
+# enable DATABASE_URI when fix ownership
 # DATABASE_URI = settings.DATABASE_URI
 PKL_DATA = settings.PKL_DATA  # Path("/tmp/literev/pkl")
 
