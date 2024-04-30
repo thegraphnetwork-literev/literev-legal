@@ -13,10 +13,10 @@ from .document_cluster_optimization import (
     _Objective,
     _retrieve_best_study,
 )
-from .fetch_documents import get_data
+from .fetch_documents import generate_database_uri, get_data
 
-DATABASE_URI = settings.DATABASE_URI
-PKL_DATA = settings.PKL_DATA
+# DATABASE_URI = settings.DATABASE_URI
+PKL_DATA = settings.PKL_DATA  # Path("/tmp/literev/pkl")
 
 
 class Command(BaseCommand):
@@ -34,7 +34,9 @@ class Command(BaseCommand):
 
             os.makedirs(PKL_DATA, exist_ok=True)
 
-            storage = DATABASE_URI
+            storage = (
+                generate_database_uri()
+            )  # enable when fix ownership DATABASE_URI
 
             data = get_data(number)
 
@@ -42,7 +44,9 @@ class Command(BaseCommand):
 
             tf_idf = _create_tfidf_matrix(corpuses)
 
-            name = "study_" + str(number)  # f"literev_study_{number}"
+            name = (
+                "study_" + "project_new" + str(number)
+            )  # f"literev_study_{number}"
 
             objective = _Objective(tf_idf)
 
@@ -54,25 +58,30 @@ class Command(BaseCommand):
             )
 
             # It's important to manage threading if objects cannot be easily serialized
-            with joblib.parallel_backend("threading", n_jobs=5):
+            with joblib.parallel_backend("threading", n_jobs=3):
                 Parallel()(
                     [
                         delayed(self.optimize_study)(
-                            objective, n_trials=30, storage=storage, name=name
+                            objective, n_trials=3, storage=storage, name=name
                         )
-                        for _ in range(10)
+                        for _ in range(22)
                     ]
                 )
 
             study = optuna.load_study(study_name=name, storage=storage)
 
-            best_study_clusterer = _retrieve_best_study(
+            best_study_clusterer, best_score = _retrieve_best_study(
                 tf_idf, study
             )  # Ensure both tf_idf and study are passed
 
             joblib.dump(
                 best_study_clusterer,
                 PKL_DATA / f"best_study_{number}.pkl",
+            )
+
+            joblib.dump(
+                best_score,
+                PKL_DATA / f"best_score_{number}.pkl",
             )
 
             logging.info(

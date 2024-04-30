@@ -1,4 +1,5 @@
 import logging
+import os
 
 import psycopg2
 
@@ -9,6 +10,18 @@ from psycopg2 import OperationalError
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
+
+POSTGRES_DB = os.getenv("POSTGRES_DB", "literev")
+POSTGRES_HOST = os.getenv("POSTGRES_HOST", "172.19.0.3")
+POSTGRES_USER = os.getenv("POSTGRES_USER", "literev")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "literevqsx3409po")
+POSTGRES_PORT = os.getenv("POSTGRES_PORT", "35432")
+
+
+def generate_database_uri():
+    """Generates a database storage URL for Optuna."""
+    return f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+
 
 DATABASE_URI = settings.DATABASE_URI
 
@@ -35,7 +48,16 @@ def get_data(project_id: int) -> list:
         For other issues that may arise when executing the query.
     """
     try:
-        conn = psycopg2.connect(DATABASE_URI)
+        conn = psycopg2.connect(
+            database=POSTGRES_DB,
+            host=POSTGRES_HOST,
+            user=POSTGRES_USER,
+            password=POSTGRES_PASSWORD,
+            port=POSTGRES_PORT,
+        )
+
+        # enable when fix ownership
+        # conn = psycopg2.connect(DATABASE_URI)
         cursor = conn.cursor()
         cursor.execute(
             f"SELECT id, raw_document_id, preprocessed_document FROM public.literev_document WHERE project_id={project_id};"
