@@ -57,7 +57,7 @@ def get_data(project_id: int) -> list:
 
 
 class Command(BaseCommand):
-    help = "Optimizes document clustering using advanced text analysis techniques."
+    help = "Check access to DB and check permissions for writing in volume"
 
     def handle(self, *args, **options):
         logging.basicConfig(
@@ -93,7 +93,7 @@ class Command(BaseCommand):
                     value_test,
                     PKL_DATA / f"value_test_{project_id}.pkl",
                 )
-                logging.info("Writting permissions granted")
+                logging.info(f"Writting permissions granted in {PKL_DATA}")
 
             except Exception as e:
                 logging.info(f"Error writing in {PKL_DATA}")
@@ -101,4 +101,3 @@ class Command(BaseCommand):
 
         except Exception as e:
             logging.error(f"An error occurred: {e}")
-            logging.error(f"Error retrieving data: {e}")
