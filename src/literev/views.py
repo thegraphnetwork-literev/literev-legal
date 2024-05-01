@@ -591,10 +591,8 @@ def tableselect(request: HttpRequest) -> HttpResponse:
     return render(request, "tableselect.html", context)
 
 
-def contentdocument(request: HttpRequest) -> HttpResponse:
+def contentdocument(request: HttpRequest, document_id: int) -> HttpResponse:
     context: dict[str, Any] = dict()
-
-    document_id = request.GET.get("document_id", None)
 
     if not document_id:
         return redirect("/search")

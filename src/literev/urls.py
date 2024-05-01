@@ -13,6 +13,6 @@ urlpatterns = [
     path('running/', running, name='running'),
     path('previousgraph/', previousgraph, name='previousgraph'),
     path('tableselect/', tableselect, name='tableselect'),
-    path('contentdocument/', contentdocument, name='contentdocument'),
+    path('contentdocument/<int:document_id>', contentdocument, name='contentdocument'),
     path("generatesummary/<int:cluster_id>/", generate_summary, name="generate-summary"),
 ]
