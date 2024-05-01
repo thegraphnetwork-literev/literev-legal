@@ -1,5 +1,6 @@
 import logging
 
+import joblib
 import optuna
 import psycopg2
 
@@ -13,6 +14,7 @@ logging.basicConfig(
 )
 
 DATABASE_URI = settings.DATABASE_URI
+PKL_DATA = settings.PKL_DATA
 
 
 def get_data(project_id: int) -> list:
@@ -83,6 +85,19 @@ class Command(BaseCommand):
                 logging.info("Access to db granted")
             else:
                 logging.info(f"There is no study with name: {name}")
+
+            try:
+                value_test = 634.00023
+
+                joblib.dump(
+                    value_test,
+                    PKL_DATA / f"value_test_{project_id}.pkl",
+                )
+                logging.info("Writting permissions granted")
+
+            except Exception as e:
+                logging.info(f"Error writing in {PKL_DATA}")
+                logging.info(e)
 
         except Exception as e:
             logging.error(f"An error occurred: {e}")
