@@ -242,8 +242,8 @@ def running(request: HttpRequest) -> HttpResponse:
             context["delete_message"] = True
 
         if submit == "confirm_delete":
-            print(request.POST)
             project_id = request.POST["project_id"]
+            logging.info(f"Removing project: {project_id}")
             running_delete(project_id)
 
     projects = Project.objects.all().order_by("-id")
