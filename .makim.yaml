@@ -249,20 +249,36 @@ groups:
             type: string
             required: false
             default: "judiciary"
+          prepare-jsonl:
+            help: Prepare the JSONL file if not present
+            type: bool
+            default: true
           json-path:
-            help: Specify the json file
+            help: Specify the JSON file path if the default file is not found
             type: string
-            required: true
-            # default: "/opt/services/literev-legal/normalized-sample.jsonl"
+            required: false
+            default: "/opt/data/json_raw/output.jsonl"
         shell: python
         run: |
+          import logging
+          import os
           import time
-          from pprint import pprint
+          from pathlib import Path
 
-          from literev.libs.etl import DataLoader, DataReader
           from elasticsearch import Elasticsearch
+          from literev.libs.etl import DataLoader, DataReader
 
-          JSON_PATH = "${{ args.json_path }}"
+          # Setup logging
+          logging.basicConfig(level=logging.INFO)
+          logger = logging.getLogger(__name__)
+
+          # Paths and directory
+          DATA_DIR = Path("/opt/data/json_raw")
+          DATA_DIR.mkdir(parents=True, exist_ok=True)
+          RAW_JSONL_PATH = DATA_DIR / "output.jsonl"
+          FINAL_JSONL_PATH = DATA_DIR / "judiciary_data.jsonl"
+
+          # Elasticsearch configuration
           ES_JUDICIARY_INDEX_NAME = "${{ args.index_name }}"
           ES_HOST = "${{ env.ES_HOST_URL }}"
           ES_USER = "${{ env.ES_USER }}"
@@ -278,35 +294,48 @@ groups:
           def is_cluster_ready(es_client):
               try:
                   health = es_client.cluster.health()
-                  pprint(f"Cluster Health: {health}")
+                  logger.info(f"Cluster Health: {health}")
                   return health['status'] in ['green', 'yellow']
               except Exception as e:
-                  print(f"Failed to retrieve cluster health due to: {e}")
+                  logger.error(f"Failed to retrieve cluster health due to: {e}")
                   return False
 
-          # Number of retries
+          # Wait for cluster to be ready
           max_retries = 10
           attempts = 0
-
           while not is_cluster_ready(ES) and attempts < max_retries:
-              print("Waiting for the cluster to become ready...")
-              time.sleep(30)  # Wait for 30 seconds before checking again
+              logger.info("Waiting for the cluster to become ready...")
+              time.sleep(30)
               attempts += 1
 
           if attempts == max_retries:
-              print("Max retries reached. Cluster is not ready. Exiting.")
-              exit(1)  # Exit the script with an error code
+              logger.error("Max retries reached. Cluster is not ready. Exiting.")
+              exit(1)
 
-          reader = DataReader(JSON_PATH)
+          # Verify the existence of the raw JSONL file
+          if not RAW_JSONL_PATH.exists():
+              logger.warning(f"Default JSONL file not found at {RAW_JSONL_PATH}. Using specified file path.")
+              RAW_JSONL_PATH = Path("${{ args.json_path }}")
 
-          data_loader = DataLoader(reader)
-          
-          data_loader.load_into_es(
-            es_client=ES,
-            index_name=ES_JUDICIARY_INDEX_NAME
-          )
+              if not RAW_JSONL_PATH.exists():
+                  logger.error(f"Specified JSONL file also not found at {RAW_JSONL_PATH}. Please provide a valid file path.")
+                  exit(1)
 
-          print("Data loaded into Elasticsearch successfully!")
+          # Prepare JSONL file if necessary
+          if not FINAL_JSONL_PATH.exists() or ${{ args.prepare_jsonl }}:
+              logger.info("Starting JSONL parsing and export...")
+              reader = DataReader(file_path=RAW_JSONL_PATH)
+              data_loader = DataLoader(reader)
+              data_loader.load_into_jsonl_file(export_path=FINAL_JSONL_PATH)
+              logger.info("JSONL file prepared.")
+
+          # Load data into Elasticsearch
+          if FINAL_JSONL_PATH.exists():
+              data_loader.load_into_es(
+                  es_client=ES,
+                  index_name=ES_JUDICIARY_INDEX_NAME
+              )
+              logger.info("Data loaded into Elasticsearch successfully!")
 
   release:
     vars:

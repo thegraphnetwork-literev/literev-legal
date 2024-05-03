@@ -32,12 +32,15 @@ Example:
 from __future__ import annotations
 
 import json
+import logging
 
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Generator
 
 from elasticsearch import Elasticsearch
+
+logger = logging.getLogger(__name__)
 
 
 class DataReader:
@@ -229,11 +232,6 @@ class DataTranslator:
         return doc
 
 
-import logging
-
-logger = logging.getLogger(__name__)
-
-
 class DataLoader:
     """Utility class for loading data into some given storage."""
 
@@ -256,7 +254,7 @@ class DataLoader:
         RuntimeError
             If an error occurs during data loading, with detailed error message including line number.
         """
-        logger = logging.getLogger(__name__)
+
         count = 0
         missing_documents = []
 
