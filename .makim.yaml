@@ -331,6 +331,11 @@ groups:
 
           # Load data into Elasticsearch
           if FINAL_JSONL_PATH.exists():
+
+              reader = DataReader(file_path=FINAL_JSONL_PATH)
+
+              data_loader = DataLoader(reader)
+
               data_loader.load_into_es(
                   es_client=ES,
                   index_name=ES_JUDICIARY_INDEX_NAME
