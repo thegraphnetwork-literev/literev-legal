@@ -243,6 +243,17 @@ groups:
       index-json:
         help: Load normalized sample data to Elasticsearch
         env-file: .env
+        args:
+          index-name:
+            help: Specify the index name
+            type: string
+            required: false
+            default: "judiciary"
+          json-path:
+            help: Specify the json file
+            type: string
+            required: true
+            # default: "/opt/services/literev-legal/normalized-sample.jsonl"
         shell: python
         run: |
           import time
@@ -251,11 +262,11 @@ groups:
           from literev.libs.etl import DataLoader, DataReader
           from elasticsearch import Elasticsearch
 
-          SAMPLE_DATA = "/opt/services/literev-legal/normalized-sample.jsonl"
-          ES_JUDICIARY_INDEX_NAME = "judiciary"
-          ES_HOST = "http://95.216.201.202:9200"
-          ES_USER = "elastic"
-          ES_PASSWORD = "worksfine"
+          JSON_PATH = "${{ args.json_path }}"
+          ES_JUDICIARY_INDEX_NAME = "${{ args.index_name }}"
+          ES_HOST = "${{ env.ES_HOST_URL }}"
+          ES_USER = "${{ env.ES_USER }}"
+          ES_PASSWORD = "${{ env.ES_PASSWORD }}"
 
           # Initialize Elasticsearch client
           ES = Elasticsearch(
@@ -286,14 +297,16 @@ groups:
               print("Max retries reached. Cluster is not ready. Exiting.")
               exit(1)  # Exit the script with an error code
 
-          reader = DataReader(SAMPLE_DATA)
-          
+          reader = DataReader(JSON_PATH)
+
           data_loader = DataLoader(reader)
           
           data_loader.load_into_es(
             es_client=ES,
             index_name=ES_JUDICIARY_INDEX_NAME
           )
+
+          print("Data loaded into Elasticsearch successfully!")
 
   release:
     vars:
