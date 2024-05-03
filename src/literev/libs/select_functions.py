@@ -178,7 +178,6 @@ def get_filters(
         if "filter" in key:
             if value != "{}":
                 filters[key] = json.loads(value)
-    print(filters)
     return filters
 
 
