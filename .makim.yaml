@@ -238,6 +238,63 @@ groups:
           mkdir -p ${DOCKER_VOLUME_CONTAINER_PATH}
           mkdir -p ${STATIC_ROOT}
 
+  elasticsearch:
+    targets:
+      index-json:
+        help: Load normalized sample data to Elasticsearch
+        env-file: .env
+        shell: python
+        run: |
+          import time
+          from pprint import pprint
+
+          from literev.libs.etl import DataLoader, DataReader
+          from elasticsearch import Elasticsearch
+
+          SAMPLE_DATA = "/opt/services/literev-legal/normalized-sample.jsonl"
+          ES_JUDICIARY_INDEX_NAME = "judiciary"
+          ES_HOST = "http://95.216.201.202:9200"
+          ES_USER = "elastic"
+          ES_PASSWORD = "worksfine"
+
+          # Initialize Elasticsearch client
+          ES = Elasticsearch(
+              [ES_HOST],
+              basic_auth=(ES_USER, ES_PASSWORD),
+          )
+
+          # Check cluster health
+          def is_cluster_ready(es_client):
+              try:
+                  health = es_client.cluster.health()
+                  pprint(f"Cluster Health: {health}")
+                  return health['status'] in ['green', 'yellow']
+              except Exception as e:
+                  print(f"Failed to retrieve cluster health due to: {e}")
+                  return False
+
+          # Number of retries
+          max_retries = 10
+          attempts = 0
+
+          while not is_cluster_ready(ES) and attempts < max_retries:
+              print("Waiting for the cluster to become ready...")
+              time.sleep(30)  # Wait for 30 seconds before checking again
+              attempts += 1
+
+          if attempts == max_retries:
+              print("Max retries reached. Cluster is not ready. Exiting.")
+              exit(1)  # Exit the script with an error code
+
+          reader = DataReader(SAMPLE_DATA)
+          
+          data_loader = DataLoader(reader)
+          
+          data_loader.load_into_es(
+            es_client=ES,
+            index_name=ES_JUDICIARY_INDEX_NAME
+          )
+
   release:
     vars:
       app: |
