@@ -87,7 +87,6 @@ groups:
             type: bool
             action: store_true
         run: |
-
           sugar ext start \
             --services literev-postgres --options -d
 
@@ -169,6 +168,7 @@ groups:
             $CMD
           fi
           echo "[II] The optimization of the documents is done."
+
       fetch-documents:
         help: Run the optimization of the documents
         env-file: .env
@@ -186,6 +186,7 @@ groups:
             $CMD
           fi
           echo "[II] Access to DB granted."
+
       optimize-documents-local:
         help: Run the optimization of the documents (temporary)
         env-file: .env
@@ -208,7 +209,6 @@ groups:
         run: |
           export POSTGRES_HOST=localhost
           python src/manage.py shell
-
 
   containers:
     targets:
@@ -331,15 +331,13 @@ groups:
 
           # Load data into Elasticsearch
           if FINAL_JSONL_PATH.exists():
-
               reader = DataReader(file_path=FINAL_JSONL_PATH)
-
               data_loader = DataLoader(reader)
-
               data_loader.load_into_es(
                   es_client=ES,
                   index_name=ES_JUDICIARY_INDEX_NAME
               )
+
               logger.info("Data loaded into Elasticsearch successfully!")
 
   release:

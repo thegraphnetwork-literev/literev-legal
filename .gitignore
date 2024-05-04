@@ -156,6 +156,6 @@ db.sqlite
 # exported normalized judiciary data
 docs/notebooks/judiciary_data.jsonl
 
-# temporary ddsata
+# temporary data
 tmp/
 *data*
