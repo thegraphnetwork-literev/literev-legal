@@ -264,7 +264,6 @@ class DataLoader:
                     missing_documents.append((line, document))
                     logger.error(f"No 'document' key in record at line {line}")
                     continue
-                    # breakpoint()
 
                 count += 1
                 es_client.index(
