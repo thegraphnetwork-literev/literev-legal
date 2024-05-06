@@ -170,7 +170,7 @@ def create_document_db(project: Project, document: MetaData) -> None:
     Document.objects.create(
         project=project,
         raw_document_id=convert_to_target_type(document.doc_id),
-        document_html=convert_to_target_type(document.document),
+        document_html=convert_to_target_type(document.document_html),
         raw_document_text=convert_to_target_type(document.document_text),
         decision_date=convert_to_target_type(document.decision_date),
         decision_type=convert_to_target_type(document.decision_type),
