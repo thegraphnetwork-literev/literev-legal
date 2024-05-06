@@ -381,31 +381,45 @@ groups:
       postgres-database-backup:
         shell: bash
         args:
-          container_name:
-            help: Specify the path for the backup
+          container-name:
+            help: Specify the name of the container
             type: string
-            required: false
-            default: "literev-postgres"
+            required: True
           path:
             help: Specify the path for the backup
             type: string
             required: false
-            default: "/opt/data/backup-literev/"
-          dump_name:
+            default: "/opt/data/backup-literev"
+          dump-name:
             help: Specify the name for the dump file
             type: string
             required: false
             default: "literev-legal-$(date +%d-%m-%y_%H-%M).sql.gz"
         run: |
-          FILTERED_IP="(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})"
-          POSTGRES_HOST=$(makim containers.get-ip-address --container_name ${{ args.container_name }} | grep -oP $FILTERED_IP)
-          if [ -z "$POSTGRES_HOST" ]; then
-              echo "Failed to retrieve IP address. Check container status."
-              exit 1
-          fi
-          echo "Backup path: $dir"
-          pg_dump -U postgres -h "$POSTGRES_HOST" -p 35432 -U postgres literev | gzip > "${{args.path}}/${{args.dump_name}}"
+          # Function to validate IP address
+          validate_ip() {
+              local IP=$1
+              if [[ $IP =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                  echo "Valid IP address: $IP"
+                  return 0
+              else
+                  return 1
+              fi
+          }
 
+          # Get IP address
+          POSTGRES_HOST=$(python scripts/get_ip_address.py "${{ args.container_name }}")
+
+          # Check if IP address is valid
+          if ! validate_ip "$POSTGRES_HOST"; then
+              echo "Failed to retrieve valid IP address. Check container status."
+              exit 1
+          else
+              echo "Backup name: '${{ args.path }}/${{ args.dump_name }}'"
+              PGPASSWORD="${{ env.POSTGRES_PASSWORD }}" \
+              pg_dump -h "$POSTGRES_HOST" -p 35432 -U "${{ env.POSTGRES_USER }}" -d "${{ env.POSTGRES_DB_LITEREV }}" | \
+              gzip > "${{ args.path }}/${{ args.dump_name }}"
+          fi
 
   release:
     vars:
