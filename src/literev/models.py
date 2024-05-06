@@ -42,6 +42,7 @@ class Document(models.Model):
     raw_document_id = models.CharField(
         max_length=256, default="", null=True, blank=True
     )
+    document_html = models.TextField(default="", null=True, blank=True)
     raw_document_text = models.TextField(
         default="", null=True, blank=True
     )  # added for debugging

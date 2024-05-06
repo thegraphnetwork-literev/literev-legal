@@ -42,6 +42,7 @@ class MetaData:
     """
 
     doc_id: str  # id
+    document_html: str  # document
     document_text: str  # document_text
     procedure_type: str  # procedure
     decision_type: str  # decision
@@ -160,6 +161,7 @@ class ElasticSearchCollector:
         """
 
         doc_id = document.get("id")
+        document_html = document.get("document", "")
         document_text = document.get("document_text", "")
         procedure_type = document.get("procedure_type", "")
         decision_type = document.get("decision_type", "")
@@ -172,6 +174,7 @@ class ElasticSearchCollector:
         if document_text:
             metadata = MetaData(
                 doc_id=doc_id,
+                document_html=document_html,
                 document_text=document_text,
                 procedure_type=procedure_type,
                 decision_type=decision_type,
