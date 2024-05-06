@@ -421,6 +421,68 @@ groups:
               gzip > "${{ args.path }}/${{ args.dump_name }}"
           fi
 
+      postgres-database-restore:
+        shell: bash
+        args:
+          container-name:
+            help: Specify the name of the container
+            type: string
+            required: True
+          dump-file:
+            help: Specify the path of the database dump file to restore
+            type: string
+            required: true
+        run: |
+          # Function to validate IP address
+          validate_ip() {
+              local IP=$1
+              if [[ $IP =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                  echo "Valid IP address: $IP"
+                  return 0
+              else
+                  return 1
+              fi
+          }
+
+          # Get IP address from the specified container
+          POSTGRES_HOST=$(python scripts/get_ip_address.py "${{ args.container_name }}")
+
+          # Check if IP address is valid
+          if ! validate_ip "$POSTGRES_HOST"; then
+              echo "Failed to retrieve valid IP address. Check container status."
+              exit 1
+          fi
+
+          echo "[II] Preparing to restore database..."
+
+          # Set environment variable for PostgreSQL password
+          export PGPASSWORD="${{ env.POSTGRES_PASSWORD }}"
+
+          # Prepare command to drop the existing database if it exists
+          DROP_CMD="psql -v ON_ERROR_STOP=1 --host=$POSTGRES_HOST -U "${{ env.POSTGRES_USER }}" \
+          -p "${{ env.POSTGRES_PORT }}" -c 'DROP DATABASE IF EXISTS literev;'"
+
+          # Execute the drop database command
+          echo "Attempting to drop the existing 'literev' database..."
+          eval $DROP_CMD
+
+          # Command to create the database if it does not exist
+          CREATE_CMD="psql -v ON_ERROR_STOP=1 --host=$POSTGRES_HOST -U "${{ env.POSTGRES_USER }}" \
+          -p "${{ env.POSTGRES_PORT }}" -c 'CREATE DATABASE literev WITH OWNER literev;'"
+
+          # Execute the create database command
+          echo "Creating the 'literev' database with owner 'literev'..."
+          eval $CREATE_CMD
+
+          # Construct the psql command for restoring the database
+          PSQL_CMD="psql -v ON_ERROR_STOP=1 --host=$POSTGRES_HOST -U "${{ env.POSTGRES_USER }}" \
+          -p "${{ env.POSTGRES_PORT }}" -d literev"
+
+          # Gunzip the database dump and restore it
+          echo "Restoring database from dump file..."
+          gunzip -c "${{ args.dump_file }}" | $PSQL_CMD
+          echo "Database restored successfully."
+
   release:
     vars:
       app: |
