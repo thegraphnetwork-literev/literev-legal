@@ -60,8 +60,11 @@ def launch_process(project: Project) -> bool:
             back_plotting_documents.si(project.id),
         )
 
-        # Asynchronously apply the task chain
-        task_chain.apply_async()
+        # Use delay() for the task chain when the execution is straightforward and
+        # you don't need any specific configurations for how the chain should execute.
+        # Use apply_async() when you need to configure particular execution parameters for the chain,
+        # like scheduling, prioritizing, or assigning to specific queues.
+        task_chain.delay()
 
         # Update the project's state to reflect that it is now running
         project.is_running = True
