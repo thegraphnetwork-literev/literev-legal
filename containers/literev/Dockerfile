@@ -105,7 +105,6 @@ RUN mkdir -p ${DOCKER_VOLUME_CONTAINER_PATH}/articles \
 WORKDIR /opt/services/literev/src
 
 ENV PYTHONPATH='/opt/services/literev/src'
-RUN export OMP_NUM_THREADS=1
 
 ENTRYPOINT ["tini", "--", "/opt/entrypoint.sh"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

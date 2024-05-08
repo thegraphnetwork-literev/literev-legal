@@ -105,27 +105,10 @@ def cluster(
         load_if_exists=True,
     )
 
-    n_trials = 10  # Reduced number of trials for quicker feedback
-    optimize(objective, n_trials, storage, f"study_{project.id}")
-
-    if study.trials_dataframe().empty:
-        logger.error("No trials were completed successfully.")
-        raise ValueError("Optimization failed: No trials completed.")
-
-    best_study_clusterer = retrieve_best_study(project, tf_idf, study)
-    return embedding_2d_array, best_study_clusterer, tf_idf_sorted
-
-
-def create_and_optimize_study(project, objective, storage):
-    study = optuna.create_study(
-        study_name=f"study_{project.id}",
-        storage=storage,
-        direction="maximize",
-        load_if_exists=True,
-    )
     try:
         n_trials = settings.NUMBER_TRIALS // 10
-        with joblib.parallel_backend("threading", n_jobs=5):
+        n_jobs = settings.NUMBER_OPTUNA_JOBS
+        with joblib.parallel_backend("threading", n_jobs=n_jobs):
             Parallel()(
                 [
                     delayed(optimize)(
@@ -137,4 +120,10 @@ def create_and_optimize_study(project, objective, storage):
     except Exception as e:
         logger.error(f"Failed during optimization: {e}")
         raise
-    return study
+
+    if study.trials_dataframe().empty:
+        logger.error("No trials were completed successfully.")
+        raise ValueError("Optimization failed: No trials completed.")
+
+    best_study_clusterer = retrieve_best_study(project, tf_idf, study)
+    return embedding_2d_array, best_study_clusterer, tf_idf_sorted

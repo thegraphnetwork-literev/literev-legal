@@ -39,9 +39,6 @@ def launch_process(project: Project) -> bool:
     bool
         True if the process was successfully started, False otherwise.
     """
-    # Check if the project is already finished or is currently running
-    if project.is_finish or project.is_running:
-        return False
 
     # Use a database transaction to ensure data integrity
     with transaction.atomic():

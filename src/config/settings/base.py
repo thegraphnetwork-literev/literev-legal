@@ -195,9 +195,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER", default="")
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_BROKER", default="")
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
+CELERY_TASK_SERIALIZER = "pickle"
+CELERY_RESULT_SERIALIZER = "pickle"
+CELERY_ACCEPT_CONTENT = ["pickle"]
 CELERY_WORKER_CONCURRENCY = os.environ.get(
     "CELERY_WORKER_CONCURRENCY", default=4
 )
@@ -252,10 +252,8 @@ NUMBER_THREADS_ALLOWED = env.int(
     "NUMBER_THREADS_ALLOWED", default=mp.cpu_count()
 )
 NUMBER_TRIALS = env.int("NUMBER_TRIALS", default=10)
+NUMBER_OPTUNA_JOBS = env.int("NUMBER_OPTUNA_JOBS", default=5)
 NUMBER_ARTICLE_BY_PAGE = env.int("NUMBER_ARTICLE_BY_PAGE", default=30)
-
-# Limit the number of threads for OpenMP to 1 to avoid unsafe forking issues.
-os.environ["OMP_NUM_THREADS"] = "1"
 
 
 # SECURITY
@@ -349,15 +347,3 @@ DEACTIVATE_ALL_COLLECTORS = env.bool(
 ES_HOST_URL = os.environ.get("ES_HOST_URL")
 ES_USERNAME = os.environ.get("ES_USERNAME")
 ES_PASSWORD = os.environ.get("ES_PASSWORD")
-
-# TODO: Solve this duplicated name
-# ELASTICSEARCH
-ES_HOST_URL = os.environ.get(
-    "ES_HOST_URL", default=""
-)  # e.g.: "http://localhost:9200"
-ES_USERNAME = os.environ.get(
-    "ES_USERNAME", default=""
-)  # Elastic Search username
-ES_PASSWORD = os.environ.get(
-    "ES_PASSWORD", default=""
-)  # Elastic Search password
