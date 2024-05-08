@@ -6,7 +6,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
 app = Celery(
     "literev-celery",
     include=[
-        "literev.libs.tasks",
+        "literev.tasks",
     ],
 )
 
