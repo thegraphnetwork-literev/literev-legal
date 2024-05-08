@@ -127,7 +127,7 @@
                       {{ summary.topic_10 }}
                     </td>
                     <td class="py-4">
-                      {% if not summary.summary_text %}
+                      {% if not summary.summary_text or summary.summary_text == "RateLimit Error devmode dummy text" %}
                         <div>
                           <div class="alert alert-light shadow-sm"
                                role="alert">

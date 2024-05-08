@@ -76,7 +76,7 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
     except openai.RateLimitError as e:
         if settings.DEBUG:
             logger.debug(f"RateLimitError in dev mode: {e}")
-            return "RateLimit Error devmode dummy text"
+            return ""
         else:
             # if not in dev mode, log error and return empty string
             logger.error(f"OpenAI API RateLimitError: {e}")
