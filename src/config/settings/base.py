@@ -17,7 +17,6 @@ import multiprocessing as mp
 import os
 
 from pathlib import Path
-from typing import Optional
 
 import environ
 
@@ -75,10 +74,10 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     # "oauth2_provider",
-    "allauth",
-    "allauth.account",
-    "allauth.socialaccount",
-    "allauth.socialaccount.providers.orcid",
+    # "allauth",
+    # "allauth.account",
+    # "allauth.socialaccount",
+    # "allauth.socialaccount.providers.orcid",
     # "rest_framework",
 ]
 
@@ -98,7 +97,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "allauth.account.middleware.AccountMiddleware",
+    # "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -271,23 +270,24 @@ AUTHENTICATION_BACKENDS = [
     # Needed to login by username in Django admin, regardless of `allauth`
     "django.contrib.auth.backends.ModelBackend",
     # `allauth` specific authentication methods, such as login by e-mail
-    "allauth.account.auth_backends.AuthenticationBackend",
+    # "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
+# TODO: implement when we need different authentication for users
 # django-allauth
 # ----------------------------------------------------------------------------
 # https://django-allauth.readthedocs.io/en/latest/configuration.html
 
-ACCOUNT_ALLOW_REGISTRATION = env.bool(
-    "DJANGO_ACCOUNT_ALLOW_REGISTRATION", True
-)
-ACCOUNT_AUTHENTICATION_METHOD = "email"
-ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+# ACCOUNT_ALLOW_REGISTRATION = env.bool(
+#     "DJANGO_ACCOUNT_ALLOW_REGISTRATION", True
+# )
+# ACCOUNT_AUTHENTICATION_METHOD = "email"
+# ACCOUNT_EMAIL_REQUIRED = True
+# ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 # ACCOUNT_LOGOUT_ON_GET = True
 
-ACCOUNT_USER_MODEL_USERNAME_FIELD: Optional[str] = None
-ACCOUNT_USERNAME_REQUIRED = False
+# ACCOUNT_USER_MODEL_USERNAME_FIELD: Optional[str] = None
+# ACCOUNT_USERNAME_REQUIRED = False
 
 # WORKAROUND TO USE THE CUSTOM LOGINFORM
 # ACCOUNT_FORMS = {'login': 'literev.forms.LoginForm'}

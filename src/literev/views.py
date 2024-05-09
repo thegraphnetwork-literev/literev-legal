@@ -9,6 +9,7 @@ from http import HTTPStatus
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -147,6 +148,7 @@ def search_evaluate(
     return context
 
 
+@login_required(login_url="/accounts/login/")
 def search(request: HttpRequest) -> HttpResponse:
     logging.info("executing the search function")
     context: dict[str, Any] = dict()
@@ -204,6 +206,7 @@ def search(request: HttpRequest) -> HttpResponse:
     return render(request, "search.html", context)
 
 
+@login_required(login_url="/accounts/login/")
 def running(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     context["delete_message"] = False
@@ -237,6 +240,7 @@ def running(request: HttpRequest) -> HttpResponse:
     return render(request, "running.html", context)
 
 
+@login_required(login_url="/accounts/login/")
 def previousgraph(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     context["AreYouSure"] = False
@@ -476,6 +480,7 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
         )
 
 
+@login_required(login_url="/accounts/login/")
 def tableselect(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     current_page = 1
@@ -626,6 +631,7 @@ def tableselect(request: HttpRequest) -> HttpResponse:
     return render(request, "tableselect.html", context)
 
 
+@login_required(login_url="/accounts/login/")
 def contentdocument(request: HttpRequest, document_id: int) -> HttpResponse:
     context: dict[str, Any] = dict()
 
