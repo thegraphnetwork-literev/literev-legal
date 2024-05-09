@@ -112,6 +112,9 @@ jobs:
       if: ${{ success() || failure() }}
       run: makim --verbose django.makemigrations --check
 
+    - name: Run tests FrontEnd
+      run: makim tests.coverage-gen-data --append --app literev
+
     - name: Stop services
       run: |
         sugar stop
