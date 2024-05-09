@@ -46,7 +46,7 @@ groups:
           settings:
             help: Specify the django settings module
             type: string
-            default: "config.settings"
+            default: "config.settings.dev"
           params:
             help: Specify parameters to be used for tests
             type: string
@@ -69,7 +69,7 @@ groups:
           settings:
             help: Specify the django settings module
             type: string
-            default: "config.settings"
+            default: "config.settings.dev"
           app:
             help: The name of the app ( literev)
             type: string
