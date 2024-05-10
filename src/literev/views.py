@@ -258,6 +258,8 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     # check if there is the id of the project and this id is available
     # Check if the project project belongs to the actual user
     actual_user = request.user
+
+    # Include always the first project
     if project_id == "1":
         project_exist = Project.objects.filter(id=project_id).exists()
     else:
@@ -501,6 +503,7 @@ def tableselect(request: HttpRequest) -> HttpResponse:
 
     actual_user = request.user
 
+    # Include always the first project
     if project_id == "1":
         project = Project.objects.filter(id=project_id).first()
     else:
