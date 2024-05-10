@@ -72,14 +72,7 @@ DJANGO_APPS = [
     "django.contrib.sites",
 ]
 
-THIRD_PARTY_APPS = [
-    # "oauth2_provider",
-    # "allauth",
-    # "allauth.account",
-    # "allauth.socialaccount",
-    # "allauth.socialaccount.providers.orcid",
-    # "rest_framework",
-]
+THIRD_PARTY_APPS = []
 
 LOCAL_CONFIG_APP = ["literev.apps.LiterevConfig"]
 
@@ -97,8 +90,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    # Enable this to when use allauth library for third party login
-    # "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -274,25 +265,6 @@ AUTHENTICATION_BACKENDS = [
     # `allauth` specific authentication methods, such as login by e-mail
     # "allauth.account.auth_backends.AuthenticationBackend",
 ]
-
-# TODO: implement when we need different authentication for users
-# django-allauth
-# ----------------------------------------------------------------------------
-# https://django-allauth.readthedocs.io/en/latest/configuration.html
-
-# ACCOUNT_ALLOW_REGISTRATION = env.bool(
-#     "DJANGO_ACCOUNT_ALLOW_REGISTRATION", True
-# )
-# ACCOUNT_AUTHENTICATION_METHOD = "email"
-# ACCOUNT_EMAIL_REQUIRED = True
-# ACCOUNT_EMAIL_VERIFICATION = "mandatory"
-# ACCOUNT_LOGOUT_ON_GET = True
-
-# ACCOUNT_USER_MODEL_USERNAME_FIELD: Optional[str] = None
-# ACCOUNT_USERNAME_REQUIRED = False
-
-# WORKAROUND TO USE THE CUSTOM LOGINFORM
-# ACCOUNT_FORMS = {'login': 'literev.forms.LoginForm'}
 
 # To sent emails from the webapp in the terminal
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
