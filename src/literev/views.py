@@ -3,6 +3,8 @@ from __future__ import annotations
 import datetime
 import logging
 
+from django.db.models import Count, Q
+
 logging.basicConfig(level=logging.INFO)
 
 from http import HTTPStatus
@@ -10,7 +12,6 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.generic import TemplateView
@@ -236,11 +237,8 @@ def running(request: HttpRequest) -> HttpResponse:
             logging.info(f"Removing project: {project_id}")
             running_delete(project_id)
 
-    projects = Project.objects.filter(user=user).order_by("-id")
-
-    # Include allways the first project
-    all_corpus_project = Project.objects.get(id=1)
-    projects = project | all_corpus_project
+    # Include always the first project
+    projects = Project.objects.filter(Q(user=user) | Q(id=1)).order_by("-id")
 
     context["projects"] = projects
 
@@ -259,12 +257,16 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     # TODO: Add this piece of code after adding user
     # check if there is the id of the project and this id is available
     # Check if the project project belongs to the actual user
-    # actual_user = cast(User, request.user)
-    # research_exist = Project.objects.filter(
-    #     user=actual_user, id=research_id
-    # ).exists()
-    # if not research_exist:
-    #     return redirect("/search")
+    actual_user = request.user
+    if project_id == "1":
+        project_exist = Project.objects.filter(id=project_id).exists()
+    else:
+        project_exist = Project.objects.filter(
+            user=actual_user, id=project_id
+        ).exists()
+
+    if not project_exist:
+        return redirect("/search")
     # give all the variable
     # list of cluster
     project = Project.objects.filter(id=project_id).first()
@@ -497,7 +499,14 @@ def tableselect(request: HttpRequest) -> HttpResponse:
     if not project_id:
         return redirect("/search")
 
-    project = Project.objects.filter(id=project_id).first()
+    actual_user = request.user
+
+    if project_id == "1":
+        project = Project.objects.filter(id=project_id).first()
+    else:
+        project = Project.objects.filter(
+            user=actual_user, id=project_id
+        ).first()
 
     if not project:
         return redirect("/search")
