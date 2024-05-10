@@ -37,7 +37,6 @@ tiktoken = "^0.6.0"
 tbb = "^2021.12.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.0.2"
 jupyterlab = "^4.1.4"
 pytest-cov = "^4.1.0"
 pytest-django = "^4.8.0"
@@ -66,12 +65,6 @@ vulture = ">=2.7"
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.pytest.ini_options]
-addopts = "-v -ra --cov=src"
-pythonpath = "src"
-testpaths = [
-    "tests",
-]
 
 [tool.bandit]
 exclude_dirs = ["tests", "migrations"]

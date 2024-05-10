@@ -39,10 +39,7 @@ groups:
           app:
             help: The name of the app (workflow, literev, research)
             type: string
-          module:
-            help: Specify the python module used for the test
-            type: string
-            default: "test"
+            default: "literev/tests"
           settings:
             help: Specify the django settings module
             type: string
@@ -50,64 +47,11 @@ groups:
           params:
             help: Specify parameters to be used for tests
             type: string
-            default: "-v 3"
+            default: "-vvv"
         env-file: ./.env
         run: |
-          CMD="python manage.py test --no-input ${{ args.app or args.module }} \
-            --settings=${{ args.settings or env.DJANGO_SETTINGS_MODULE }} ${{ args.params }}"
-          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar exec --service literev --cmd $CMD
-          else
-            cd src/
-            export POSTGRES_HOST=localhost
-            $CMD
-          fi
-      coverage-gen-data:
-        help: Generate coverage data
-        env-file: ./.env
-        args:
-          settings:
-            help: Specify the django settings module
-            type: string
-            default: "config.settings.dev"
-          app:
-            help: The name of the app ( literev)
-            type: string
-            default: "literev"
-          append:
-            help: Coverage append flag
-            type: boolean
-            action: store_true
-            default: ""
-          params:
-            help: Extra params for the test
-            type: string
-            default: ""
-        run: |
-          COVERAGE_FLAG=${{ "--append" if args.append else "" }}
-          CMD="coverage run $COVERAGE_FLAG \
-            --source=./ \
-            manage.py test --no-input -v 3 \
-            --traceback --debug-mode  \
-            --settings=${{args.settings}} \
-            ${{ args.params }} ${{ args.app }}"
-
-          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar exec --service literev --cmd $CMD
-          else
-            cd src/
-            export POSTGRES_HOST=localhost
-            $CMD
-          fi
-
-      coverage-report:
-        help: Generate coverage report
-        env-file: ./.env
-        env:
-          POSTGRES_HOST: localhost
-        run: |
-          CMD="coverage report -m --skip-empty --omit=*/config/*,*/migrations/*,*/tests/*,manage.py"
-
+          CMD="pytest --cov-report term-missing:skip-covered ${{ args.params }} ${{ args.app }}"
+          
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
             sugar exec --service literev --cmd $CMD
           else

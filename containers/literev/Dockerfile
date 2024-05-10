@@ -71,7 +71,7 @@ ENV CONDA_PREFIX /opt/conda/envs/$ENV_NAME
 ENV PATH ${CONDA_PREFIX}/bin:$PATH
 
 # install dependencies
-COPY --chown=literev:literev pyproject.toml poetry.lock /opt/services/literev/
+COPY --chown=literev:literev pyproject.toml poetry.lock pytest.ini /opt/services/literev/
 COPY --chown=literev:literev containers/literev/scripts/install-deps.sh /tmp/install-deps.sh
 
 ARG ENV=prod
