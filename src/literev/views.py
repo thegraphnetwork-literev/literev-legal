@@ -94,7 +94,7 @@ def search_continue(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
     # use when implement login
-    # user = cast(User, request.user)
+    user = request.user
     project_name = request.session["project_name"]
     query = request.session["query"]
     range_begin_date = datetime.datetime.strptime(
@@ -107,6 +107,7 @@ def search_continue(
     total_documents = request.session["total_documents"]
 
     project = Project.objects.create(
+        user=user,
         name=project_name,
         creation_date=datetime.datetime.now(),
         query=query,
@@ -210,6 +211,7 @@ def search(request: HttpRequest) -> HttpResponse:
 def running(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     context["delete_message"] = False
+    user = request.user 
 
     if request.method == "POST":
         submit = request.POST["submit"]
@@ -234,7 +236,12 @@ def running(request: HttpRequest) -> HttpResponse:
             logging.info(f"Removing project: {project_id}")
             running_delete(project_id)
 
-    projects = Project.objects.all().order_by("-id")
+    projects = Project.objects.filter(user=user).order_by("-id")
+
+    # Include allways the first project
+    all_corpus_project = Project.objects.get(id=1)
+    projects = project | all_corpus_project
+
     context["projects"] = projects
 
     return render(request, "running.html", context)

@@ -43,7 +43,7 @@
                     <a class="nav-link fs-5 me-3" aria-current="page" href="#">Learn it</a>
 </li> -->
 
-              {% if user.authenticated %}
+              {% if user.is_authenticated %}
                 <li class="nav-item">
                   <span class="fs-5 nav-link fs-5 active">
                     <i class="fa-regular fa-user me-2"></i>
@@ -51,11 +51,15 @@
                   </span>
                 </li>
                 <li class="nav-item">
-                  <a class="nav-link fs-5"
-                     href="{% url "logout" %}">
-                    <i class="fa-solid fa-right-from-bracket me-2"></i>
-                    Logout
-                  </a>
+                  <form method="post"
+                          action="{% url 'logout' %}">
+                      {% csrf_token %}
+                      <button type="submit"
+                              class="d-inline btn nav-link fs-5">
+                        <i class="fa-solid fa-right-from-bracket me-2"></i>
+                        Log Out
+                      </button>
+                    </form>
                 </li>
               {% else %}
                 <li class="nav-item">
