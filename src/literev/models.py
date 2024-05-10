@@ -7,7 +7,9 @@ from django.db import models
 
 
 class Project(models.Model):
-    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, default=None)
+    user = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, default=None
+    )
     name = models.CharField(max_length=256, default="No name")
     creation_date = models.DateField(default=datetime.date(1900, 1, 1))
     query = models.CharField(max_length=4096)

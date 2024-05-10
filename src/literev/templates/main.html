@@ -52,14 +52,14 @@
                 </li>
                 <li class="nav-item">
                   <form method="post"
-                          action="{% url 'logout' %}">
-                      {% csrf_token %}
-                      <button type="submit"
-                              class="d-inline btn nav-link fs-5">
-                        <i class="fa-solid fa-right-from-bracket me-2"></i>
-                        Log Out
-                      </button>
-                    </form>
+                        action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="d-inline btn nav-link fs-5">
+                      <i class="fa-solid fa-right-from-bracket me-2"></i>
+                      Log Out
+                    </button>
+                  </form>
                 </li>
               {% else %}
                 <li class="nav-item">

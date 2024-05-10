@@ -211,7 +211,7 @@ def search(request: HttpRequest) -> HttpResponse:
 def running(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = dict()
     context["delete_message"] = False
-    user = request.user 
+    user = request.user
 
     if request.method == "POST":
         submit = request.POST["submit"]
