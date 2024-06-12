@@ -7,7 +7,6 @@ services:
     environment:
       DEBUG: 0
 
-
   literev-nginx:
     hostname: literev-nginx
     image: nginx:1.25.3
