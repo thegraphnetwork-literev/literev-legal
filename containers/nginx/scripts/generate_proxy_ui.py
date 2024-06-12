@@ -22,9 +22,11 @@ variables = {
 
 output = nginx_template.render(variables)
 
-nginx_dir = Path(__file__).parent.parent / "data"
+nginx_dir = Path(__file__).parent.parent / "data" / "config" / "prod"
 
-file = nginx_dir / "config" / "prod" / "prod.nginx.conf"
+nginx_dir.mkdir(parents=True, exist_ok=True)
+
+file = nginx_dir / "prod.nginx.conf"
 
 file.touch()
 
