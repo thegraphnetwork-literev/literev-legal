@@ -236,6 +236,7 @@ groups:
         run: |
           mkdir -p ${LITEREV_CACHE_DIR}
           mkdir -p ${DOCKER_VOLUME_CONTAINER_PATH}
+          mkdir -p ${POSTGRES_DATA}
           mkdir -p ${STATIC_ROOT}
           chown -R ${HOST_UID}:${HOST_GID} ${STATIC_ROOT}
 

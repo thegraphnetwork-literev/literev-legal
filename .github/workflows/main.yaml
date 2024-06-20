@@ -6,6 +6,8 @@ on:
     branches: [ main ]
 
 env:
+  HOST_UID: 1000
+  HOST_GID: 1000
   LITEREV_USE_MULTIPROCESSING: false
   NUMBER_ARTICLE_BY_PAGE: 30
   NUMBER_THREADS_ALLOWED: 4
@@ -24,6 +26,7 @@ env:
   POSTGRES_DB_LITEREV: literev
   POSTGRES_USER_LITEREV: literev
   POSTGRES_PASSWORD_LITEREV: literevqsx3409po
+  POSTGRES_DATA: /opt/data/literev/postgres
   OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
   CERTBOT_EMAIL: ci@literev.unige.ch
   CERTBOT_DOMAIN: literev.unige.ch
@@ -74,6 +77,7 @@ jobs:
     - name: Create folder in the host side
       run: |
         mkdir -p ${MEDIA_ROOT}
+        mkdir -p ${POSTGRES_DATA}
 
     - name: Check if poetry.lock is updated
       run: poetry check
