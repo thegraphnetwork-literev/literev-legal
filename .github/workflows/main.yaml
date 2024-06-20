@@ -78,8 +78,10 @@ jobs:
 
     - name: Create folder in the host side
       run: |
-        mkdir -p ${MEDIA_ROOT}
-        mkdir -p ${POSTGRES_DATA}
+        sudo mkdir -p ${MEDIA_ROOT}
+        sudo mkdir -p ${POSTGRES_DATA}
+        sudo chown -R ${HOST_UID}:${HOST_GID} ${STATIC_ROOT}
+
 
     - name: Check if poetry.lock is updated
       run: poetry check
