@@ -21,6 +21,8 @@ env:
   DJANGO_SECRET_KEY: "django-insecure-96*q09uh20(^i4sdxqh3n_v#d-o:**7zrri&k-j3@f10hm88)"
   DJANGO_ENV: dev
   MEDIA_ROOT: /opt/data/literev/static/media
+  FRONTEND_HOST_PORT: 8000
+  POSTGRES_PORT: 35432
   POSTGRES_HOST: localhost  # literev-postgres
   POSTGRES_DB: postgres
   POSTGRES_USER: postgres
@@ -69,11 +71,11 @@ jobs:
           
     - name: Create environment variables files
       run: |
-        export FRONTEND_HOST_PORT=$RANDOM
-        export POSTGRES_PORT=$RANDOM
+        export FRONTEND_HOST_PORT=${FRONTEND_HOST_PORT}
+        export POSTGRES_PORT=${POSTGRES_PORT}
         export DOCKER_PROJECT_NAME=$RANDOM
-        export HOST_UID=$(id -u)
-        export HOST_GID=$(id -g)
+        export HOST_UID=${HOST_UID}
+        export HOST_GID=${HOST_GID}
         envsubst < .env.tpl > .env
 
     - name: Check if poetry.lock is updated
