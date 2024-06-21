@@ -10,17 +10,14 @@ services:
   literev-nginx:
     hostname: literev-nginx
     image: nginx:1.25.3
+    env_file:
+      - ../.env
     restart: unless-stopped
     ports:
       - 443:443
       - 80:80
     networks:
       - literev
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fk https://localhost/"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
     volumes:
       - static_root:/usr/share/nginx/html/${CERTBOT_DOMAIN}/static
       - ${NGNIX_CONF}:/etc/nginx/conf.d
@@ -34,6 +31,13 @@ services:
         nginx -s reload;
       done &
       nginx -g "daemon off;"'
+    depends_on:
+      - literev
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fk https://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   certbot:
     image: certbot/certbot:v2.7.4
@@ -42,6 +46,10 @@ services:
       - ${CERTBOT_CONF}:/etc/letsencrypt
       - ${CERTBOT_WWW}:/var/www/certbot
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    env_file:
+      - ../.env
+    depends_on:
+      - literev-nginx
 
 volumes:
   static_root:
