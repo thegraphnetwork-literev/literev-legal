@@ -6,8 +6,8 @@ on:
     branches: [ main ]
 
 env:
-  HOST_UID: 1000
-  HOST_GID: 1000
+  HOST_UID: 1001
+  HOST_GID: 1001
   DOCKER_CPU_LIMIT: 1.0
   DOCKER_CPU_RESERVATION: 0.5
   LITEREV_USE_MULTIPROCESSING: false
@@ -40,7 +40,7 @@ env:
   PUBMED_REQUEST_TIME_INTERVAL: 0.5
   PUBMEDCENTRAL_REQUEST_TIME_INTERVAL: 0.5
   DOCKER_VOLUME_CONTAINER_PATH: /opt/data/literev
-  USE_CONTAINER: true
+  USE_CONTAINER: True
 
 jobs:
   deploy:
@@ -77,6 +77,7 @@ jobs:
         export DOCKER_PROJECT_NAME=$RANDOM
         export HOST_UID=${HOST_UID}
         export HOST_GID=${HOST_GID}
+        export USE_CONTAINER=True
         cd /home/runner/work/literev-legal/literev-legal/
         envsubst < .env.tpl > .env
 
@@ -104,17 +105,8 @@ jobs:
     - name: Start literev-postgres container
       run: sugar ext start --services literev-postgres --options -d
 
-    - name: Health check
-      run: |
-        sleep 10
-        docker ps
-
     - name: Migrate containers
       run: makim django.migrate
-
-    - name: Setup tmate session
-      if: "${{ failure() }}"
-      uses: mxschmitt/action-tmate@v3
 
     - name: Health check
       run: |
