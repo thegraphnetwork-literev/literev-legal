@@ -58,7 +58,7 @@ class SearchForm(forms.Form):
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
-        
+
         if not data:
             raise ValidationError("Form is empty.")
 
