@@ -1,6 +1,8 @@
 import logging
+import os
 
 from celery import chain
+from celery.app.control import Control
 from django.conf import settings
 from django.db import transaction
 
@@ -23,6 +25,26 @@ from literev_core.preprocessing import (
 )
 
 logger = logging.getLogger(__name__)
+
+celery_tasks = dict()
+
+
+def running_delete(project_id: str) -> None:
+    task = celery_tasks[project_id]
+    Control.revoke(task.id, terminate=True)
+
+    project = Project.objects.filter(pk=project_id).first()
+    project.delete()
+
+    plot_path = settings.PLOT_DATA / f"{project_id}_plot.html"
+    div_path = settings.PLOT_DATA / f"{project_id}_div.html"
+    script_path = settings.PLOT_DATA / f"{project_id}_script.html"
+
+    paths = [plot_path, div_path, script_path]
+
+    for path in paths:
+        if os.path.isfile(path):
+            os.remove(path)
 
 
 def launch_process(project: Project) -> bool:
@@ -62,6 +84,7 @@ def launch_process(project: Project) -> bool:
         # Use apply_async() when you need to configure particular execution parameters for the chain,
         # like scheduling, prioritizing, or assigning to specific queues.
         task_chain.delay()
+        celery_tasks[project.id] = task_chain
 
         # Update the project's state to reflect that it is now running
         project.is_running = True
