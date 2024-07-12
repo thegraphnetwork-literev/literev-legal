@@ -30,8 +30,12 @@ celery_tasks = dict()
 
 
 def running_delete(project_id: str) -> None:
-    task = celery_tasks[project_id]
-    Control.revoke(task.id, terminate=True)
+    #Using try and except in case the project is finish
+    try:
+        task = celery_tasks[project_id]
+        Control.revoke(task.id, terminate=True)
+    except Exception as e:
+        logging.info(f"There is not celery tasks for {project_id}")
 
     project = Project.objects.filter(pk=project_id).first()
     project.delete()
