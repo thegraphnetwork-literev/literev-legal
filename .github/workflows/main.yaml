@@ -118,6 +118,10 @@ jobs:
       if: ${{ success() || failure() }}
       run: makim --verbose django.makemigrations --check
 
+    - name: Run tests
+      if: ${{ success() || failure() }}
+      run: makim tests.unittest --module literev/tests
+
     - name: Stop services
       run: |
         sugar stop
