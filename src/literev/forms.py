@@ -61,9 +61,6 @@ class SearchForm(forms.Form):
         if not data:
             raise ValidationError("Form is empty.")
 
-        # if not data.get("project_name"):
-        #     self.add_error("project_name", "Please provide a project name.")
-
         if not data.get("range_begin_date"):
             self.add_error(
                 "range_begin_date",
