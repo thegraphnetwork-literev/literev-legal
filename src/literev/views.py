@@ -188,7 +188,6 @@ def search(request: HttpRequest) -> HttpResponse:
 
     if submit == "search":
         query_text = SearchForm(request.POST)["query"].value()
-        logging.info("query_textquery_textquery_textquery_text", query_text)
         if query_text == "#COUNT-ALL-CORPUS-LITEREV-00":
             result_all = count_all_corpus()
             logging.info("counting all corpus")
