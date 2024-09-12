@@ -22,10 +22,13 @@ class ElasticSearchCollectorTestCase(
     def test_collect_documents(self) -> None:
         start_date = datetime(2000, 1, 1)
         end_date = datetime(2024, 12, 31)
-        search = "amour"
+        # Update the search query to reflect the match pattern
+        search_query = (
+            '("juridique du mariage" AND "rejoindre en Suisse") NOT congo'
+        )
 
         articles = ElasticSearchCollector().collect_documents(
-            search, start_date, end_date
+            search_query, start_date, end_date
         )  # [0].document_text
 
         match_pattern = (
