@@ -45,4 +45,5 @@ class ElasticSearchCollectorTestCase(
             for article in articles
         ]
 
+        assert len(check_results)
         assert all(check_results)
