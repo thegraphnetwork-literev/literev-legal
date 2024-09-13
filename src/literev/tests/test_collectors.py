@@ -31,15 +31,13 @@ class ElasticSearchCollectorTestCase(
             search_query, start_date, end_date
         )  # [0].document_text
 
-        match_pattern = (
-            lambda result: True
-            if ("recours" in result)
+        match_pattern = lambda result: (
+            "recours" in result
             or (
                 "juridique du mariage" in result
                 and "rejoindre en Suisse" in result
             )
-            and ("congo" not in result)
-            else False
+            and "congo" not in result
         )
 
         check_results: list[bool] = [
