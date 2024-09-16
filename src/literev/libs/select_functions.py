@@ -219,7 +219,7 @@ def get_filtered_document(
         keyword_set = set()
         no_decis_set = set()
         result_set = set()
-        year_set = set()
+        year_document_set = set()
 
         intersection_set = set()
 
@@ -298,30 +298,36 @@ def get_filtered_document(
             for document in documents:
                 result_set.add(document.pk)
 
-        year_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Year"], start=[]
+        year_range_values = sum(  # noqa: RUF017
+            [
+                value
+                for key, value in filter_dict.items()
+                if key == "year_range"
+            ],
+            start=[],
         )
 
-        for year in year_list:
-            start = f"{year}-01-01"
-            end = f"{year}-12-31"
+        for year_range in year_range_values:
+            start_year_str, end_year_str = year_range.split("-")
+            start_date = f"{start_year_str}-01-01"
+            end_date = f"{end_year_str}-12-31"
+
             documents = Document.objects.filter(
-                project=project, decision_date__range=(start, end)
+                project=project, decision_date__range=(start_date, end_date)
             )
-
             for document in documents:
-                year_set.add(document.pk)
+                year_document_set.add(document.pk)
 
-        set_list = [
+        filter_sets = [
             norm_set,
             no_decis_set,
             keyword_set,
             topic_set,
             result_set,
-            year_set,
+            year_document_set,
         ]
 
-        non_empty_set = [elem for elem in set_list if elem]
+        non_empty_set = [elem for elem in filter_sets if elem]
 
         if non_empty_set:
             intersection_set = non_empty_set[0]
