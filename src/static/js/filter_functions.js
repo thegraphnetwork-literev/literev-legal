@@ -542,3 +542,58 @@ buttonCreate.addEventListener("click", () => {
     addBigOrConnectors();
     
 })
+
+// Add event listener to Add button to handle range validation
+document.addEventListener('DOMContentLoaded', function() {
+const typeFilter = document.getElementById('type-filter');
+const textFilter = document.getElementById('text-filter');
+const normFilter = document.getElementById('norm-filter');
+const resultFilter = document.getElementById('result-filter');
+const topicValue = document.getElementById('topic-value');
+const addButton = document.getElementById('add-button');
+
+textFilter.style.display = 'none';
+normFilter.style.display = 'block';
+resultFilter.style.display = 'block';
+topicValue.style.display = 'block';
+addButton.disabled = false;
+
+function handleFilterChange() {
+    const selectedFilter = typeFilter.value;
+    
+    if (selectedFilter === 'year_range') {
+    textFilter.style.display = 'block';
+    normFilter.style.display = 'none';
+    resultFilter.style.display = 'none';
+    topicValue.style.display = 'none';
+    
+    textFilter.addEventListener('input', function () {
+        const yearRange = this.value;
+        const yearRangePattern = /^\d{4}-\d{4}$/;
+        const errorMessage = document.getElementById('validation-error-message');
+        
+        if (!yearRangePattern.test(yearRange)) {
+        errorMessage.style.display = 'block';  // Show the error message
+        addButton.disabled = true;  // Disable the button
+        } else {
+        errorMessage.style.display = 'none';  // Hide the error message
+        addButton.disabled = false;  // Enable the button
+        }
+    });
+    
+    } else {
+    // If another filter is selected, show its input field and enable the Add button
+    textFilter.style.display = 'none';
+    normFilter.style.display = selectedFilter === 'Norm' ? 'block' : 'none';
+    resultFilter.style.display = selectedFilter === 'Result' ? 'block' : 'none';
+    topicValue.style.display = selectedFilter === 'Topic' ? 'block' : 'none';
+    addButton.disabled = false;  // Enable the button for other filters
+    }
+}
+
+// Attach event listener for filter type changes
+typeFilter.addEventListener('change', handleFilterChange);
+
+// Initialize the filters and button state on page load
+handleFilterChange();
+});
