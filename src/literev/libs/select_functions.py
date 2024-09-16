@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 
+from functools import reduce
 from typing import Any
 
 import pandas as pd
@@ -186,16 +187,13 @@ def get_filtered_document(
     project: Project, filters: dict[str, Any]
 ) -> list[int]:
     """
-    Return a list of documents id that have been filtered
-
-    Using the `filters` dictionary and `project` get the filtered
-    documents and return its id in a list.
+    Return a list of documents id that have been filtered.
 
     Parameters
     ----------
     project : Project object Model database
         The project object model where is used to store
-        search query, status and related data.
+        search query, status, and related data.
     filters : A dictionary of filters
         This has the format {"filter_0": "keyword":[keyword01,...]...}
 
@@ -223,11 +221,10 @@ def get_filtered_document(
 
         intersection_set = set()
 
-        # suggested code
-        # topic_list = functools.reduce(operator.iadd, [v for k, v in filter_dict.items() if k == "Topic"], [])
-        # ignoring rule because readability
-        topic_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Topic"], start=[]
+        topic_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Topic" else acc,
+            filter_dict.items(),
+            [],
         )
         for topic in topic_list:
             prepared_topic = topic.split(": ")[1]
@@ -238,8 +235,10 @@ def get_filtered_document(
             for cluster in cluster_elements:
                 topic_set.add(cluster.document.pk)
 
-        norm_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Norm"], start=[]
+        norm_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Norm" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for norm in norm_list:
@@ -253,8 +252,10 @@ def get_filtered_document(
             for document in document_list:
                 norm_set.add(document.pk)
 
-        keyword_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Keyword"], start=[]
+        keyword_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Keyword" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for keyword in keyword_list:
@@ -266,8 +267,10 @@ def get_filtered_document(
             for document in document_list:
                 keyword_set.add(document.pk)
 
-        no_decis_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "No_decis"], start=[]
+        no_decis_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "No_decis" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for no_d in no_decis_list:
@@ -279,8 +282,10 @@ def get_filtered_document(
             for document in documents:
                 no_decis_set.add(document.pk)
 
-        result_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Result"], start=[]
+        result_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Result" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for result in result_list:
@@ -298,13 +303,10 @@ def get_filtered_document(
             for document in documents:
                 result_set.add(document.pk)
 
-        year_range_values = sum(  # noqa: RUF017
-            [
-                value
-                for key, value in filter_dict.items()
-                if key == "year_range"
-            ],
-            start=[],
+        year_range_values = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "year_range" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for year_range in year_range_values:
@@ -338,12 +340,13 @@ def get_filtered_document(
             union_documents |= intersection_set
 
     for filter_dict in filter_exclude_list:
-        topic_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Topic"], start=[]
+        topic_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Topic" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for topic in topic_list:
-            # get all cluster element object with the topic
             prepared_topic = topic.split(": ")[1]
             cluster_elements = ClusterElement.objects.filter(
                 cluster__project=project,
@@ -352,8 +355,10 @@ def get_filtered_document(
             for cluster in cluster_elements:
                 excluded_documents.add(cluster.document.pk)
 
-        norm_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Norm"], start=[]
+        norm_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Norm" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for norm in norm_list:
@@ -366,8 +371,10 @@ def get_filtered_document(
             for document in document_list:
                 excluded_documents.add(document.pk)
 
-        keyword_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "Keyword"], start=[]
+        keyword_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "Keyword" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for keyword in keyword_list:
@@ -379,8 +386,10 @@ def get_filtered_document(
             for document in document_list:
                 excluded_documents.add(document.pk)
 
-        no_decis_list = sum(  # noqa: RUF017
-            [v for k, v in filter_dict.items() if k == "No_decis"], start=[]
+        no_decis_list = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "No_decis" else acc,
+            filter_dict.items(),
+            [],
         )
 
         for no_d in no_decis_list:
@@ -392,8 +401,24 @@ def get_filtered_document(
             for document in documents:
                 excluded_documents.add(document.pk)
 
-    # check if union_documents are empty because no filter was added
-    # in that union_documents should be all documents in the clusters
+        year_range_values = reduce(
+            lambda acc, k_v: acc + k_v[1] if k_v[0] == "year_range" else acc,
+            filter_dict.items(),
+            [],
+        )
+
+        for year_range in year_range_values:
+            start_year_str, end_year_str = year_range.split("-")
+            start_date = f"{start_year_str}-01-01"
+            end_date = f"{end_year_str}-12-31"
+
+            documents = Document.objects.filter(
+                project=project, decision_date__range=(start_date, end_date)
+            )
+            for document in documents:
+                excluded_documents.add(document.pk)
+
+    # Check if union_documents are empty because no filter was added
     if not union_documents:
         empty_filters = True
         for filter_type in filters.keys():
