@@ -149,37 +149,40 @@ def download_finalcsv(project: Project) -> HttpResponse:
     return response
 
 
-def get_filters(
-    project: Project, post_data: dict[str, str]
-) -> dict[str, dict[str, Any]]:
-    """
-    Return a filter dictionary from the post_data
+from typing import Dict
 
-    Use the post_data (request.POST) as a argument to extract
-    the key, values where key start with "filter.." and convert its
+
+def get_filters(post_data: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
+    """
+    Return a filter dictionary from the post_data.
+
+    Use the post_data (request.POST) as an argument to extract
+    the key, values where key starts with "filter.." and convert its
     str value to json object and from there add the starting value to
     filter for the function get_filtered_documents.
 
     Parameters
     ----------
-    project : project object Model database
-        The project object model where is used to store
-        search query, status and related data.
-    post_data : a request.POST dictionary dict [str, str]
-        A dictionary obtained from the frontend has the filters sent by
-        the user
+    post_data : Dict[str, str]
+        A dictionary obtained from the frontend that has the filters sent by
+        the user.
 
     Returns
     -------
-    filters : A dictonary of filters
-        This variable will be used in get_filtered_documents
+    Dict[str, Dict[str, Any]]
+        A dictionary of filters that will be used in get_filtered_documents.
     """
-    filters: dict[str, Any] = {}
+    filters: Dict[str, Any] = {}
 
     for key, value in post_data.items():
         if "filter" in key:
-            if value != "{}":
-                filters[key] = json.loads(value)
+            try:
+                if value and value != "{}":
+                    filters[key] = json.loads(value)
+            except json.JSONDecodeError:
+                # Handle cases where JSON parsing fails
+                print(f"Invalid JSON data for key {key}: {value}")
+
     return filters
 
 
@@ -210,7 +213,8 @@ def get_filtered_document(
     filter_exclude_list = [
         v for k, v in filters.items() if "filter-exclude" in k
     ]
-
+    print("filters >>>", filters)
+    print("filter_dict >>>", filter_union_list)
     for filter_dict in filter_union_list:
         topic_set = set()
         norm_set = set()

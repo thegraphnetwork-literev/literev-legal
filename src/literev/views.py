@@ -298,7 +298,7 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
             # for key, value in request.POST.items():
             #     print(key, value)
             # transform the POST data
-            filters = get_filters(project, request.POST)
+            filters = get_filters(request.POST)
             # get a list of id article who match all the filters
             document_pk_list = get_filtered_document(
                 project=project, filters=filters
