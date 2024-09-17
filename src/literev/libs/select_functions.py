@@ -208,23 +208,23 @@ def get_filtered_document(
     union_documents = set()
     excluded_documents = set()
     document_center_set: set[int] = set()
+    topic_set = set()
+    norm_set = set()
+    keyword_set = set()
+    no_decis_set = set()
+    result_set = set()
+    year_document_set = set()
+    intersection_set = set()
 
     filter_union_list = [v for k, v in filters.items() if "filter-union" in k]
     filter_exclude_list = [
         v for k, v in filters.items() if "filter-exclude" in k
     ]
+
     print("filters >>>", filters)
     print("filter_dict >>>", filter_union_list)
+
     for filter_dict in filter_union_list:
-        topic_set = set()
-        norm_set = set()
-        keyword_set = set()
-        no_decis_set = set()
-        result_set = set()
-        year_document_set = set()
-
-        intersection_set = set()
-
         topic_list = reduce(
             lambda acc, k_v: acc + k_v[1] if k_v[0] == "Topic" else acc,
             filter_dict.items(),
@@ -281,7 +281,7 @@ def get_filtered_document(
             documents = Document.objects.filter(
                 project=project,
                 raw_document_id=no_d,
-            )
+            ).exclude(article__clusterelement__isnull=True)
 
             for document in documents:
                 no_decis_set.add(document.pk)
@@ -297,12 +297,12 @@ def get_filtered_document(
                 documents = Document.objects.filter(
                     project=project,
                     result="",
-                )
+                ).exclude(article__clusterelement__isnull=True)
             else:
                 documents = Document.objects.filter(
                     project=project,
                     result=result,
-                )
+                ).exclude(article__clusterelement__isnull=True)
 
             for document in documents:
                 result_set.add(document.pk)
@@ -320,7 +320,8 @@ def get_filtered_document(
 
             documents = Document.objects.filter(
                 project=project, decision_date__range=(start_date, end_date)
-            )
+            ).exclude(clusterelement__isnull=True)
+
             for document in documents:
                 year_document_set.add(document.pk)
 
@@ -400,7 +401,7 @@ def get_filtered_document(
             documents = Document.objects.filter(
                 project=project,
                 raw_document_id=no_d,
-            )
+            ).exclude(article__clusterelement__isnull=True)
 
             for document in documents:
                 excluded_documents.add(document.pk)
@@ -418,7 +419,8 @@ def get_filtered_document(
 
             documents = Document.objects.filter(
                 project=project, decision_date__range=(start_date, end_date)
-            )
+            ).exclude(article__clusterelement__isnull=True)
+
             for document in documents:
                 excluded_documents.add(document.pk)
 
