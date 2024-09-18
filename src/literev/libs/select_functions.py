@@ -314,9 +314,15 @@ def get_filtered_document(
         )
 
         for year_range in year_range_values:
-            start_year_str, end_year_str = year_range.split("-")
-            start_date = f"{start_year_str}-01-01"
-            end_date = f"{end_year_str}-12-31"
+            if "-" in year_range:
+                start_year_str, end_year_str = year_range.split("-")
+                start_date = f"{start_year_str}-01-01"
+                end_date = f"{end_year_str}-12-31"
+            else:
+                start_year_str = year_range
+                end_year_str = year_range
+                start_date = f"{start_year_str}-01-01"
+                end_date = f"{end_year_str}-12-31"
 
             documents = Document.objects.filter(
                 project=project, decision_date__range=(start_date, end_date)
@@ -413,9 +419,17 @@ def get_filtered_document(
         )
 
         for year_range in year_range_values:
-            start_year_str, end_year_str = year_range.split("-")
-            start_date = f"{start_year_str}-01-01"
-            end_date = f"{end_year_str}-12-31"
+            if "-" in year_range:
+                # Year range
+                start_year_str, end_year_str = year_range.split("-")
+                start_date = f"{start_year_str}-01-01"
+                end_date = f"{end_year_str}-12-31"
+            else:
+                # Single year
+                start_year_str = year_range
+                end_year_str = year_range
+                start_date = f"{start_year_str}-01-01"
+                end_date = f"{end_year_str}-12-31"
 
             documents = Document.objects.filter(
                 project=project, decision_date__range=(start_date, end_date)

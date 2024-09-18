@@ -542,7 +542,6 @@ buttonCreate.addEventListener("click", () => {
     addBigOrConnectors();
     
 })
-
 document.addEventListener('DOMContentLoaded', function() {
     const typeFilter = document.getElementById('type-filter');
     const textFilter = document.getElementById('text-filter');
@@ -571,19 +570,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
             textFilter.addEventListener('input', function () {
                 const yearRange = this.value;
-                const yearRangePattern = /^\d{4}-\d{4}$/;
+                const yearRangePattern = /^(\d{4})(?:-(\d{4}))?$/;
 
-                if (!yearRangePattern.test(yearRange)) {
-                    errorMessage.textContent = 'Invalid format. Use YYYY-YYYY (e.g., 2017-2022 or 2020-2020 for a single year).';
+                const match = yearRange.match(yearRangePattern);
+                if (!match) {
+                    errorMessage.textContent = 'Invalid format. Use YYYY or YYYY-YYYY (e.g., 2020 or 2017-2022).';
                     errorMessage.style.display = 'block';  // Show format error message
                     addButton.disabled = true;  // Disable buttons
                     excludeButton.disabled = true;
                 } else {
-                    const years = yearRange.split('-');
-                    const startYear = parseInt(years[0], 10);
-                    const endYear = parseInt(years[1], 10);
+                    const startYear = parseInt(match[1], 10);
+                    const endYear = match[2] ? parseInt(match[2], 10) : startYear; // Handle single year as range
 
-                    if (startYear > endYear) {
+                    if (endYear < startYear) {
                         errorMessage.textContent = 'The final year cannot be earlier than the start year.';
                         errorMessage.style.display = 'block';  // Show range error message
                         addButton.disabled = true;  // Disable buttons
