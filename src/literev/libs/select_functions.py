@@ -231,6 +231,8 @@ def get_filtered_document(
             [],
         )
         for topic in topic_list:
+            print(f"Processing ADD topic: {topic}")
+
             prepared_topic = topic.split(": ")[1]
             cluster_elements = ClusterElement.objects.filter(
                 cluster__project=project,
@@ -239,6 +241,7 @@ def get_filtered_document(
             for cluster in cluster_elements:
                 topic_set.add(cluster.document.pk)
 
+        print("union_documents:", union_documents)
         norm_list = reduce(
             lambda acc, k_v: acc + k_v[1] if k_v[0] == "Norm" else acc,
             filter_dict.items(),
@@ -302,7 +305,7 @@ def get_filtered_document(
                 documents = Document.objects.filter(
                     project=project,
                     result=result,
-                ).exclude(article__clusterelement__isnull=True)
+                )
 
             for document in documents:
                 result_set.add(document.pk)
@@ -358,6 +361,8 @@ def get_filtered_document(
         )
 
         for topic in topic_list:
+            print(f"Processing exclude topic: {topic}")
+
             prepared_topic = topic.split(": ")[1]
             cluster_elements = ClusterElement.objects.filter(
                 cluster__project=project,
@@ -365,6 +370,8 @@ def get_filtered_document(
             )
             for cluster in cluster_elements:
                 excluded_documents.add(cluster.document.pk)
+
+        print("excluded_documents:", excluded_documents)
 
         norm_list = reduce(
             lambda acc, k_v: acc + k_v[1] if k_v[0] == "Norm" else acc,
@@ -420,12 +427,10 @@ def get_filtered_document(
 
         for year_range in year_range_values:
             if "-" in year_range:
-                # Year range
                 start_year_str, end_year_str = year_range.split("-")
                 start_date = f"{start_year_str}-01-01"
                 end_date = f"{end_year_str}-12-31"
             else:
-                # Single year
                 start_year_str = year_range
                 end_year_str = year_range
                 start_date = f"{start_year_str}-01-01"
@@ -433,7 +438,7 @@ def get_filtered_document(
 
             documents = Document.objects.filter(
                 project=project, decision_date__range=(start_date, end_date)
-            ).exclude(article__clusterelement__isnull=True)
+            )
 
             for document in documents:
                 excluded_documents.add(document.pk)
@@ -453,6 +458,8 @@ def get_filtered_document(
                 union_documents.add(cluster_element.document.pk)
 
     filtered_documents = union_documents - excluded_documents
+    print("Resulting filtered_documents:", filtered_documents)
+
     list_id: list[int] = list(document_center_set) + list(filtered_documents)
 
     return list_id
