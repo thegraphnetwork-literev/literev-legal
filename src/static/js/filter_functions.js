@@ -543,7 +543,6 @@ buttonCreate.addEventListener("click", () => {
     
 })
 
-// Add event listener to Add button to handle range validation
 document.addEventListener('DOMContentLoaded', function() {
     const typeFilter = document.getElementById('type-filter');
     const textFilter = document.getElementById('text-filter');
@@ -563,28 +562,39 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function handleFilterChange() {
         const selectedFilter = typeFilter.value;
-        
+
         if (selectedFilter === 'year_range') {
             textFilter.style.display = 'block';
             normFilter.style.display = 'none';
             resultFilter.style.display = 'none';
             topicValue.style.display = 'none';
-            
+
             textFilter.addEventListener('input', function () {
                 const yearRange = this.value;
                 const yearRangePattern = /^\d{4}-\d{4}$/;
-                
+
                 if (!yearRangePattern.test(yearRange)) {
-                    errorMessage.style.display = 'block';  // Show the error message
-                    addButton.disabled = true;
+                    errorMessage.textContent = 'Invalid format. Use YYYY-YYYY (e.g., 2017-2022 or 2020-2020 for a single year).';
+                    errorMessage.style.display = 'block';  // Show format error message
+                    addButton.disabled = true;  // Disable buttons
                     excludeButton.disabled = true;
                 } else {
-                    errorMessage.style.display = 'none';  // Hide the error message
-                    addButton.disabled = false;
-                    excludeButton.disabled = false;
+                    const years = yearRange.split('-');
+                    const startYear = parseInt(years[0], 10);
+                    const endYear = parseInt(years[1], 10);
+
+                    if (startYear > endYear) {
+                        errorMessage.textContent = 'The final year cannot be earlier than the start year.';
+                        errorMessage.style.display = 'block';  // Show range error message
+                        addButton.disabled = true;  // Disable buttons
+                        excludeButton.disabled = true;
+                    } else {
+                        errorMessage.style.display = 'none';  // Hide the error message
+                        addButton.disabled = false;  // Enable buttons
+                        excludeButton.disabled = false;
+                    }
                 }
             });
-            
         } else {
             // If another filter is selected, show its input field and enable the buttons
             textFilter.style.display = 'none';
