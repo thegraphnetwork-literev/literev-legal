@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 
 from functools import reduce
@@ -149,10 +150,7 @@ def download_finalcsv(project: Project) -> HttpResponse:
     return response
 
 
-from typing import Dict
-
-
-def get_filters(post_data: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
+def get_filters(post_data: dict[str, str]) -> dict[str, dict[str, Any]]:
     """
     Return a filter dictionary from the post_data.
 
@@ -163,16 +161,16 @@ def get_filters(post_data: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
 
     Parameters
     ----------
-    post_data : Dict[str, str]
+    post_data : dict[str, str]
         A dictionary obtained from the frontend that has the filters sent by
         the user.
 
     Returns
     -------
-    Dict[str, Dict[str, Any]]
+    Dict[str, dict[str, Any]]
         A dictionary of filters that will be used in get_filtered_documents.
     """
-    filters: Dict[str, Any] = {}
+    filters: dict[str, Any] = {}
 
     for key, value in post_data.items():
         if "filter" in key:
@@ -181,7 +179,7 @@ def get_filters(post_data: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
                     filters[key] = json.loads(value)
             except json.JSONDecodeError:
                 # Handle cases where JSON parsing fails
-                print(f"Invalid JSON data for key {key}: {value}")
+                logging.error(f"Invalid JSON data for key {key}: {value}")
 
     return filters
 
