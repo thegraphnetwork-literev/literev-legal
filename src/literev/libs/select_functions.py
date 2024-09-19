@@ -206,13 +206,6 @@ def get_filtered_document(
     union_documents = set()
     excluded_documents = set()
     document_center_set: set[int] = set()
-    topic_set = set()
-    norm_set = set()
-    keyword_set = set()
-    no_decis_set = set()
-    result_set = set()
-    year_document_set = set()
-    intersection_set = set()
 
     filter_union_list = [v for k, v in filters.items() if "filter-union" in k]
     filter_exclude_list = [
@@ -220,6 +213,14 @@ def get_filtered_document(
     ]
 
     for filter_dict in filter_union_list:
+        topic_set = set()
+        norm_set = set()
+        keyword_set = set()
+        no_decis_set = set()
+        result_set = set()
+        year_document_set = set()
+        intersection_set = set()
+
         topic_list = reduce(
             lambda acc, k_v: acc + k_v[1] if k_v[0] == "Topic" else acc,
             filter_dict.items(),
