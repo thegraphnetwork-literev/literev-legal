@@ -16,7 +16,6 @@ from literev.models import (
 
 class FilterTests(TestCase):
     def setUp(self):
-        # Set up the project and related documents
         self.project = Project.objects.create(name="Test Project")
         self.cluster = Cluster.objects.create(
             project=self.project, topic="Test Topic", summary="Summary"
@@ -34,7 +33,6 @@ class FilterTests(TestCase):
             decision_date="2023-07-01",
         )
 
-        # Create ClusterElement associations
         ClusterElement.objects.create(
             pos_x=1.0, pos_y=1.0, document=self.doc1, cluster=self.cluster
         )
@@ -108,3 +106,85 @@ class FilterTests(TestCase):
         expected_docs = [self.doc1.pk, self.doc2.pk]  # Both documents expected
         result_docs = get_filtered_document(self.project, filters)
         self.assertEqual(result_docs, expected_docs)
+
+    def test_get_filtered_document_union_with_and_logic(self):
+        """Test filter logic with union filters combining Topic and year_range (AND logic)."""
+
+        # Create additional documents for the year 2020
+        doc3 = Document.objects.create(
+            project=self.project,
+            standards="Standard 3",
+            result="MAYBE",
+            decision_date="2020-06-01",
+        )
+
+        ClusterElement.objects.create(
+            pos_x=3.0, pos_y=3.0, document=doc3, cluster=self.cluster
+        )
+
+        # Filters combining Topic and year_range
+        filters = {
+            "filter-union-0": {
+                "Topic": [
+                    "1: reconsidération, élève, chien, pays, révocation, interdiction, infraction, condamner, kosovo, collègue"
+                ],
+                "year_range": ["2020"],
+            }
+        }
+
+        # We expect doc3 to match because it belongs to 2020 and the topic is valid.
+        expected_docs = [doc3.id]
+
+        # Run the filter and get results
+        result_docs = get_filtered_document(self.project, filters)
+
+        # Check that the results match the expected documents
+        self.assertEqual(result_docs, expected_docs)
+
+    def test_get_filtered_document_exclude_year_range(self):
+        """Test exclusion filter with year_range excluding 2022."""
+
+        doc3 = Document.objects.create(
+            project=self.project,
+            standards="Standard 3",
+            result="MAYBE",
+            decision_date="2022-06-01",
+        )
+
+        doc4 = Document.objects.create(
+            project=self.project,
+            standards="Standard 4",
+            result="MAYBE",
+            decision_date="2019-05-01",
+        )
+
+        doc5 = Document.objects.create(
+            project=self.project,
+            standards="Standard 5",
+            result="MAYBE",
+            decision_date="2023-07-01",
+        )
+
+        ClusterElement.objects.create(
+            pos_x=3.0, pos_y=3.0, document=doc3, cluster=self.cluster
+        )
+        ClusterElement.objects.create(
+            pos_x=4.0, pos_y=4.0, document=doc4, cluster=self.cluster
+        )
+
+        ClusterElement.objects.create(
+            pos_x=5.0, pos_y=5.0, document=doc5, cluster=self.cluster
+        )
+
+        # Filters: Exclude documents in year 2022
+        filters = {
+            "filter-exclude": {
+                "year_range": ["2022"],
+            }
+        }
+
+        expected_docs = sorted([self.doc1.id, self.doc2.id, doc4.id, doc5.id])
+
+        result_docs = get_filtered_document(self.project, filters)
+
+        self.assertEqual(sorted(result_docs), expected_docs)
