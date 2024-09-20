@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from literev.models import Cluster, Document, Project
+from literev.models import Cluster, ClusterElement, Document, Project
 
 
 class TestPreviousGraphView(TestCase):
@@ -16,7 +16,6 @@ class TestPreviousGraphView(TestCase):
         plot_dir = Path(settings.PLOT_DATA)
         plot_dir.mkdir(parents=True, exist_ok=True)
 
-        # Create fake HTML plot files
         (plot_dir / "1_script.html").touch()
         (plot_dir / "1_div.html").touch()
 
@@ -37,7 +36,6 @@ class TestPreviousGraphView(TestCase):
         response = self.client.get(self.url, follow=True)  # Follow redirects
 
         self.assertEqual(response.request["PATH_INFO"], "/search/")
-
         self.assertEqual(
             response.status_code, 200, "Redirected page is not accessible."
         )
@@ -54,8 +52,16 @@ class TestPreviousGraphView(TestCase):
         """
         Test that clusters and documents are properly filtered and included in the context.
         """
-        Cluster.objects.create(project=self.project, topic="test topic")
-        Document.objects.create(project=self.project, standards="CEDH.6")
+        cluster = Cluster.objects.create(
+            project=self.project, topic="test topic"
+        )
+        document = Document.objects.create(
+            project=self.project, standards="CEDH.6"
+        )
+
+        ClusterElement.objects.create(
+            cluster=cluster, document=document, pos_x=1.0, pos_y=2.0
+        )
 
         self.client.login(username="testuser", password="testpassword")
         response = self.client.get(f"{self.url}?project_id=1")
@@ -82,7 +88,6 @@ class TestPreviousGraphView(TestCase):
         plot_div_path = settings.PLOT_DATA / "1_div.html"
         plot_script_path = settings.PLOT_DATA / "1_script.html"
 
-        # Create temporary plot files for the test
         with open(plot_div_path, "w") as f:
             f.write("<div>Test plot div</div>")
         with open(plot_script_path, "w") as f:
@@ -92,3 +97,46 @@ class TestPreviousGraphView(TestCase):
         response = self.client.get(f"{self.url}?project_id=1")
         self.assertContains(response, "Test plot div")
         self.assertContains(response, "Test plot script")
+
+    def test_post_continue(self):
+        """
+        Test the 'continue' submit action which updates the new table choice and redirects.
+        """
+        self.client.login(username="testuser", password="testpassword")
+
+        document1 = Document.objects.create(
+            project=self.project, id=1, standards="CEDH.1"
+        )
+        document2 = Document.objects.create(
+            project=self.project, id=2, standards="CEDH.2"
+        )
+        document3 = Document.objects.create(
+            project=self.project, id=3, standards="CEDH.3"
+        )
+
+        session = self.client.session
+        session["document_pk_list"] = [
+            document1.pk,
+            document2.pk,
+            document3.pk,
+        ]
+        session.save()
+
+        response = self.client.post(
+            f"{self.url}?project_id=1", {"submit": "continue"}, follow=True
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_standard_list_extraction(self):
+        """
+        Test that standards are properly extracted and included in the context.
+        """
+        Document.objects.create(
+            project=self.project, standards="CEDH.6; CEDH.8; LPA.59"
+        )
+        self.client.login(username="testuser", password="testpassword")
+        response = self.client.get(f"{self.url}?project_id=1")
+        self.assertContains(response, "CEDH.6")
+        self.assertContains(response, "CEDH.8")
+        self.assertContains(response, "LPA.59")
