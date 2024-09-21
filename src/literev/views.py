@@ -258,10 +258,21 @@ def running(request: HttpRequest) -> HttpResponse:
 @login_required(login_url="/accounts/login/")
 def previousgraph(request: HttpRequest) -> HttpResponse:
     """
-    Display the project selection page.
+    Display the Refine project page.
 
-    This view is responsible for displaying the project selection page.
-    It will check if the project exists and belongs to the user.
+    This view displays the Refine project page. It shows the list of clusters
+    and documents, and allows the user to select a subset of articles to
+    continue with the project. It also displays the graph of the project.
+
+    Parameters
+    ----------
+    request : HttpRequest
+        The request object.
+
+    Returns
+    -------
+    HttpResponse
+        The response object.
     """
     context: dict[str, Any] = {}
     context["AreYouSure"] = False

@@ -23,13 +23,13 @@ class FilterTests(TestCase):
         self.doc1 = Document.objects.create(
             project=self.project,
             standards="Test Standard",
-            result="YES",
+            result="RETIRE",
             decision_date="2023-06-01",
         )
         self.doc2 = Document.objects.create(
             project=self.project,
             standards="Another Standard",
-            result="NO",
+            result="REFUSE",
             decision_date="2023-07-01",
         )
 
@@ -114,7 +114,7 @@ class FilterTests(TestCase):
         doc3 = Document.objects.create(
             project=self.project,
             standards="Standard 3",
-            result="MAYBE",
+            result="NO RESULT",
             decision_date="2020-06-01",
         )
 
@@ -147,21 +147,21 @@ class FilterTests(TestCase):
         doc3 = Document.objects.create(
             project=self.project,
             standards="Standard 3",
-            result="MAYBE",
+            result="NO RESULT",
             decision_date="2022-06-01",
         )
 
         doc4 = Document.objects.create(
             project=self.project,
             standards="Standard 4",
-            result="MAYBE",
+            result="NO RESULT",
             decision_date="2019-05-01",
         )
 
         doc5 = Document.objects.create(
             project=self.project,
             standards="Standard 5",
-            result="MAYBE",
+            result="NO RESULT",
             decision_date="2023-07-01",
         )
 

@@ -166,7 +166,7 @@ def get_filters(post_data: dict[str, str]) -> dict[str, dict[str, Any]]:
 
     Returns
     -------
-    Dict[str, dict[str, Any]]
+    dict[str, dict[str, Any]]
         A dictionary of filters that will be used in get_filtered_documents.
     """
     filters: dict[str, Any] = {}
