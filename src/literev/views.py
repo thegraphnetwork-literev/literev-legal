@@ -457,8 +457,7 @@ def extract_refined_list(
     project: Project, is_descriptor: bool = False
 ) -> list[str]:
     """
-    Extracts a refined list of standards or descriptors from the project documents,
-    ordered by the result field.
+    Extract a refined list of standards or descriptors from the project documents.
 
     This function takes a project and a boolean flag indicating whether to extract
     descriptors or standards and returns a list of unique standards or descriptors
