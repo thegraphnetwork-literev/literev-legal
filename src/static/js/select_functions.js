@@ -93,24 +93,3 @@ function toggle(source) {
     counter.textContent = p + c;
     counterBottom.textContent = p + c;
   }
-
-// function submitOrderByForm(project_id) {
-// var formId = 'orderByForm_' + project_id;
-// console.log("Looking for form ID:", formId);  // Verifica qual ID está sendo buscado
-// var form = document.getElementById(formId);
-// if (form) {
-//     console.log("Form found:", formId);  // Mensagem de sucesso se o form for encontrado
-//     form.submit();
-// } else {
-//     console.error("Form with ID '" + formId + "' not found.");
-// }
-// }
-
-function submitOrderByForm() {
-    var form = document.getElementById('tableSelectForm');
-    if (form) {
-    form.submit();
-    } else {
-    console.error('Form with ID tableSelectForm not found');
-    }
-}
