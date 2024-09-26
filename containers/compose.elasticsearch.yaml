@@ -1,0 +1,35 @@
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.1
+    user: 1000:1000
+    env_file:
+      ../.env
+    environment:
+      - node.name=es-legal
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - bootstrap.memory_lock=false
+      - ELASTIC_PASSWORD=${ES_PASSWORD}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    ports:
+      - 9200:9200
+    networks:
+      - literev
+    healthcheck:
+      test: ["CMD-SHELL", "curl -k -u elastic:${ES_PASSWORD} http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
+volumes:
+  esdata:
+    driver: local
+    name: es_legal_data
+
+networks:
+  literev:
