@@ -16,7 +16,8 @@ from literev.models import Project
 def update_task_code(project: Project, task_code) -> None:
     project.actual_task_code = task_code
     project.save()
-    
+
+
 def get_study_name(project: Project) -> str:
     """
     Constructs the project study name.
@@ -28,7 +29,7 @@ def get_study_name(project: Project) -> str:
     str
         A string which is study name related with the project.
     """
-    
+
     return f"study_{project.id}"
 
 
@@ -81,6 +82,7 @@ def count_trials(project: Project) -> int:
 
     return counter
 
+
 def get_number_documents(
     query: str, range_begin_date: datetime.date, range_end_date: datetime.date
 ) -> int:
@@ -110,6 +112,7 @@ def count_all_corpus():
     return result
 
 
+# WORKAROUND: Keeping this code commented for future legal documents processing
 # def process_all_documents():
 #     total_documents = count_all_corpus()
 

@@ -21,6 +21,7 @@ DATA_PATH = Path(__file__).parent / "data"
 NLP = spacy.load("fr_core_news_sm", disable=["parser", "ner"])
 NLP.max_length = 10000000
 
+
 def create_stopwords() -> set[str]:
     """Create a new set of stopwords from a file.
 

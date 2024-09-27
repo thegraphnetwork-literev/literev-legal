@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 DATABASE_URI = settings.DATABASE_URI
 
+
 class PacMapHDBScan:
     matrix: csr_matrix
     pacmap_n_components: int
@@ -327,7 +328,6 @@ def create_tfidf_matrix(
     columns_name = tfidfVectorizer.get_feature_names_out()
 
     return tf_idf, columns_name
-
 
 
 def optimize(

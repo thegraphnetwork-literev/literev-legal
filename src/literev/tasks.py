@@ -26,6 +26,7 @@ from literev_core.preprocessing import (
 
 logger = logging.getLogger(__name__)
 
+
 def running_delete(project_id: str) -> None:
     project = Project.objects.filter(pk=project_id).first()
     # Using try and except in case the project is finish

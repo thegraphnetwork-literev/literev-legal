@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import datetime as dt
@@ -21,7 +20,7 @@ from bokeh.models import (  # type: ignore
 )
 from bokeh.plotting import ColumnDataSource, figure
 from django.conf import settings
-from django.db.models import Avg, Count, FloatField
+from django.db.models import Avg, FloatField
 
 from config.celery import app
 from literev.libs.utils import update_task_code
@@ -35,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 UNCLASSIFIED_PAPERS_COLOR = "#9494b8"
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
+
 
 def get_color_map(topics: list[str]) -> Tuple[Sequence[str], list[str]]:
     """
@@ -331,6 +331,7 @@ def plot_clusters(
 
     with open(script_path, "w") as f:
         f.write(script)
+
 
 @app.task(bind=True)
 def back_plotting_documents(self, project_id: int):

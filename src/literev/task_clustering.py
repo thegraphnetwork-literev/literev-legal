@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
+
 @app.task(bind=True)
 def back_clustering_documents(self, project_id: int):
     """
@@ -74,7 +75,6 @@ def back_clustering_documents(self, project_id: int):
 
     except KeyError:
         logging.info("creating a new study")
-
 
     number_jobs = settings.NUMBER_OPTUNA_JOBS
 

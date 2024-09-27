@@ -1,22 +1,10 @@
-import datetime as dt
 import logging
 
 from datetime import datetime
-from pathlib import Path
 from threading import Thread
-from typing import Optional, Sequence, Union, cast
-
-import numpy as np
-import numpy.typing as npt
-import pandas as pd
-
-from bokeh.models import CategoricalColorMapper, HoverTool, LabelSet
-from bokeh.plotting import ColumnDataSource, figure
-from django.db.models import Avg, Count, FloatField
 
 from literev.libs.collectors import MetaData
-from literev.libs.nlp import nlp_topic_description
-from literev.models import Cluster, ClusterElement, Document, Project
+from literev.models import Document, Project
 
 thread_dict = dict()
 

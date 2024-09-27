@@ -185,17 +185,6 @@ def search(request: HttpRequest) -> HttpResponse:
     submit = request.POST["submit"]
 
     if submit == "search":
-        #query_text = SearchForm(request.POST)["query"].value()
-        # if query_text == "#COUNT-ALL-CORPUS-LITEREV-00":
-        #     result_all = count_all_corpus()
-        #     logging.info("counting all corpus")
-        #     logging.info(result_all)
-
-        # elif query_text == "#PROCESS-ALL-CORPUS-LITEREV-00":
-        #     process_all_documents()
-        #     logging.info("processing all corpus")
-
-        # else:
         context = search_search(request, context)
 
     elif submit == "evaluate":

@@ -134,7 +134,7 @@ def clusters_summary(project: Project) -> list[dict[str, Union[str, int]]]:
     # Group clusters by 'topic' and 'summary' to calculate
     # the center coordinates for each group
     grouped_clusters = (
-        clusters.values("topic", "summary", "order","id")
+        clusters.values("topic", "summary", "order", "id")
         .annotate(
             center_x=Avg("clusterelement__pos_x", output_field=FloatField()),
             center_y=Avg("clusterelement__pos_y", output_field=FloatField()),

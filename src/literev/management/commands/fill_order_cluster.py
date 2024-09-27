@@ -22,9 +22,7 @@ class Command(BaseCommand):
             UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
             for project in Project.objects.all():
-                clusters_in_project = Cluster.objects.filter(
-                    project=project
-                )
+                clusters_in_project = Cluster.objects.filter(project=project)
 
                 if not clusters_in_project:
                     continue
