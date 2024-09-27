@@ -25,6 +25,7 @@ from literev.libs.select_functions import (
     download_finalcsv,
     get_filtered_document,
     get_filters,
+    get_raw_filters,
 )
 from literev.libs.table_choice import (
     reset_table_choice,
@@ -243,7 +244,7 @@ def running(request: HttpRequest) -> HttpResponse:
 
 
 @login_required(login_url="/accounts/login/")
-def previousgraph(request: HttpRequest) -> HttpResponse:
+def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
     """
     Display the Refine project page.
 
@@ -255,6 +256,8 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     ----------
     request : HttpRequest
         The request object.
+    project_id : int
+        identifier id of the project
 
     Returns
     -------
@@ -263,8 +266,9 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     """
     context: dict[str, Any] = {}
     context["AreYouSure"] = False
+    context["confirm_delete_project"] = False
+    context["refinement_limit_exceeded"] = False
 
-    project_id = request.GET.get("project_id")
     if not project_id:
         return redirect("/search")
 
@@ -287,28 +291,44 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
 
         if submit == "filters":
             filters = get_filters(request.POST)
+            filters_str = get_raw_filters(request.POST)
+
             document_pk_list = get_filtered_document(
                 project=project, filters=filters
             )
-            request.session["document_pk_list"] = document_pk_list
-            request.session["id_project"] = project_id
+            context["filters"] = filters_str
+            context["document_pk_list"] = " ".join(str(pk) for pk in document_pk_list)
             context["number_article"] = len(document_pk_list)
             context["AreYouSure"] = True
 
+        elif submit == "delete":
+            context["confirm_delete_project"] = True
+
+        elif submit == "confirm_delete_project":
+            project_id = request.POST["project_id"]
+            running_delete(project_id)
+            return redirect("/running")
+
         elif submit == "continue":
+            document_pk_list_str = request.POST.get("document_pk_list", "")
+            document_pk_list = [int(pk) for pk in document_pk_list_str.split()]
+            
             update_new_table_choice(
                 project=project,
-                document_id_list=request.session["document_pk_list"],
+                document_id_list=document_pk_list,
             )
+
+            # TODO: create refinement
+
             return redirect(f"/tableselect?project_id={project_id}")
 
     context.update(
         {
             "project": project,
-            "cluster_list": ClusterElement.objects.filter(
-                cluster__project=project
-            ),
-            "documents_list": Document.objects.filter(project=project),
+            # "cluster_list": ClusterElement.objects.filter(
+            #     cluster__project=project
+            # ),
+            # "documents_list": Document.objects.filter(project=project),
             "project_id": project_id,
         }
     )
@@ -321,9 +341,11 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
     context["list_topics"] = list(set(cluster_list))
 
     grouped_clusters = get_grouped_clusters(project)
+
     context["list_number_topic10"] = format_grouped_clusters(grouped_clusters)
 
     topics, palette = get_color_map(context["list_topics"])
+
     context["topic_colors"] = dict(zip(topics, palette))
 
     context["standard_list"] = extract_refined_list(project)
@@ -344,7 +366,7 @@ def previousgraph(request: HttpRequest) -> HttpResponse:
         "NO RESULT",
     ]
 
-    return render(request, "previousgraph.html", context)
+    return render(request, "projectpage.html", context)
 
 
 def load_plot_data(project_pk: int) -> dict[str, str]:
@@ -429,14 +451,21 @@ def format_grouped_clusters(grouped_clusters: list[dict]) -> list[str]:
     """
     index = 0
     list_topic_10 = []
+    exists_unclassified = False
+
     for cluster in grouped_clusters:
         if cluster["topic"] == UNCLASSIFIED_PAPERS_TOPIC:
+            exists_unclassified = True
             continue
         index += 1
         number__topic10_cluster = (
             f"{index}: {', '.join(cluster['topic'].split(', ')[:10])}"
         )
         list_topic_10.append(number__topic10_cluster)
+
+    if exists_unclassified:
+        list_topic_10.append(UNCLASSIFIED_PAPERS_TOPIC)
+
     return list_topic_10
 
 

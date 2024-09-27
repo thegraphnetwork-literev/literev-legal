@@ -148,6 +148,39 @@ def download_finalcsv(project: Project) -> HttpResponse:
     # Return the response value
     return response
 
+def get_raw_filters(post_data: dict[str, str]) -> str:
+    """
+    Return a raw filter dictionary from the post_data
+
+    Use the post_data (request.POST) as a argument to extract
+    the key, values where key start with "filter.." and convert its
+    str value to python object, then is converted to and str value
+    to store in session.
+    This generates the value will be stored in request.sessions
+    and will help to keep the filters selected by the user.
+
+    Parameters
+    ----------
+    post_data : a request.POST dictionary dict [str, str]
+        A dictionary obtained from the frontend has the filters sent by
+        the user
+
+    Returns
+    -------
+    raw_filters : str
+        Store the selected filters in a string, this string has
+        json format.
+    """
+    filters: dict[str, Any] = {}
+
+    for key, value in post_data.items():
+        if "filter" in key:
+            if value != "{}":
+                filters[key] = json.loads(value)
+
+    raw_filters = json.dumps(filters)
+
+    return raw_filters
 
 def get_filters(post_data: dict[str, str]) -> dict[str, dict[str, Any]]:
     """
@@ -271,12 +304,23 @@ def apply_filters(
 def get_documents_by_topic(project: Project, topics: list[str]) -> set[int]:
     """Retrieve document IDs filtered by topic."""
     result = set()
+
     for topic in topics:
-        prepared_topic = topic.split(": ")[1]
-        cluster_elements = ClusterElement.objects.filter(
-            cluster__project=project, cluster__topic__startswith=prepared_topic
-        ).values_list("document__pk", flat=True)
-        result.update(cluster_elements)
+        if topic == UNCLASSIFIED_PAPERS_TOPIC:
+            cluster_elements = ClusterElement.objects.filter(
+                cluster__project=project,
+                cluster__topic=UNCLASSIFIED_PAPERS_TOPIC,
+            ).values_list("document__pk", flat=True)
+            result.update(cluster_elements)
+
+        else:
+            prepared_topic = topic.split(": ")[1]
+            cluster_elements = ClusterElement.objects.filter(
+                cluster__project=project,
+                cluster__topic__startswith=prepared_topic,
+            ).values_list("document__pk", flat=True)
+            result.update(cluster_elements)
+
     return result
 
 
