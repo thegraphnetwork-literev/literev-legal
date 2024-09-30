@@ -9,7 +9,7 @@ urlpatterns = [
     path('search/', search, name='search'),
     path('running/', running, name='running'),
     path('project/<int:project_id>/', projectpage, name='projectpage'),
-    path('tableselect/', tableselect, name='tableselect'),
+    path("tableselect/<int:project_id>/<int:refinement_id>/", tableselect, name="tableselect"),
     path('contentdocument/<int:document_id>', contentdocument, name='contentdocument'),
     path("generatesummary/<int:cluster_id>/", generate_summary, name="generate-summary"),
 ]

@@ -85,75 +85,75 @@
   {% endif %}
 
   {% if confirm_delete_project %}
-  <div class="div modal-backdrop fade show">
-  </div>
-  <form action=""
-        method="POST">
-    {% csrf_token %}
-    <div class="modal fade show"
-         style="display: block"
-         id="deleteModal"
-         tabindex="-1"
-         aria-labelledby="deleteModal"
-         aria-hidden="false">
+    <div class="div modal-backdrop fade show">
+    </div>
+    <form action=""
+          method="POST">
+      {% csrf_token %}
+      <div class="modal fade show"
+           style="display: block"
+           id="deleteModal"
+           tabindex="-1"
+           aria-labelledby="deleteModal"
+           aria-hidden="false">
 
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h1 class="modal-title fs-5"
-                id="deleteModalLabel">
-              Delete Project
-            </h1>
-            <button class="btn-close"
-                    data-bs-dismiss="modal"
-                    type='submit'
-                    name='submit'
-                    value='cancel'
-                    aria-label="Close">
-            </button>
-          </div>
-          <div class="modal-body">
-            <p>
-              Are you sure you want to delete following project?
-            </p>
-            <div class="ms-5">
-              Project: {{ research.name }}
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h1 class="modal-title fs-5"
+                  id="deleteModalLabel">
+                Delete Project
+              </h1>
+              <button class="btn-close"
+                      data-bs-dismiss="modal"
+                      type='submit'
+                      name='submit'
+                      value='cancel'
+                      aria-label="Close">
+              </button>
             </div>
-            <div class="ms-5 mb-3">
-              Query:
-              {% if research.search %}
-                {{ research.search }}
-              {% else %}
-                No query
-              {% endif %}
+            <div class="modal-body">
+              <p>
+                Are you sure you want to delete following project?
+              </p>
+              <div class="ms-5">
+                Project: {{ research.name }}
+              </div>
+              <div class="ms-5 mb-3">
+                Query:
+                {% if research.search %}
+                  {{ research.search }}
+                {% else %}
+                  No query
+                {% endif %}
+              </div>
+              <p>
+                This action cannot be undone. Delete this project will permanently remove it.
+              </p>
             </div>
-            <p>
-              This action cannot be undone. Delete this project will permanently remove it.
-            </p>
-          </div>
-          <div class="modal-footer">
-            <input type="hidden"
-                   name="project_id"
-                   value="{{ project_id }}" />
-            <button class="btn btn-secondary"
-                    type='submit'
-                    name='submit'
-                    value='cancel'
-                    data-bs-dismiss="modal">
-              Close
-            </button>
-            <button type="submit"
-                    name="submit"
-                    value="confirm_delete_project"
-                    class="btn btn-danger">
-              Delete
-            </button>
+            <div class="modal-footer">
+              <input type="hidden"
+                     name="project_id"
+                     value="{{ project_id }}" />
+              <button class="btn btn-secondary"
+                      type='submit'
+                      name='submit'
+                      value='cancel'
+                      data-bs-dismiss="modal">
+                Close
+              </button>
+              <button type="submit"
+                      name="submit"
+                      value="confirm_delete_project"
+                      class="btn btn-danger">
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </form>
-{% endif %}
+    </form>
+  {% endif %}
   <!-- ---- -->
 {% endblock modal %}
 
@@ -164,6 +164,13 @@
         <i class="text-dark fa-solid fa-book-open-reader me-2"></i>
         <a class="text-dark">Project: </a> {{ project.name }}
       </h2>
+      {% if refinement_limit_exceeded %}
+        <div class="row text-center">
+          <div class="alert alert-warning">
+            <span> You have reached the limit of refinements.</span>
+          </div>
+        </div>
+      {% endif %}
       <div class="container">
 
         <div class="row">
@@ -224,30 +231,30 @@
           </div>
 
         </div>
-          <div class="row">
-            <div class="mx-auto col-lg-8 col-md-12 col-sm-12"">
-              <div class="fw-bold fs-5 mb-2">
-                Management
-              </div>
-              <form action=""
-                    method="POST">
-                {% csrf_token %}
-                <div class="row">
-                  <input type="hidden"
-                         name="project_id"
-                         value="{{ project.id }}" />
-                  <div class="d-grid gap-2 col-6 mx-auto">
-                    <button type="submit"
-                            name="submit"
-                            value="delete"
-                            class="btn btn-danger text-white">
-                      <i class="fa-regular fa-trash-can me-2"></i> Delete
-                    </button>
-                  </div>
-                </div>
-              </form>
+        <div class="row">
+          <div class="mx-auto col-lg-8 col-md-12 col-sm-12"">
+            <div class="fw-bold fs-5 mb-2">
+              Management
             </div>
+            <form action=""
+                  method="POST">
+              {% csrf_token %}
+              <div class="row">
+                <input type="hidden"
+                       name="project_id"
+                       value="{{ project.id }}" />
+                <div class="d-grid gap-2 col-6 mx-auto">
+                  <button type="submit"
+                          name="submit"
+                          value="delete"
+                          class="btn btn-danger text-white">
+                    <i class="fa-regular fa-trash-can me-2"></i> Delete
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
+        </div>
 
       </div>
       <div class="container my-2">
@@ -572,7 +579,74 @@
         </div>
       </form>
     </div>
+    {% if refinements %}
+      <div class="container mb-5 fs-5">
+        <div class="fw-bold fs-3 text-center mb-3">
+          Refinement history
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">
+                Name
+              </th>
 
+              <th scope="col">
+                Owner
+              </th>
+              <th scope="col">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for refinement in refinements %}
+              <tr>
+                <th scope="row">
+                  <form action=""
+                        method='POST'>
+                    {% csrf_token %}
+                    <div class="btn-group"
+                         role="group"
+                         aria-label="refinements-table">
+                      <button type="submit"
+                              name="get-refinement"
+                              value="{{ refinement.id }}"
+                              class="btn btn-outline-secondary my-2">
+                        {{ refinement.name }}
+                      </button>
+                      {% if user.id == refinement.owner.id %}
+                        <button type="submit"
+                                name="remove-refinement"
+                                value="{{ refinement.id }}"
+                                class="btn btn-outline-danger my-2">
+                          X
+                        </button>
+                      {% endif %}
+                    </div>
+                  </form>
+                </th>
+
+                <td class="align-middle">
+                  {{ refinement.owner.username }}
+                </td>
+                <td>
+                  <form action=""
+                        method="POST">
+                    {% csrf_token %}
+                    <input type="hidden"
+                           name="refinement_id"
+                           value="{{ refinement.id }}" />
+
+                  </form>
+                </td>
+
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
   </div>
 </div>
 </div>

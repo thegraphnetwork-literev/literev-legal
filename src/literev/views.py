@@ -22,12 +22,17 @@ from literev.libs.pipeline import (
     running_restart,
 )
 from literev.libs.select_functions import (
+    create_refinement,
     download_finalcsv,
     get_filtered_document,
     get_filters,
     get_raw_filters,
 )
 from literev.libs.table_choice import (
+    create_iteration,
+    get_iteration,
+    get_json_iterations_render,
+    remove_iteration,
     reset_table_choice,
     update_article_is_check_table_choice,
     update_article_to_display_table_choice,
@@ -39,9 +44,10 @@ from literev.libs.utils import (
 )
 from literev.models import (
     Cluster,
-    ClusterElement,
     Document,
     Project,
+    ProjectRefinement,
+    RefinementIteration,
     TableChoice,
 )
 from literev.task_plotting import get_color_map
@@ -290,16 +296,27 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         submit = request.POST.get("submit")
 
         if submit == "filters":
-            filters = get_filters(request.POST)
-            filters_str = get_raw_filters(request.POST)
+            # check refinements limit
+            refinement_limit = settings.LIMIT_NUMBER_REFINEMENTS
+            refinement_number = ProjectRefinement.objects.filter(
+                project=project
+            ).count()
 
-            document_pk_list = get_filtered_document(
-                project=project, filters=filters
-            )
-            context["filters"] = filters_str
-            context["document_pk_list"] = " ".join(str(pk) for pk in document_pk_list)
-            context["number_article"] = len(document_pk_list)
-            context["AreYouSure"] = True
+            if refinement_number >= refinement_limit:
+                context["refinement_limit_exceeded"] = True
+            else:
+                filters = get_filters(request.POST)
+                filters_str = get_raw_filters(request.POST)
+
+                document_pk_list = get_filtered_document(
+                    project=project, filters=filters
+                )
+                context["filters"] = filters_str
+                context["document_pk_list"] = " ".join(
+                    str(pk) for pk in document_pk_list
+                )
+                context["number_article"] = len(document_pk_list)
+                context["AreYouSure"] = True
 
         elif submit == "delete":
             context["confirm_delete_project"] = True
@@ -307,20 +324,38 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         elif submit == "confirm_delete_project":
             project_id = request.POST["project_id"]
             running_delete(project_id)
+
             return redirect("/running")
 
         elif submit == "continue":
             document_pk_list_str = request.POST.get("document_pk_list", "")
             document_pk_list = [int(pk) for pk in document_pk_list_str.split()]
-            
+
+            filters_str = request.POST.get("filters", "")
+
             update_new_table_choice(
                 project=project,
                 document_id_list=document_pk_list,
             )
 
+            refinement_name = request.POST.get("refinement-name", "No name")
+
+            number_documents = len(document_pk_list)
+
+            new_refinement_id = create_refinement(
+                actual_user,
+                project,
+                refinement_name,
+                number_documents,
+                filters_str,
+            )
+
+            # create iteration
+            create_iteration(actual_user, project, new_refinement_id)
+
             # TODO: create refinement
 
-            return redirect(f"/tableselect?project_id={project_id}")
+            return redirect(f"/tableselect/{project_id}/{new_refinement_id}")
 
     context.update(
         {
@@ -365,6 +400,9 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         "SANS OBJECT",
         "NO RESULT",
     ]
+
+    refinements = ProjectRefinement.objects.filter(project=project)
+    context["refinements"] = refinements
 
     return render(request, "projectpage.html", context)
 
@@ -566,13 +604,17 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
 
 
 @login_required(login_url="/accounts/login/")
-def tableselect(request: HttpRequest) -> HttpResponse:
+def tableselect(
+    request: HttpRequest, project_id: int, refinement_id: int
+) -> HttpResponse:
     context: dict[str, Any] = {}
+    context["active_iteration_id"] = -1
+    context["iterations_limit_exceeded"] = False
 
-    project_id = request.POST.get("project_id") or request.GET.get(
-        "project_id"
-    )
     if not project_id:
+        return redirect("/search")
+
+    if not refinement_id:
         return redirect("/search")
 
     actual_user = request.user
@@ -623,19 +665,46 @@ def tableselect(request: HttpRequest) -> HttpResponse:
         check_list = list(map(int, request.POST.getlist("check_row", [])))
         submit = request.POST.get("submit")
 
+        if request.POST.get("get-iteration") is not None:
+            iteration_id = request.POST.get("get-iteration")
+            if iteration_id is not None:
+                get_iteration(
+                    actual_user, project, refinement_id, int(iteration_id)
+                )
+                context["active_iteration_id"] = int(iteration_id)
+
+        if request.POST.get("remove-iteration") is not None:
+            iteration_id = request.POST.get("remove-iteration")
+
+            if iteration_id is not None:
+                remove_iteration(
+                    actual_user, project, refinement_id, int(iteration_id)
+                )
+                context["active_iteration_id"] = -1
+
         if submit == "iterate":
-            update_article_is_check_table_choice(
-                project=project, list_id=check_list
-            )
-            update_article_to_display_table_choice(
-                project=project, list_id=check_list
-            )
-            update_neighbour_table_choice(project=project)
-            return redirect(f"/tableselect?project_id={project.id}")
+            # Check iteration limit
+            iterations_limit = settings.LIMIT_NUMBER_ITERATIONS
+            iterations_number = RefinementIteration.objects.filter(
+                refinement_id=refinement_id
+            ).count()
+
+            if iterations_number >= iterations_limit:
+                context["iterations_limit_exceeded"] = True
+
+            else:
+                update_article_is_check_table_choice(
+                    project=project, list_id=check_list
+                )
+                update_article_to_display_table_choice(
+                    project=project, list_id=check_list
+                )
+                update_neighbour_table_choice(project=project)
+                return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "reset":
             reset_table_choice(project=project)
-            return redirect(f"/tableselect?project_id={project.id}")
+            return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "finish":
             update_article_is_check_table_choice(
@@ -651,7 +720,7 @@ def tableselect(request: HttpRequest) -> HttpResponse:
                 project=project, list_id=check_list
             )
             return redirect(
-                f"/tableselect?project_id={project.id}&page={current_page - 1}"
+                f"/tableselect/{project_id}/{refinement_id}/?page={current_page - 1}"
             )
 
         elif submit == "next" and current_page < total_pages:
@@ -659,7 +728,7 @@ def tableselect(request: HttpRequest) -> HttpResponse:
                 project=project, list_id=check_list
             )
             return redirect(
-                f"/tableselect?project_id={project.id}&page={current_page + 1}"
+                f"/tableselect/{project_id}/{refinement_id}/?page={current_page + 1}"
             )
 
     # Pagination: calculate the correct slice of documents
@@ -683,6 +752,19 @@ def tableselect(request: HttpRequest) -> HttpResponse:
     context["number_Article_chosen"] = TableChoice.objects.filter(
         project=project, is_check=True
     ).count()
+
+    input_active_iteration_id = int(
+        request.POST.get("active_iteration_id", -1)
+    )
+    active_iteration_id = context.get(
+        "active_iteration_id", input_active_iteration_id
+    )
+
+    iterations_render = get_json_iterations_render(
+        refinement_id, active_iteration_id
+    )
+
+    context["iterations"] = iterations_render
 
     return render(request, "tableselect.html", context)
 
