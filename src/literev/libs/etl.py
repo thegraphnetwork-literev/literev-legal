@@ -252,7 +252,7 @@ class DataLoader:
             The name of the Elasticsearch index where data will be loaded.
         op_type : str, optional
             Operation type for indexing in Elasticsearch. Set to "create" to only insert new documents.
-            Default is "index", which updates existing documents with the same id.
+            Default is "index", which updates existing documents with the same cle fiche.
 
         Raises
         ------
@@ -272,19 +272,21 @@ class DataLoader:
         logger.info(f"Total documents in the file: {total_documents_in_file}")
 
         for line, document in self.reader.read_data():
-            document_id = document.get("id")
+            record_key = document.get("record_key")
             decision_date = document.get("decision_date")
 
-            if not document_id:
+            if not record_key:
                 missing_documents.append((line, document))
-                logger.error(f"Document on line {line} is missing 'id'.")
+                logger.error(
+                    f"Document on line {line} is missing 'record_key'."
+                )
                 continue
 
             try:
                 response = es_client.index(
                     index=index_name,
                     document=document,
-                    id=document_id,
+                    id=record_key,
                     op_type=op_type,
                 )
 
@@ -294,11 +296,11 @@ class DataLoader:
                 elif response.get("result") == "updated":
                     overwritten += 1
                     duplicate_documents.append(
-                        f"document_id: {document_id}, decision_date: {decision_date}"
+                        f"record_key: {record_key}, decision_date: {decision_date}"
                     )
 
                 logger.info(
-                    f"Document ID: {document_id} successfully indexed at line {line}."
+                    f"Document Record Key: {record_key} successfully indexed at line {line}."
                 )
 
             except Exception as e:
