@@ -28,7 +28,7 @@ groups:
       lint:
         help: Run linter tools
         dependencies:
-          - target: clean.all
+            target: clean.all
         run: |
           pre-commit install
           pre-commit run --all-files --verbose
@@ -37,7 +37,7 @@ groups:
       lint:
         help: Run linter tools
         dependencies:
-          - task: clean.all
+            task: clean.all
         run: |
           pre-commit install
           pre-commit run --all-files --verbose
@@ -437,8 +437,8 @@ groups:
           ./scripts/generate-certificates.sh
       setup:
         dependencies:
-          - task: nginx.proxydomain
-          - task: nginx.generate-certificate
+            task: nginx.proxydomain
+            task: nginx.generate-certificate
 
   elasticsearch:
     tasks:
@@ -451,26 +451,31 @@ groups:
             type: string
             required: false
             default: "test_judiciary"
-          raw-jsonl:
+          raw-json:
             help: Specify the original JSON file path
             type: string
             required: false
-            default: "/opt/data/json_raw/output.jsonl"
-          final-jsonl:
+            default: "/opt/data/json_raw/output.json"
+          final-json:
             help: Specify the final JSON file path
             type: string
             required: false
-            default: "/opt/data/json_raw/judiciary_data.jsonl"
+            default: "/opt/data/json_raw/judiciary_data.json"
         shell: bash
         run: |
-          CMD=$(python scripts/index_to_elasticsearch.py "${{ args.index_name }}" "${{ args.raw_jsonl }}" "${{ args.final_jsonl }}")
-      
-          echo "Indexing to Elasticsearch..."
-          if [[ "${{ CMD }}" == "true" ]]; then
-            echo "Indexing to Elasticsearch is done."
-          else
-            echo "Indexing to Elasticsearch failed."
-          fi
+          CMD=$(python scripts/index_to_elasticsearch.py -i "${{ args.index_name }}" -r "${{ args.raw_json }}" -f "${{ args.final_json }}")
+
+      count-docs-in-index:
+        help: |
+          Download data from BioRxiv/MedRxiv API within a specified date range.
+        args:
+          index-name:
+            help: Specify the index name (e.g., 'biorxiv' or 'medrxiv')
+            type: string
+            required: true      
+        shell: bash
+        run: |
+          python scripts/es_index_doc_counter.py ${{ args.index_name }}
 
   release:
     vars:

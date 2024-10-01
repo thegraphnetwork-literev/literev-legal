@@ -1,118 +1,241 @@
+"""ETL - Extract, Transform, Load
+
+This module contains utility functions for extracting, transforming, and loading data from judiciary JSONL data files.
+
+Classes:
+    - DataReader: A helper class for reading large data from files.
+    - DataNormalizer: A helper class for normalizing data, specifically date and timestamp normalization.
+    - DataTranslator: A class for translating key names from French to standardized English.
+
+Usage:
+    To use this module, import it into your script or application and utilize its classes for handling jsonl data.
+
+Example:
+    ```python
+    from etl import DataReader, DataNormalizer, DataTranslator
+
+    # Example usage of DataReader
+    reader = DataReader("example.jsonl")
+    for doc in reader.read_data():
+        print(doc)
+
+    # Example usage of DataNormalizer
+    normalizer = DataNormalizer()
+    normalized_data = normalizer.normalize_document(doc)
+
+    # Example usage of DataTranslator
+    translator = DataTranslator()
+    translated_data = translator.translate_document_fields(doc)
+    ```
+"""
+
+from __future__ import annotations
+
 import json
 import logging
-import os
-import time
 
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Generator, Tuple
-
-import typer
+from typing import Any, Generator
 
 from elasticsearch import Elasticsearch
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-app = typer.Typer()
 
 
 class DataReader:
-    """
-    Helper for reading large JSONL data files.
-
-    Attributes
-    ----------
-    file_path : Path
-        The path to the file to be read.
-
-    Methods
-    -------
-    read_data() -> Generator[Tuple[int, Dict[str, Any]], None, None]
-        Reads data from a JSONL file and yields each line as a dictionary.
-    """
+    """Helper class for reading large data from files."""
 
     SUPPORTED_EXTENSIONS = ["jsonl", "json"]
 
-    def __init__(self, file_path: str) -> None:
-        """
-        Initialize DataReader with the specified file path.
-
-        Parameters
-        ----------
-        file_path : str
-            The path to the file to be read.
-        """
+    def __init__(self, file_path: str):
         if not Path(file_path).is_file():
-            raise FileNotFoundError(f"File {file_path} does not exist.")
+            raise FileNotFoundError(f"File {file_path} does not exist")
         self.file_path = Path(file_path)
 
-    def _read_jsonl_lines(
+    def _read_json_lines(
         self,
-    ) -> Generator[Tuple[int, Dict[str, Any]], None, None]:
-        """
-        Read lines from a JSONL file and yields each line as a dictionary.
-
-        Yields
-        ------
-        Tuple[int, Dict[str, Any]]
-            The line number and the parsed JSON object for each line.
-        """
+    ) -> Generator[tuple[int, dict[str, Any]], None, None]:
         with open(self.file_path, "r", encoding="utf-8") as f:
             for line_number, line in enumerate(f):
                 try:
-                    json_obj = json.loads(line.strip())
+                    json_obj = json.loads(line.strip())  # remove \n
                     yield line_number, json_obj
                 except Exception as e:
-                    logger.error(f"Failed to parse line {line_number}: {e}")
                     raise e
 
-    def read_data(self) -> Generator[Tuple[int, Dict[str, Any]], None, None]:
-        """
-        Read data from the file and yields each line as a dictionary.
-
-        Returns
-        -------
-        Generator[Tuple[int, Dict[str, Any]], None, None]
-            Yields line number and the corresponding dictionary object.
-
-        Raises
-        ------
-        NotImplementedError
-            If the file extension is not supported.
-        """
-        if self.file_path.suffix in [".jsonl", ".json"]:
-            return self._read_jsonl_lines()
+    def read_data(self) -> Generator[tuple[int, dict[str, Any]], None, None]:
+        if self.file_path.suffix == ".jsonl" or "json":
+            return self._read_json_lines()
         else:
             raise NotImplementedError(
-                f"Unsupported file extension {self.file_path.suffix}. "
+                f"DataReader doesn't support {self.file_path.suffix} file extension. "
                 f"Supported extensions: {self.SUPPORTED_EXTENSIONS}"
             )
 
 
+class DataNormalizer:
+    """
+    Helper class for normalizing data
+    """
+
+    DECISION_DATE = "decision_date"
+    APPEALS_KEY = "appeals"
+    CREATION_TIMESTAMP = "creation_timestamp"
+    MODIFICATION_TIMESTAMP = "modification_timestamp"
+    START_DATE = "start_date"
+    END_DATE = "end_date"
+    MODIFICATION_DATE = "modification_date"
+
+    def normalize_document(self, doc: dict[str, Any]) -> dict[str, Any]:
+        for key, value in doc.items():
+            # normalize decision date
+            if key == self.DECISION_DATE and value is not None:
+                doc[key] = self._normalize_date(value)
+
+            # normalize appeals if exists
+            if key == self.APPEALS_KEY and value:
+                for appeal in value:
+                    if appeal[self.CREATION_TIMESTAMP] is not None:
+                        appeal[self.CREATION_TIMESTAMP] = (
+                            self._normalize_date_timestamp(
+                                appeal[self.CREATION_TIMESTAMP]
+                            )
+                        )
+
+                    if appeal[self.MODIFICATION_TIMESTAMP] is not None:
+                        appeal[self.MODIFICATION_TIMESTAMP] = (
+                            self._normalize_date_timestamp(
+                                appeal[self.MODIFICATION_TIMESTAMP]
+                            )
+                        )
+
+                    if appeal[self.START_DATE] is not None:
+                        appeal[self.START_DATE] = self._normalize_date(
+                            appeal[self.START_DATE]
+                        )
+
+                    if appeal[self.END_DATE] is not None:
+                        appeal[self.END_DATE] = self._normalize_date(
+                            appeal[self.END_DATE]
+                        )
+
+                    if appeal[self.MODIFICATION_DATE] is not None:
+                        appeal[self.MODIFICATION_DATE] = self._normalize_date(
+                            appeal[self.MODIFICATION_DATE]
+                        )
+        return doc
+
+    def _normalize_date(self, raw_date: str) -> str:
+        """Normalizes the date format."""
+        date = datetime.strptime(raw_date, "%d.%m.%Y")
+        return date.strftime("%Y-%m-%d")
+
+    def _normalize_date_timestamp(sef, raw_date_timestamp: str) -> str:
+        """Normalizes the date timestamp format."""
+        timestamp = datetime.strptime(
+            raw_date_timestamp, "%d/%m/%y %H:%M:%S.%f"
+        )
+        return timestamp.strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+class DataTranslator:
+    # translation for field names
+    ROOT_FIELD_MAP: dict[str, str] = {
+        "resume": "summary",
+        "normes": "standards",
+        "proc_year": "procedure_year",
+        "parties": "parties_involved",
+        "recours": "appeals",
+        "publieinternet": "published_internet",
+        "rectification": "correction",
+        "cle_fiche": "record_key",  # (or file_key)
+        "datedecision": "decision_date",
+        "procedure": "procedure_type",
+        "decision": "decision_type",
+        "importance": "importance",
+        "n_ext_proc": "external_procedure_number",
+        "document": "document",
+        "nature": "nature",
+        "dt_decision": "decision_date",
+        "coll_nom": "collector_name",
+        "relations": "relations",
+        "source": "source",
+        "fichierword": "word_file",
+        "arretdeprincipe": "stopped_from_begin",  # ()
+        "n_ext_jur_attr": "external_jurisdiction_attribute",
+        "resultat": "result",
+        "document_text": "document_text",
+        "descripteurs": "descriptors",
+        "id": "id",
+    }
+
+    # translation for appeal field names
+    APPEAL_FIELD_MAP: dict[str, str] = {
+        "date_fin": "end_date",
+        "type_recours": "appeal_type",
+        "t_modif": "modification_time",
+        "oper_modif": "modified_by",
+        "etat_action": "action_status",
+        "cle_fiche": "record_key",
+        "resultat": "result",
+        "oper_creat": "created_by",
+        "ts_creat": "creation_timestamp",
+        "chambre": "chamber",
+        "d_modif": "modification_date",
+        "type": "case_type",
+        "date_debut": "start_date",
+        "cle_decis_recours": "decision_appeal_key",
+        "no_decis": "decision_number",
+        "no_atf": "atf_number",
+        "ts_modif": "modification_timestamp",
+        "nature": "case_nature",
+        "cle_action": "action_key",
+        "no_procedure": "procedure_number",
+    }
+
+    def translate_document_fields(self, doc: dict[str, Any]) -> dict[str, Any]:
+        """Translates the field names in a document/record."""
+
+        APPEAL_KEY = "recours"
+        QUERY_KEY = "query"
+
+        # Create a copy of the keys to avoid dictionary size change during iteration
+        for field, translation in list(self.ROOT_FIELD_MAP.items()):
+            if field in doc:
+                doc[translation] = doc.pop(field)
+            else:
+                if field == APPEAL_KEY:
+                    doc[translation] = []
+                else:
+                    doc[translation] = None
+
+            # handle appeals
+            if field == APPEAL_KEY:
+                appeals = []
+                for appeal in doc[self.ROOT_FIELD_MAP[APPEAL_KEY]]:
+                    for field, translation in list(
+                        self.APPEAL_FIELD_MAP.items()
+                    ):
+                        if field in appeal:
+                            appeal[translation] = appeal.pop(field)
+                        else:
+                            appeal[translation] = None
+                    appeals.append(appeal)
+                doc[self.ROOT_FIELD_MAP[APPEAL_KEY]] = appeals
+
+        # delete noise or unused fields
+        # delete query key if exists
+        if QUERY_KEY in doc:
+            del doc[QUERY_KEY]
+
+        return doc
+
+
 class DataLoader:
-    """
-    Utility for loading data into an Elasticsearch index.
-
-    Attributes
-    ----------
-    reader : DataReader
-        An instance of DataReader to read the data from the file.
-
-    Methods
-    -------
-    load_into_es(es_client: Elasticsearch, index_name: str, op_type: str = 'index') -> None
-        Loads data into the specified Elasticsearch index.
-    """
+    """Utility class for loading data into some given storage."""
 
     def __init__(self, reader: DataReader) -> None:
-        """
-        Initialize the DataLoader with the given DataReader instance.
-
-        Parameters
-        ----------
-        reader : DataReader
-            An instance of DataReader to read the data from the file.
-        """
         self.reader = reader
 
     def load_into_es(
@@ -150,6 +273,7 @@ class DataLoader:
 
         for line, document in self.reader.read_data():
             document_id = document.get("id")
+            decision_date = document.get("decision_date")
 
             if not document_id:
                 missing_documents.append((line, document))
@@ -169,7 +293,9 @@ class DataLoader:
                     count += 1
                 elif response.get("result") == "updated":
                     overwritten += 1
-                    duplicate_documents.append(document_id)
+                    duplicate_documents.append(
+                        f"document_id: {document_id}, decision_date: {decision_date}"
+                    )
 
                 logger.info(
                     f"Document ID: {document_id} successfully indexed at line {line}."
@@ -204,99 +330,14 @@ class DataLoader:
                 f"Mismatch in total documents. File: {total_documents_in_file}, Indexed: {count + overwritten}"
             )
 
+    def load_into_json_file(self, export_path: str) -> None:
+        """Loads data into a JSON file."""
 
-def is_cluster_ready(es_client: Elasticsearch) -> bool:
-    """
-    Check if the Elasticsearch cluster is ready.
+        translator, normalizer = DataTranslator(), DataNormalizer()
 
-    Parameters
-    ----------
-    es_client : Elasticsearch
-        An instance of the Elasticsearch client.
-
-    Returns
-    -------
-    bool
-        True if the cluster is in "green" or "yellow" state, False otherwise.
-    """
-    try:
-        health = es_client.cluster.health()
-        logger.info(f"Cluster Health: {health}")
-        return health["status"] in ["green", "yellow"]
-    except Exception as e:
-        logger.error(f"Failed to retrieve cluster health due to: {e}")
-        return False
-
-
-@app.command()
-def load_data(
-    index_name: str = typer.Argument(
-        ..., help="Name of the Elasticsearch index to load data into"
-    ),
-    json_path: Path = typer.Option(
-        None, "--json-path", "-j", help="Path to the JSON file"
-    ),
-    prepare_jsonl: Path = typer.Option(
-        None,
-        "--prepare-jsonl",
-        "-p",
-        help="Whether to parse and prepare a new JSON file",
-    ),
-) -> None:
-    """
-    Load data into an Elasticsearch index. Optionally prepares the JSONL file before loading.
-
-    Parameters
-    ----------
-    index_name : str
-        Name of the Elasticsearch index to load data into.
-    json_path : Path
-        Path to the JSON file to be loaded.
-    prepare_jsonl : Path
-        Path to the prepared JSON file if preparation is needed.
-    """
-
-    DATA_DIR = Path("/opt/data/json_raw")
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-    ES_HOST = os.getenv("ES_HOST_URL", "http://localhost:9200")
-    ES_USER = os.getenv("ES_USER", "elastic")
-    ES_PASSWORD = os.getenv("ES_PASSWORD", "newpasswd")
-
-    es_client = Elasticsearch(
-        [ES_HOST], basic_auth=(ES_USER, ES_PASSWORD), verify_certs=False
-    )
-
-    max_retries = 10
-    attempts = 0
-    while not is_cluster_ready(es_client) and attempts < max_retries:
-        logger.info("Waiting for the cluster to become ready...")
-        time.sleep(30)
-        attempts += 1
-
-    if attempts == max_retries:
-        logger.error("Max retries reached. Cluster is not ready. Exiting.")
-        raise typer.Exit(code=1)
-
-    if not json_path.exists():
-        logger.error(
-            f"JSONL file not found at {json_path}. Please provide a valid file path."
-        )
-        raise typer.Exit(code=1)
-
-    if prepare_jsonl:
-        logger.info("Starting JSONL parsing and export...")
-        reader = DataReader(file_path=json_path)
-        data_loader = DataLoader(reader)
-        data_loader.load_into_jsonl_file(export_path=prepare_jsonl)
-        logger.info("JSONL file prepared.")
-
-    reader = DataReader(file_path=json_path)
-    data_loader = DataLoader(reader)
-    data_loader.load_into_es(es_client=es_client, index_name=index_name)
-
-    logger.info("Data loaded into Elasticsearch successfully!")
-
-
-if __name__ == "__main__":
-    app()
+        with open(export_path, "w", encoding="utf-8") as f:
+            for _, doc in self.reader.read_data():
+                doc = translator.translate_document_fields(doc)
+                doc = normalizer.normalize_document(doc)
+                record = json.dumps(doc, ensure_ascii=False)
+                f.write(record + "\n")
