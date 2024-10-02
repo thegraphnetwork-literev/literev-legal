@@ -39,7 +39,6 @@ from literev.libs.table_choice import (
     reset_table_choice,
     update_document_is_check_table_choice,
     update_document_to_display_table_choice,
-    update_neighbour_table_choice,
     update_new_table_choice,
 )
 from literev.libs.utils import (
@@ -311,7 +310,6 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
             if refinement_id:
                 remove_refinement(actual_user, project, int(refinement_id))
 
-
         submit = request.POST.get("submit")
 
         if submit == "filters":
@@ -421,7 +419,9 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         "NO RESULT",
     ]
 
-    refinements = ProjectRefinement.objects.filter(owner=actual_user, project=project)
+    refinements = ProjectRefinement.objects.filter(
+        owner=actual_user, project=project
+    )
     context["refinements"] = refinements
 
     return render(request, "projectpage.html", context)
@@ -632,7 +632,7 @@ def tableselect(
     context["iterations_limit_exceeded"] = False
     context["processing_filters"] = False
     context["active_iteration_id"] = -1
-    
+
     if not project_id:
         return redirect("/search")
 
@@ -664,12 +664,20 @@ def tableselect(
     # enable processing message if needed
     if project.step == "processing_filters":
         context["processing_filters"] = True
-        return render(request, "tableselect.html", context) 
-    
+        return render(request, "tableselect.html", context)
+
     # Handle POST request for action buttons (iterate, reset, finish, navigation)
     if request.method == "POST":
-        check_list = list(map(int, request.POST.getlist("check_row", [])))
-        submit = request.POST.get("submit")
+        # Used for debbuging
+        # for k, v in request.POST.items():
+        #     print(k, v)
+
+        check_list = []
+
+        if "check_row" in request.POST:
+            check_list = [
+                int(table_id) for table_id in request.POST.getlist("check_row")
+            ]
 
         if request.POST.get("get-iteration") is not None:
             iteration_id = request.POST.get("get-iteration")
@@ -687,6 +695,8 @@ def tableselect(
                     actual_user, project, refinement_id, int(iteration_id)
                 )
                 context["active_iteration_id"] = -1
+
+        submit = request.POST.get("submit")
 
         if submit == "iterate":
             # Check iteration limit
@@ -709,27 +719,30 @@ def tableselect(
                     check_list,
                     active_iteration_id,
                 )
-                
-                #context["active_iteration_id"] = -1
-                
+
+                # context["active_iteration_id"] = -1
+
                 return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "reset":
-            reset_table_choice(project=project)
+            reset_table_choice(
+                user=actual_user, project=project, refinement_id=refinement_id
+            )
+
             return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "finish":
             update_document_is_check_table_choice(
-                project=project, list_id=check_list
+                user=actual_user, project=project, list_id=check_list
             )
             update_document_to_display_table_choice(
-                project=project, list_id=check_list
+                user=actual_user, project=project, list_id=check_list
             )
             return download_finalcsv(project=project)
 
         elif submit == "previous" and current_page > 1:
             update_document_is_check_table_choice(
-                project=project, list_id=check_list
+                user=actual_user, project=project, list_id=check_list
             )
             return redirect(
                 f"/tableselect/{project_id}/{refinement_id}/?page={current_page - 1}"
@@ -737,13 +750,13 @@ def tableselect(
 
         elif submit == "next" and current_page < total_pages:
             update_document_is_check_table_choice(
-                project=project, list_id=check_list
+                user=actual_user, project=project, list_id=check_list
             )
             return redirect(
                 f"/tableselect/{project_id}/{refinement_id}/?page={current_page + 1}"
             )
 
-     # Prioritize order_by from POST if available, else fallback to GET
+    # Prioritize order_by from POST if available, else fallback to GET
     order_by = request.POST.get("order_by") or request.GET.get(
         "order_by", "-document__decision_date"
     )
@@ -756,14 +769,13 @@ def tableselect(
 
     # Ensure the order_by field is valid, defaulting if not found
     order_by = valid_order_by_fields.get(order_by, "-document__decision_date")
-    print(f"Ordenando por: {order_by}")
 
     # Fetch the TableChoice list ordered and paginated
     tablechoice_list = TableChoice.objects.filter(
         project=project,
         to_display=True,
     ).order_by(order_by)
-    
+
     # Pagination: calculate the correct slice of documents
     first_article = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE
     last_article = min(

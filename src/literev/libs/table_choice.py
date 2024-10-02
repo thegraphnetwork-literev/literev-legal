@@ -17,6 +17,7 @@ from literev.models import (
 
 filter_thread_dict = dict()
 
+
 def neighbour_document(document: Document, project: Project) -> list[Document]:
     """
     Return a list of document but there isn't the center document in the list.
@@ -474,7 +475,6 @@ def back_process_iterate(
     process is happening.
     At the end of the process removes that status.
     """
-
     project.step = "processing_filters"
     project.save()
 

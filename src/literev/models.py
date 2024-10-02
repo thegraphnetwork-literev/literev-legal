@@ -66,7 +66,9 @@ class ClusterElement(models.Model):
 
 
 class TableChoice(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, default=None, null=True, blank=True)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, default=None, null=True, blank=True
+    )
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
     document = models.ForeignKey(Document, on_delete=models.CASCADE)
     to_display = models.BooleanField(default=True)
