@@ -89,12 +89,9 @@ def load_data(
         logger.error(f"JSON file not found at {raw_json}. Exiting.")
         raise typer.Exit(code=1)
 
+    # TODO: Check if the document count in raw and final JSON files matches
+    # in case of any failure to ensure data consistency.
     if index_to_load in str(final_json) and not final_json.exists():
-        print(
-            f"The index '{index_to_load}' is present in the path '{final_json}'"
-        )
-
-        # if final_json and not final_json.exists():
         logger.info(
             f"Provided final JSON file does not exist at {final_json}."
         )

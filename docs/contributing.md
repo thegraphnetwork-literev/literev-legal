@@ -370,7 +370,7 @@ makim elasticsearch.index-json --index-name chambre_civil_court \
 --raw-json /opt/data/json_raw/Penal_Civil/decis_cjc_acjc.json \
 --final-json /opt/data/json_raw/decis_cjc_acjc_20241001.json
 ```
-This command indexes the raw JSON data from the specified path into the Elasticsearch index named `chambre_civil_court`. The `--final-json` option specifies the output path for the final processed JSON file. If you do not specify a name for the final_json, the script will automatically generate one based on the raw_json filename, appending a timestamp.'
+This command indexes the raw JSON data from the specified path into the Elasticsearch index named `chambre_civil_court`. The `--final-json` option specifies the output path for the final processed JSON file. If you do not specify a name for the final_json, the script will automatically generate one based on the raw_json filename, appending a timestamp or an identifier to differentiate it (e.g., decis_cjc_acjc.parsed.json).'
 
 2. **Count Documents in Index:**
 
