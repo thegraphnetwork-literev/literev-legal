@@ -3,8 +3,6 @@ import datetime
 from django.contrib.auth.models import User
 from django.db import models
 
-# from literev.models import CustomUser
-
 
 class Project(models.Model):
     user = models.ForeignKey(
@@ -68,7 +66,7 @@ class ClusterElement(models.Model):
 
 
 class TableChoice(models.Model):
-    # user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, default=None, null=True, blank=True)
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
     document = models.ForeignKey(Document, on_delete=models.CASCADE)
     to_display = models.BooleanField(default=True)

@@ -27,15 +27,18 @@ from literev.libs.select_functions import (
     get_filtered_document,
     get_filters,
     get_raw_filters,
+    load_last_iteration,
+    remove_refinement,
 )
 from literev.libs.table_choice import (
     create_iteration,
     get_iteration,
     get_json_iterations_render,
+    iterate_check_list,
     remove_iteration,
     reset_table_choice,
-    update_article_is_check_table_choice,
-    update_article_to_display_table_choice,
+    update_document_is_check_table_choice,
+    update_document_to_display_table_choice,
     update_neighbour_table_choice,
     update_new_table_choice,
 )
@@ -293,13 +296,29 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         return redirect("/search")
 
     if request.method == "POST":
+        if request.POST.get("get-refinement"):
+            refinement_id = request.POST.get("get-refinement")
+
+            if refinement_id:
+                # get refinement and go the table select
+                load_last_iteration(actual_user, project, int(refinement_id))
+
+                return redirect(f"/tableselect/{project.id}/{refinement_id}/")
+
+        if request.POST.get("remove-refinement"):
+            refinement_id = request.POST.get("remove-refinement")
+
+            if refinement_id:
+                remove_refinement(actual_user, project, int(refinement_id))
+
+
         submit = request.POST.get("submit")
 
         if submit == "filters":
             # check refinements limit
             refinement_limit = settings.LIMIT_NUMBER_REFINEMENTS
             refinement_number = ProjectRefinement.objects.filter(
-                project=project
+                owner=actual_user, project=project
             ).count()
 
             if refinement_number >= refinement_limit:
@@ -334,6 +353,7 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
             filters_str = request.POST.get("filters", "")
 
             update_new_table_choice(
+                user=actual_user,
                 project=project,
                 document_id_list=document_pk_list,
             )
@@ -401,7 +421,7 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
         "NO RESULT",
     ]
 
-    refinements = ProjectRefinement.objects.filter(project=project)
+    refinements = ProjectRefinement.objects.filter(owner=actual_user, project=project)
     context["refinements"] = refinements
 
     return render(request, "projectpage.html", context)
@@ -610,7 +630,9 @@ def tableselect(
     context: dict[str, Any] = {}
     context["active_iteration_id"] = -1
     context["iterations_limit_exceeded"] = False
-
+    context["processing_filters"] = False
+    context["active_iteration_id"] = -1
+    
     if not project_id:
         return redirect("/search")
 
@@ -639,27 +661,11 @@ def tableselect(
     if current_page > total_pages:
         current_page = total_pages
 
-    # Prioritize order_by from POST if available, else fallback to GET
-    order_by = request.POST.get("order_by") or request.GET.get(
-        "order_by", "-document__decision_date"
-    )
-
-    # Map order_by fields to correct ForeignKey fields in TableChoice
-    valid_order_by_fields = {
-        "decision_date": "document__decision_date",
-        "-decision_date": "-document__decision_date",
-    }
-
-    # Ensure the order_by field is valid, defaulting if not found
-    order_by = valid_order_by_fields.get(order_by, "-document__decision_date")
-    print(f"Ordenando por: {order_by}")
-
-    # Fetch the TableChoice list ordered and paginated
-    tablechoice_list = TableChoice.objects.filter(
-        project=project,
-        to_display=True,
-    ).order_by(order_by)
-
+    # enable processing message if needed
+    if project.step == "processing_filters":
+        context["processing_filters"] = True
+        return render(request, "tableselect.html", context) 
+    
     # Handle POST request for action buttons (iterate, reset, finish, navigation)
     if request.method == "POST":
         check_list = list(map(int, request.POST.getlist("check_row", [])))
@@ -693,13 +699,19 @@ def tableselect(
                 context["iterations_limit_exceeded"] = True
 
             else:
-                update_article_is_check_table_choice(
-                    project=project, list_id=check_list
+                active_iteration_id = int(
+                    request.POST.get("active_iteration_id", -1)
                 )
-                update_article_to_display_table_choice(
-                    project=project, list_id=check_list
+                iterate_check_list(
+                    actual_user,
+                    project,
+                    refinement_id,
+                    check_list,
+                    active_iteration_id,
                 )
-                update_neighbour_table_choice(project=project)
+                
+                #context["active_iteration_id"] = -1
+                
                 return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "reset":
@@ -707,16 +719,16 @@ def tableselect(
             return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "finish":
-            update_article_is_check_table_choice(
+            update_document_is_check_table_choice(
                 project=project, list_id=check_list
             )
-            update_article_to_display_table_choice(
+            update_document_to_display_table_choice(
                 project=project, list_id=check_list
             )
             return download_finalcsv(project=project)
 
         elif submit == "previous" and current_page > 1:
-            update_article_is_check_table_choice(
+            update_document_is_check_table_choice(
                 project=project, list_id=check_list
             )
             return redirect(
@@ -724,13 +736,34 @@ def tableselect(
             )
 
         elif submit == "next" and current_page < total_pages:
-            update_article_is_check_table_choice(
+            update_document_is_check_table_choice(
                 project=project, list_id=check_list
             )
             return redirect(
                 f"/tableselect/{project_id}/{refinement_id}/?page={current_page + 1}"
             )
 
+     # Prioritize order_by from POST if available, else fallback to GET
+    order_by = request.POST.get("order_by") or request.GET.get(
+        "order_by", "-document__decision_date"
+    )
+
+    # Map order_by fields to correct ForeignKey fields in TableChoice
+    valid_order_by_fields = {
+        "decision_date": "document__decision_date",
+        "-decision_date": "-document__decision_date",
+    }
+
+    # Ensure the order_by field is valid, defaulting if not found
+    order_by = valid_order_by_fields.get(order_by, "-document__decision_date")
+    print(f"Ordenando por: {order_by}")
+
+    # Fetch the TableChoice list ordered and paginated
+    tablechoice_list = TableChoice.objects.filter(
+        project=project,
+        to_display=True,
+    ).order_by(order_by)
+    
     # Pagination: calculate the correct slice of documents
     first_article = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE
     last_article = min(

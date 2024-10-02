@@ -615,14 +615,12 @@
                               class="btn btn-outline-secondary my-2">
                         {{ refinement.name }}
                       </button>
-                      {% if user.id == refinement.owner.id %}
                         <button type="submit"
                                 name="remove-refinement"
                                 value="{{ refinement.id }}"
                                 class="btn btn-outline-danger my-2">
                           X
                         </button>
-                      {% endif %}
                     </div>
                   </form>
                 </th>

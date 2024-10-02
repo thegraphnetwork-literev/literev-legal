@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from threading import Thread
 from typing import Iterator
 
 from literev.models import (
@@ -14,6 +15,7 @@ from literev.models import (
     User,
 )
 
+filter_thread_dict = dict()
 
 def neighbour_document(document: Document, project: Project) -> list[Document]:
     """
@@ -49,11 +51,11 @@ def neighbour_document(document: Document, project: Project) -> list[Document]:
     # counting from 1 because in the position 0 is the same center cluster element
     if len(sorted_cluster_elems) <= number_neighbor:
         for cluster_e in sorted_cluster_elems[1:]:
-            neighbour_documents.append(cluster_e.article)
+            neighbour_documents.append(cluster_e.document)
         return neighbour_documents
 
     for cluster_e in sorted_cluster_elems[1 : number_neighbor + 1]:
-        neighbour_documents.append(cluster_e.article)
+        neighbour_documents.append(cluster_e.document)
 
     return neighbour_documents
 
@@ -87,7 +89,7 @@ def create_iteration(
         logging.info("There no table choice for project {project.id}")
         return
 
-    result_articles_ids = [tc.document.id for tc in table_choice]
+    result_documents_ids = [tc.document.id for tc in table_choice]
 
     no_display = [
         tc.document.id for tc in table_choice.filter(to_display=False)
@@ -97,20 +99,20 @@ def create_iteration(
         tc.document.id for tc in table_choice.filter(is_initial=False)
     ]
 
-    checked_articles_ids = [
+    checked_documents_ids = [
         tc.document.id for tc in table_choice.filter(is_check=True)
     ]
 
-    number_articles = table_choice.filter(to_display=True).count()
+    number_documents = table_choice.filter(to_display=True).count()
 
     RefinementIteration.objects.create(
         refinement_id=refinement_id,
         parent_iteration=parent_iteration,
-        number_articles=number_articles,
-        checked_articles_ids=checked_articles_ids,
-        excluded_articles_ids=no_display,  # take a look for this value
+        number_documents=number_documents,
+        checked_documents_ids=checked_documents_ids,
+        excluded_documents_ids=no_display,  # take a look for this value
         new_neighbors_ids=new_neighbors_ids,
-        result_articles_ids=result_articles_ids,
+        result_documents_ids=result_documents_ids,
     )
 
 
@@ -165,7 +167,7 @@ def get_json_iterations_render(
                 "is_root": True
                 if iteration.parent_iteration is None
                 else False,
-                "name": f"Iteration {c+1}: ({iteration.number_articles} articles)",
+                "name": f"Iteration {c+1}: ({iteration.number_documents} documents)",
                 "is_active": True
                 if iteration.id == active_iteration_id
                 else False,
@@ -232,38 +234,38 @@ def get_iteration(
     if not iteration:
         return
 
-    all_articles_ids = iteration.result_articles_ids
-    no_display_ids = iteration.excluded_articles_ids
+    all_documents_ids = iteration.result_documents_ids
+    no_display_ids = iteration.excluded_documents_ids
     no_initial_ids = iteration.new_neighbors_ids
-    checked_ids = iteration.checked_articles_ids
-    # excluded_ids = articles_groups["excluded"]
+    checked_ids = iteration.checked_documents_ids
+    # excluded_ids = documents_groups["excluded"]
 
     TableChoice.objects.filter(user=user, project=project).delete()
-    # create tablechoice with different articles id
+    # create tablechoice with different documents id
 
     batch_size = 1000
 
-    for article_id_list in divide_in_chunks(all_articles_ids, batch_size):
+    for document_id_list in divide_in_chunks(all_documents_ids, batch_size):
         table_choice_objs = []
 
-        for article_id in article_id_list:
+        for document_id in document_id_list:
             table_choice_objs.append(
                 TableChoice(
                     user=user,
                     project=project,
-                    article_id=article_id,
+                    document_id=document_id,
                 )
             )
 
         TableChoice.objects.bulk_create(table_choice_objs)
 
-    TableChoice.objects.filter(article_id__in=no_display_ids).update(
+    TableChoice.objects.filter(document_id__in=no_display_ids).update(
         to_display=False
     )
-    TableChoice.objects.filter(article_id__in=no_initial_ids).update(
+    TableChoice.objects.filter(document_id__in=no_initial_ids).update(
         is_initial=False
     )
-    TableChoice.objects.filter(article_id__in=checked_ids).update(
+    TableChoice.objects.filter(document_id__in=checked_ids).update(
         is_check=True
     )
 
@@ -316,18 +318,18 @@ def update_new_table_choice(
     project : project object Model database
         The project object model where is used to store
         search query, status and related data.
-    article_id_list : list[int]
-        New list of articles ids to create new TableChoice objects.
+    document_id_list : list[int]
+        New list of documents ids to create new TableChoice objects.
     """
     # remove all row with this user
     TableChoice.objects.filter(user=user, project=project).delete()
     # add new rows
     # TODO: create tablechoices objects using bulk_create
-    for article_id in document_id_list:
+    for document_id in document_id_list:
         TableChoice.objects.create(
             user=user,
             project=project,
-            article_id=int(article_id),
+            document_id=int(document_id),
         )
 
 
@@ -391,7 +393,7 @@ def reset_table_choice(
     get_iteration(user, project, refinement_id, last_iteration.id)
 
 
-def update_article_to_display_table_choice(
+def update_document_to_display_table_choice(
     user: User, project: Project, list_id: list[int]
 ) -> bool:
     """
@@ -415,7 +417,7 @@ def update_article_to_display_table_choice(
     )
 
 
-def update_article_is_check_table_choice(
+def update_document_is_check_table_choice(
     user: User, project: Project, list_id: list[int]
 ) -> bool:
     """
@@ -441,3 +443,136 @@ def all_display_table_choice(project: Project) -> None:
     tablechoice = TableChoice.objects.filter(project=project)
     for row in tablechoice:
         row.to_display = True
+
+
+def back_process_iterate(
+    user: User,
+    project: Project,
+    refinement_id: int,
+    check_list: list[int],
+    parent_iteration_id: int,
+) -> None:
+    """
+    Execute the iterate process in brackground.
+
+    Parameters
+    ----------
+    user : User
+        user object who has the project ownership
+    project : project object Model database
+        The project object model where is used to store
+        search query, status and related data.
+    refinement_id : int
+        Refinement object id which is related with the iterations.
+    check_list : list[int]
+        A list of table_choices ids that will be used for
+        filtering
+    Notes
+    -----
+    This function modifies the project.step status to
+    "processing_filters" meawhile the filtering
+    process is happening.
+    At the end of the process removes that status.
+    """
+
+    project.step = "processing_filters"
+    project.save()
+
+    update_document_is_check_table_choice(
+        user=user,
+        project=project,
+        list_id=check_list,
+    )
+
+    update_document_to_display_table_choice(
+        user=user,
+        project=project,
+        list_id=check_list,
+    )
+
+    if parent_iteration_id == -1:
+        last_iteration = RefinementIteration.objects.filter(
+            refinement_id=refinement_id
+        ).last()
+
+        if last_iteration:
+            parent_iteration_id = last_iteration.id
+
+    parent_iteration = RefinementIteration.objects.get(id=parent_iteration_id)
+
+    # remove child iterations
+    last_iteration = RefinementIteration.objects.filter(
+        refinement_id=refinement_id
+    ).last()
+
+    if last_iteration is None:
+        return
+
+    while last_iteration != parent_iteration:
+        next_iteration = last_iteration.parent_iteration
+        if next_iteration is None:
+            break
+        last_iteration.delete()
+        last_iteration = next_iteration
+
+    # update exluded documents id set
+    table_choices_not_selected = TableChoice.objects.filter(
+        user=user, project=project, to_display=False
+    )
+    excluded_document_ids_set = set(parent_iteration.excluded_documents_ids)
+
+    # update excluded documents ids
+    for table_choice in table_choices_not_selected:
+        excluded_document_ids_set.add(table_choice.document.id)
+
+    # update update neighbor table choice
+    update_neighbour_table_choice(
+        user=user, project=project, excluded_set=excluded_document_ids_set
+    )
+
+    create_iteration(
+        user=user,
+        project=project,
+        refinement_id=refinement_id,
+        parent_iteration=parent_iteration,
+    )
+
+    project.step = ""
+    project.save()
+
+    del filter_thread_dict[project.id]
+
+
+def iterate_check_list(
+    user: User,
+    project: Project,
+    refinement_id: int,
+    check_list: list[int],
+    active_iteration_id: int,
+) -> None:
+    """
+    It is a wrapper to execute back_process_iterate in a separated thread.
+
+    Parameters
+    ----------
+    user : User
+        user object who has the project ownership
+    project : project object Model database
+        The project object model where is used to store
+        search query, status and related data.
+    check_list : list[int]
+        A list of table_choices ids that will be used for
+        filtering
+    """
+    # Check if the project has another step in progress,
+    # if there is any this do nothing
+    if project.step != "":
+        return
+
+    filter_thread_dict[project.id] = Thread(
+        target=back_process_iterate,
+        args=[user, project, refinement_id, check_list, active_iteration_id],
+        daemon=True,
+    )
+
+    filter_thread_dict[project.id].start()

@@ -10,6 +10,13 @@
       <h2 class="text-center mb-4">
         <i class="fa-solid fa-table me-2"></i>Results Table
       </h2>
+      {% if iterations_limit_exceeded %}
+        <div class="row text-center">
+          <div class="alert alert-warning">
+            <span> You have reached the limit of iterations.</span>
+          </div>
+        </div>
+      {% endif %}
       <form class="row"
             action=""
             method="POST">
@@ -66,8 +73,50 @@
             </div>
             <hr class="mb-5" />
           </div>
-          <div class="col-12 mb-3 mx-auto mt-2">
+          {% if not processing_filters %}
 
+          <div class="container">
+            <div class="fs-5 mb-3 text-center">
+              <span class="text-dark me-2">Refinement: </span>
+              <span class="me-2"> {{ refinement.name }}</span>
+              <span class="text-dark me-2">Owner: </span>
+              <span> {{ refinement.owner.email }}</span>
+            </div>
+            {% for iteration in iterations %}
+              <div class="btn-group"
+                   role="group"
+                   aria-label="Iterations">
+                {% if iteration.is_active %}
+                  <button type="button"
+                          class="btn btn-secondary mb-3">
+                    Current: {{ iteration.name }}
+                  </button>
+                {% else %}
+                  <button type="submit"
+                          name="get-iteration"
+                          value="{{ iteration.id }}"
+                          class="btn mb-3 btn-outline-secondary">
+                    {{ iteration.name }}
+                  </button>
+                {% endif %}
+                {% if iteration.is_parent is False and iteration.is_root is False %}
+                  <button type="submit"
+                          name="remove-iteration"
+                          value="{{ iteration.id }}"
+                          class="me-3 mb-3 btn btn-outline-danger">
+                    X
+                  </button>
+                {% endif %}
+              </div>
+              {% if iteration.is_parent %}
+                <span class="fs-3 text-secondary"><i class="fa-solid fa-chevron-right"></i></span>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="col-12 mb-3 mx-auto mt-2">
+            {% if not processing_filters %}
             <div class="d-flex justify-content-between">
               {% if not first_page %}
                 <div class="col-4 text-start">
@@ -79,9 +128,18 @@
               {% endif %}
 
             </div>
+            {% endif %}
           </div>
         </div>
-
+        {% if processing_filters %}
+          <div class="mt-5 d-flex justify-content-center">
+            <div class="spinner-border text-primary"
+                 role="status">
+              <span class="visually-hidden">Processing new results...</span>
+            </div>
+            <span class="ms-3 fs-4 text-secondary">Processing new results ...</span>
+          </div>
+        {% else %}
         <div id="select_ordered_table"
              class="container text-center mt-4">
           <div class="row justify-content-center">
@@ -239,6 +297,7 @@
           </div>
         </div>
         <hr class="mb-5" />
+        {% endif %}
       </form>
     </div>
   </div>

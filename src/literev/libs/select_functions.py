@@ -379,7 +379,7 @@ def get_documents_by_no_decis(
     for no_d in no_decis:
         documents = Document.objects.filter(
             project=project, raw_document_id=no_d
-        ).exclude(article__clusterelement__isnull=True)
+        ).exclude(document__clusterelement__isnull=True)
         result.update(documents.values_list("pk", flat=True))
     return result
 
@@ -391,7 +391,7 @@ def get_documents_by_result(project: Project, results: list[str]) -> set[int]:
         if result_value == "NO RESULT":
             documents = Document.objects.filter(
                 project=project, result=""
-            ).exclude(article__clusterelement__isnull=True)
+            ).exclude(document__clusterelement__isnull=True)
         else:
             documents = Document.objects.filter(
                 project=project, result=result_value
@@ -442,7 +442,7 @@ def create_refinement(
     user: User,
     project: Project,
     refinement_name: str,
-    number_articles: int,
+    number_documents: int,
     filters: str,
     origin: ProjectRefinement | None = None,
 ) -> int:
@@ -458,8 +458,8 @@ def create_refinement(
         search query, status and related data.
     refinement_name : str
         name of the refinment.
-    number_articles : int
-        articles in the new created refinement.
+    number_documents : int
+        documents in the new created refinement.
     origin : ResearchRefinement object model database
         Parent of the refinement.
     """
@@ -467,7 +467,7 @@ def create_refinement(
     refinement = ProjectRefinement.objects.create(
         project=project,
         owner=user,
-        name=f"{refinement_name} ({number_articles} articles)",
+        name=f"{refinement_name} ({number_documents} documents)",
         origin=origin,
         filters=json.dumps(filters),
     )
@@ -476,7 +476,7 @@ def create_refinement(
 
 
 def load_last_iteration(
-    user: User, research: Project, refinement_id: int
+    user: User, project: Project, refinement_id: int
 ) -> None:
     """Loads the last iteration from the given refinement id
 
@@ -495,4 +495,4 @@ def load_last_iteration(
     ).last()
 
     if last_iteration:
-        get_iteration(user, research, refinement_id, last_iteration.id)
+        get_iteration(user, project, refinement_id, last_iteration.id)
