@@ -6,9 +6,13 @@ from pathlib import Path
 
 import typer
 
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch
 
 from literev.libs.etl import DataLoader, DataReader
+
+env_dir = Path(__file__).resolve().parent.parent
+load_dotenv(env_dir / ".env")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -16,17 +20,21 @@ logger = logging.getLogger(__name__)
 app = typer.Typer()
 
 ES_HOST_URL = os.getenv("ES_HOST_URL", "http://localhost:9200")
-ES_USERNAME = os.getenv("ES_USERNAME")
-ES_PASSWORD = os.getenv("ES_PASSWORD")
-
-es_client = Elasticsearch(
-    [ES_HOST_URL],
-    basic_auth=(ES_USERNAME, ES_PASSWORD),
-    verify_certs=False,
-)
+ES_USERNAME = os.getenv("ES_USERNAME", "elastic")
+ES_PASSWORD = os.getenv("ES_PASSWORD", "")
+ES_CERTIF = os.getenv("ES_CERTIF", "")
 
 
-def is_cluster_ready(es_client, retries=3, delay=30):
+def create_es_client() -> Elasticsearch:
+    """Create an Elasticsearch client using environment credentials."""
+    return Elasticsearch(
+        [ES_HOST_URL],
+        basic_auth=(ES_USERNAME, ES_PASSWORD),
+        verify_certs=False,
+    )
+
+
+def is_cluster_ready(es_client, retries=3, delay=30) -> bool:
     """Check if Elasticsearch cluster is ready."""
     for attempt in range(retries):
         try:
@@ -35,15 +43,21 @@ def is_cluster_ready(es_client, retries=3, delay=30):
             if health["status"] in ["green", "yellow"]:
                 return True
         except Exception as e:
-            logger.error(f"Failed to retrieve cluster health due to: {e}")
-        logger.info(f"Retrying... ({attempt+1}/{retries})")
+            logger.error(f"Failed to retrieve cluster health: {e}")
+        logger.info(f"Retrying... ({attempt + 1}/{retries})")
         time.sleep(delay)
     return False
 
 
+def get_total_documents_in_index(es: Elasticsearch, index_name: str) -> int:
+    """Return the total number of documents in an Elasticsearch index."""
+    response = es.count(index=index_name, body={"query": {"match_all": {}}})
+    return response["count"]
+
+
 @app.command()
 def load_data(
-    index_name: str = typer.Option(
+    index_to_load: str = typer.Option(
         ..., "--index-name", "-i", help="Elasticsearch index to load data into"
     ),
     raw_json: Path = typer.Option(
@@ -54,6 +68,7 @@ def load_data(
     ),
 ):
     """Load data into an Elasticsearch index. Optionally parse JSON first."""
+    es_client = create_es_client()
 
     if not is_cluster_ready(es_client):
         logger.error("Cluster is not ready. Exiting.")
@@ -72,11 +87,23 @@ def load_data(
     else:
         final_json = raw_json
 
-    logger.info(f"Loading data into Elasticsearch index: {index_name}")
+    logger.info(f"Loading data into Elasticsearch index: {index_to_load}")
     reader = DataReader(file_path=final_json)
     data_loader = DataLoader(reader)
-    data_loader.load_into_es(es_client=es_client, index_name=index_name)
+    data_loader.load_into_es(es_client=es_client, index_name=index_to_load)
     logger.info("Data loaded successfully.")
+
+
+@app.command()
+def count_documents(
+    index_name: str = typer.Argument(
+        ..., help="The name of the Elasticsearch index to query."
+    ),
+):
+    """Retrieve and print the total number of documents in the specified Elasticsearch index."""
+    es_client = create_es_client()
+    total_docs = get_total_documents_in_index(es_client, index_name)
+    typer.echo(f"Total documents in '{index_name}' index: {total_docs}")
 
 
 if __name__ == "__main__":

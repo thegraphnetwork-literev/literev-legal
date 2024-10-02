@@ -22,22 +22,13 @@ groups:
           rm -rf .pytest_cache
           rm -rf .mypy_cache
           rm -rf .ruff_cache
-
+  
   tests:
     tasks:
       lint:
         help: Run linter tools
         dependencies:
-            target: clean.all
-        run: |
-          pre-commit install
-          pre-commit run --all-files --verbose
-  tests:
-    tasks:
-      lint:
-        help: Run linter tools
-        dependencies:
-            task: clean.all
+          - task: clean.all
         run: |
           pre-commit install
           pre-commit run --all-files --verbose
@@ -437,8 +428,8 @@ groups:
           ./scripts/generate-certificates.sh
       setup:
         dependencies:
-            task: nginx.proxydomain
-            task: nginx.generate-certificate
+          - task: nginx.proxydomain
+          - task: nginx.generate-certificate
 
   elasticsearch:
     tasks:
@@ -463,7 +454,10 @@ groups:
             default: "/opt/data/json_raw/judiciary_data.json"
         shell: bash
         run: |
-          CMD=$(python scripts/index_to_elasticsearch.py -i "${{ args.index_name }}" -r "${{ args.raw_json }}" -f "${{ args.final_json }}")
+          python scripts/elasticsearch_loader.py load-data \
+            -i "${{ args.index_name }}" \
+            -r "${{ args.raw_json }}" \
+            -f "${{ args.final_json }}"
 
       count-docs-in-index:
         help: |
@@ -475,7 +469,7 @@ groups:
             required: true      
         shell: bash
         run: |
-          python scripts/es_index_doc_counter.py ${{ args.index_name }}
+          python scripts/elasticsearch_loader.py count-documents ${{ args.index_name }}
 
   release:
     vars:
