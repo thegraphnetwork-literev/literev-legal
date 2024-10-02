@@ -36,7 +36,7 @@ import logging
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any, Generator, Optional
 
 from elasticsearch import Elasticsearch
 
@@ -238,8 +238,39 @@ class DataLoader:
     def __init__(self, reader: DataReader) -> None:
         self.reader = reader
 
+    def set_decision_chamber_attribute(
+        self, document: dict[str, Any], file_name: str
+    ) -> None:
+        """
+        Sets the 'decision_chamber' attribute for the given document based on the file name.
+
+        Parameters
+        ----------
+        document : dict[str, Any]
+            The document in which the attribute will be set.
+        file_name : str
+            The name of the file to determine the 'decision_chamber' value.
+        """
+        # Determine the value of 'decision_chamber' based on file name
+        if "acjc" in file_name.lower():
+            document["decision_chamber"] = "acjc"
+        elif "sommaires" in file_name.lower():
+            document["decision_chamber"] = "sommaires"
+        elif "parp" in file_name.lower():
+            document["decision_chamber"] = "parp"
+        elif "pcpr" in file_name.lower():
+            document["decision_chamber"] = "pcpr"
+        else:
+            document["decision_chamber"] = (
+                "Unknown"  # If no match is found, set a default value
+            )
+
     def load_into_es(
-        self, es_client: Elasticsearch, index_name: str, op_type: str = "index"
+        self,
+        es_client: Elasticsearch,
+        index_name: str,
+        file_path: str,
+        chamber: Optional[str] = None,
     ) -> None:
         """
         Load data into an Elasticsearch index.
@@ -250,9 +281,10 @@ class DataLoader:
             An instance of the Elasticsearch client.
         index_name : str
             The name of the Elasticsearch index where data will be loaded.
-        op_type : str, optional
-            Operation type for indexing in Elasticsearch. Set to "create" to only insert new documents.
-            Default is "index", which updates existing documents with the same cle fiche.
+        file_path : str
+            The path of the file used to determine the 'decision_chamber' attribute.
+        chamber : str, optional
+            The decision chamber to filter documents. If None, all documents will be loaded.
 
         Raises
         ------
@@ -260,77 +292,25 @@ class DataLoader:
             If an error occurs during data loading, with a detailed error message including the line number.
         """
         count = 0
-        overwritten = 0
-        missing_documents = []
-        duplicate_documents = []
-        total_documents_in_file = 0
-
-        # Count total documents in the file
-        for _ in self.reader.read_data():
-            total_documents_in_file += 1
+        total_documents_in_file = sum(1 for _ in self.reader.read_data())
 
         logger.info(f"Total documents in the file: {total_documents_in_file}")
 
-        for line, document in self.reader.read_data():
-            record_key = document.get("record_key")
-            decision_date = document.get("decision_date")
+        if chamber:
+            documents = self.filter_by_chamber(chamber)
+        else:
+            documents = self.reader.read_data()
 
-            if not record_key:
-                missing_documents.append((line, document))
-                logger.error(
-                    f"Document on line {line} is missing 'record_key'."
-                )
-                continue
-
+        for _, doc in documents:
             try:
-                response = es_client.index(
-                    index=index_name,
-                    document=document,
-                    id=record_key,
-                    op_type=op_type,
-                )
-
-                # Check if the document was created or updated
-                if response.get("result") == "created":
-                    count += 1
-                elif response.get("result") == "updated":
-                    overwritten += 1
-                    duplicate_documents.append(
-                        f"record_key: {record_key}, decision_date: {decision_date}"
-                    )
-
-                logger.info(
-                    f"Document Record Key: {record_key} successfully indexed at line {line}."
-                )
-
+                # Set the 'decision_chamber' attribute before loading to Elasticsearch
+                self.set_decision_chamber_attribute(doc, file_path)
+                es_client.index(index=index_name, document=doc)
+                count += 1
             except Exception as e:
-                logger.exception(
-                    f"Error indexing document at line {line}: {e}"
-                )
-                raise RuntimeError(
-                    f"Error processing record at line {line}: {e}"
-                ) from e
+                logger.error(f"Error loading document: {e}")
 
-        logger.info(f"Total created documents: {count}")
-        logger.info(f"Total overwritten (updated) documents: {overwritten}")
-        logger.info(f"Total documents in the file: {total_documents_in_file}")
-        logger.info(
-            f"Total indexed documents (created or updated): {count + overwritten}"
-        )
-
-        if missing_documents:
-            logger.warning(
-                f"Missing data in {len(missing_documents)} records."
-            )
-
-        if duplicate_documents:
-            logger.warning(f"Duplicate documents found: {duplicate_documents}")
-
-        # Check if total indexed documents match total documents in the file
-        if (count + overwritten) != total_documents_in_file:
-            logger.warning(
-                f"Mismatch in total documents. File: {total_documents_in_file}, Indexed: {count + overwritten}"
-            )
+        logger.info(f"Loaded {count} documents into Elasticsearch.")
 
     def load_into_json_file(self, export_path: str) -> None:
         """Loads data into a JSON file."""
