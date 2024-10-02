@@ -1,18 +1,25 @@
-"""ETL - Extract, Transform, Load
+"""
+ETL - Extract, Transform, Load
 
-This module contains utility functions for extracting, transforming, and loading data from judiciary JSONL data files.
+This module contains utility functions for extracting, transforming, and loading
+data from judiciary JSONL data files.
 
 Classes:
-    - DataReader: A helper class for reading large data from files.
-    - DataNormalizer: A helper class for normalizing data, specifically date and timestamp normalization.
-    - DataTranslator: A class for translating key names from French to standardized English.
+    - DataReader: A helper class for reading large datasets from files.
+    - DataNormalizer: A helper class for normalizing data, specifically for
+      date and timestamp formats.
+    - DataTranslator: A class for translating key names from French to
+      standardized English.
+    - DataLoader: A utility class for loading data into a specified storage
+      (e.g., Elasticsearch).
 
 Usage:
-    To use this module, import it into your script or application and utilize its classes for handling jsonl data.
+    To use this module, import it into your script or application and utilize
+    its classes for handling JSONL data.
 
 Example:
     ```python
-    from etl import DataReader, DataNormalizer, DataTranslator
+    from etl import DataReader, DataNormalizer, DataTranslator, DataLoader
 
     # Example usage of DataReader
     reader = DataReader("example.jsonl")
@@ -26,6 +33,12 @@ Example:
     # Example usage of DataTranslator
     translator = DataTranslator()
     translated_data = translator.translate_document_fields(doc)
+
+    # Example usage of DataLoader
+    from elasticsearch import Elasticsearch
+    es_client = Elasticsearch()
+    loader = DataLoader(reader)
+    loader.load_into_es(es_client, "index_name")
     ```
 """
 

@@ -447,17 +447,24 @@ groups:
             type: string
             required: false
             default: "/opt/data/json_raw/output.json"
+          path-json:
+            help: Specify the final JSON file path
+            type: string
+            required: false
+            default: "/opt/data/json_raw/"
           final-json:
             help: Specify the final JSON file path
             type: string
             required: false
-            default: "/opt/data/json_raw/judiciary_data.json"
+            default: ""
         shell: bash
         run: |
+          timestamp=$(date +"%Y%m%d")
+          final_json="${{ args.path_json }}$(basename "${{ args.raw_json }}" .json)_${timestamp}.json"
           python scripts/elasticsearch_loader.py load-data \
             -i "${{ args.index_name }}" \
             -r "${{ args.raw_json }}" \
-            -f "${{ args.final_json }}"
+            -f "$final_json"
 
       count-docs-in-index:
         help: |
