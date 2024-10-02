@@ -67,7 +67,18 @@ def load_data(
         None, "--final-json", "-f", help="Path to the parsed JSON file"
     ),
 ):
-    """Load data into an Elasticsearch index. Optionally parse JSON first."""
+    """
+    Load data into an Elasticsearch index. Always parse JSON if final_json is not provided.
+
+    Parameters
+    ----------
+    index_to_load : str
+        The Elasticsearch index where data will be loaded.
+    raw_json : Path
+        Path to the raw JSON file.
+    final_json : Path, optional
+        Path to the parsed JSON file. If not provided, parsed from raw_json.
+    """
     es_client = create_es_client()
 
     if not is_cluster_ready(es_client):
@@ -79,15 +90,21 @@ def load_data(
         raise typer.Exit(code=1)
 
     if final_json and not final_json.exists():
+        logger.info(
+            f"Provided final JSON file does not exist at {final_json}."
+        )
         logger.info("Parsing raw JSON to final JSON...")
+        final_json = final_json or raw_json.with_suffix(".parsed.json")
         reader = DataReader(file_path=raw_json)
         data_loader = DataLoader(reader)
         data_loader.load_into_json_file(export_path=final_json)
         logger.info(f"JSON file parsed and saved to {final_json}.")
     else:
-        final_json = raw_json
+        logger.info(f"Using existing final JSON file: {final_json}")
 
-    logger.info(f"Loading data into Elasticsearch index: {index_to_load}")
+    logger.info(
+        f"Loading data from {final_json} into Elasticsearch index: {index_to_load}"
+    )
     reader = DataReader(file_path=final_json)
     data_loader = DataLoader(reader)
     data_loader.load_into_es(es_client=es_client, index_name=index_to_load)
