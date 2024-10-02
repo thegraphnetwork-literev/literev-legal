@@ -371,17 +371,11 @@ def projectpage(request: HttpRequest, project_id: int) -> HttpResponse:
             # create iteration
             create_iteration(actual_user, project, new_refinement_id)
 
-            # TODO: create refinement
-
             return redirect(f"/tableselect/{project_id}/{new_refinement_id}")
 
     context.update(
         {
             "project": project,
-            # "cluster_list": ClusterElement.objects.filter(
-            #     cluster__project=project
-            # ),
-            # "documents_list": Document.objects.filter(project=project),
             "project_id": project_id,
         }
     )

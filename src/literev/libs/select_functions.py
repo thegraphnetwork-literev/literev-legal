@@ -179,9 +179,8 @@ def get_raw_filters(post_data: dict[str, str]) -> str:
     filters: dict[str, Any] = {}
 
     for key, value in post_data.items():
-        if "filter" in key:
-            if value != "{}":
-                filters[key] = json.loads(value)
+        if "filter" in key and value != "{}":
+            filters[key] = json.loads(value)
 
     raw_filters = json.dumps(filters)
 

@@ -662,7 +662,6 @@
       const cancelButtons = document.querySelectorAll(".cancel-generate");
       console.log(cancelButtons)
       cancelButtons.forEach(btn => btn.addEventListener("click", (e) => {
-        console.log(e)
         const nameInput = document.querySelector("#name-refinement");
         nameInput.removeAttribute("required"); 
       }))
