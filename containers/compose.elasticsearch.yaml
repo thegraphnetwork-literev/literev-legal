@@ -9,7 +9,9 @@ services:
       - discovery.type=single-node
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
       - bootstrap.memory_lock=false
-      - ELASTIC_PASSWORD=${ES_PASSWORD}
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - xpack.security.transport.ssl.enabled=false
     ulimits:
       memlock:
         soft: -1
@@ -21,7 +23,7 @@ services:
     networks:
       - literev
     healthcheck:
-      test: ["CMD-SHELL", "curl -k -u elastic:${ES_PASSWORD} http://localhost:${ES_PORT:-9200}/_cluster/health"]
+      test: ["CMD-SHELL", "curl -s http://localhost:${ES_PORT:-9200}/_cluster/health || exit 1"]  # Use HTTP for healthcheck
       interval: 10s
       timeout: 10s
       retries: 120
