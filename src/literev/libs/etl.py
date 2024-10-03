@@ -238,38 +238,10 @@ class DataLoader:
     def __init__(self, reader: DataReader) -> None:
         self.reader = reader
 
-    def set_decision_chamber_attribute(
-        self, document: dict[str, Any], file_name: str
-    ) -> None:
-        """
-        Sets the 'decision_chamber' attribute for the given document based on the file name.
-
-        Parameters
-        ----------
-        document : dict[str, Any]
-            The document in which the attribute will be set.
-        file_name : str
-            The name of the file to determine the 'decision_chamber' value.
-        """
-        # Determine the value of 'decision_chamber' based on file name
-        if "acjc" in file_name.lower():
-            document["decision_chamber"] = "acjc"
-        elif "sommaires" in file_name.lower():
-            document["decision_chamber"] = "sommaires"
-        elif "parp" in file_name.lower():
-            document["decision_chamber"] = "parp"
-        elif "pcpr" in file_name.lower():
-            document["decision_chamber"] = "pcpr"
-        else:
-            document["decision_chamber"] = (
-                "Unknown"  # If no match is found, set a default value
-            )
-
     def load_into_es(
         self,
         es_client: Elasticsearch,
         index_name: str,
-        file_path: str,
         chamber: Optional[str] = None,
         op_type: str = "index",
     ) -> None:
@@ -282,10 +254,6 @@ class DataLoader:
             An instance of the Elasticsearch client.
         index_name : str
             The name of the Elasticsearch index where data will be loaded.
-        file_path : str
-            The path of the file used to determine the 'decision_chamber' attribute.
-        chamber : str, optional
-            The decision chamber to filter documents. If None, all documents will be loaded.
         op_type : str, optional
             Operation type for indexing in Elasticsearch. Set to "create" to only insert new documents.
             Default is "index", which updates existing documents with the same record_key.
@@ -318,7 +286,6 @@ class DataLoader:
                 )
                 continue
             try:
-                self.set_decision_chamber_attribute(doc, file_path)
                 response = es_client.index(
                     index=index_name,
                     document=doc,
