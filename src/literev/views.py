@@ -900,6 +900,5 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
 
         if project_list.exists():
             context["projects_list"] = project_list
-    print(context["projects_list"])
 
     return render(request, "historicalpage.html", context)
