@@ -330,11 +330,18 @@ class DataLoader:
                     count += 1
                 elif response.get("result") == "updated":
                     overwritten += 1
+                else:
+                    logger.warning(
+                        f"Unexpected result for Record Key {record_key} at line {line}: {response.get('result')}"
+                    )
 
             except Exception as e:
-                logger.error(
-                    f"Error loading document with ID {record_key}: {e}"
+                logger.exception(
+                    f"Error indexing document at line {line}: {e}"
                 )
+                raise RuntimeError(
+                    f"Error processing record at line {line}: {e}"
+                ) from e
 
         logger.info(f"Total created documents: {count}")
         logger.info(f"Total overwritten (updated) documents: {overwritten}")
