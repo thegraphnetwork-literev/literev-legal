@@ -2,7 +2,7 @@ services:
   elasticsearch:
     hostname: elasticsearch
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.1
-    user: ${ELASTICSEARCH_UID:-1000}:${ELASTICSEARCH_GID:-1000}
+    user: "1000:1000" # Required UID and GID for Elasticsearch permissions
     env_file:
       ../.env
     environment:
