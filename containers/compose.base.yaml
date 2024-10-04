@@ -22,6 +22,8 @@ services:
         - HTTP_PROXY=${http_proxy}
         - HTTPS_PROXY=${https_proxy}
     user: "literev:literev"
+    volumes:
+      - ${DOCKER_VOLUME_CONTAINER_PATH}:${DOCKER_VOLUME_CONTAINER_PATH}
 
   literev:
     extends: literev-base
