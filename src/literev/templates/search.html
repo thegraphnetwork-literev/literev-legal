@@ -278,54 +278,6 @@
             <div class="alert alert-danger">
               <strong>{{ error|escape }}</strong>
             </div>
-            <!-- Checkbox Selection for Index Names -->
-            <div class="form-group mb-4">
-              <h5>
-                Select Court Dataset(s)
-              </h5>
-              <div class="form-check">
-                <input class="form-check-input index-checkbox"
-                       type="checkbox"
-                       name="index_names"
-                       value="administrative_court"
-                       id="adminCourtCheckbox"
-                       {% if "administrative_court" in selected_indices %}
-                         checked
-                       {% endif %} />
-                <label class="form-check-label"
-                       for="adminCourtCheckbox">
-                  Administrative Court
-                </label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input index-checkbox"
-                       type="checkbox"
-                       name="index_names"
-                       value="civil_court"
-                       id="civilCourtCheckbox"
-                       {% if "civil_court" in selected_indices %}
-                         checked
-                       {% endif %} />
-                <label class="form-check-label"
-                       for="civilCourtCheckbox">
-                  Civil Court
-                </label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input index-checkbox"
-                       type="checkbox"
-                       name="index_names"
-                       value="penal_court"
-                       id="penalCourtCheckbox"
-                       {% if "penal_court" in selected_indices %}
-                         checked
-                       {% endif %} />
-                <label class="form-check-label"
-                       for="penalCourtCheckbox">
-                  Penal Court
-                </label>
-              </div>
-            </div>
           {% endfor %}
           {% for field in search_form %}
             {% for error in field.errors %}
