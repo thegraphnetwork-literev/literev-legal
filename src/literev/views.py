@@ -148,6 +148,8 @@ def search_continue(
 
     total_documents = request.session["total_documents"]
 
+    selected_indices = request.session["selected_indices"]
+
     project = Project.objects.create(
         user=user,
         name=project_name,
@@ -156,6 +158,7 @@ def search_continue(
         range_begin_date=range_begin_date,
         range_end_date=range_end_date,
         total_documents=total_documents,
+        selected_indices=selected_indices,
     )
 
     result = launch_process(project)

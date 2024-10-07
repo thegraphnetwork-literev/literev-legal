@@ -77,31 +77,20 @@ def launch_process(project: Project) -> bool:
     bool
         True if the process was successfully started, False otherwise.
     """
-
-    # Use a database transaction to ensure data integrity
     with transaction.atomic():
-        # Reload the project instance from the database to avoid stale data
-        # Double check the project's state to avoid race conditions
         if project.is_finish or project.is_running:
             return False
 
-        # The chain primitive lets us link together signatures so that one is called
-        # after the other, essentially forming a chain of callbacks.
+        # Pass the selected_indices as an argument to the first task
         task_chain = chain(
-            back_get_documents.si(project.id),
+            back_get_documents.si(project.id, project.selected_indices),
             back_preparing_documents.si(project.id),
             back_preprocess_documents.si(project.id),
             back_clustering_documents.si(project.id),
             back_plotting_documents.si(project.id),
         )
 
-        # Use delay() for the task chain when the execution is straightforward and
-        # you don't need any specific configurations for how the chain should execute.
-        # Use apply_async() when you need to configure particular execution parameters for the chain,
-        # like scheduling, prioritizing, or assigning to specific queues.
-
         task_chain.apply_async()
-        # Update the project's state to reflect that it is now running
         project.is_running = True
         project.save()
 
@@ -110,7 +99,7 @@ def launch_process(project: Project) -> bool:
 
 
 @app.task(bind=True)
-def back_get_documents(self, project_id: int):
+def back_get_documents(self, project_id: int, selected_indices: list[str]):
     """
     Fetches documents based on the project's criteria and saves them into the database.
 
@@ -118,32 +107,41 @@ def back_get_documents(self, project_id: int):
     ----------
     project_id : int
         The ID of the project for which documents are fetched.
+    selected_indices : list[str]
+        The list of selected index names for fetching documents.
     """
     project = Project.objects.get(id=project_id)
 
+    # Update the task ID in the project to keep track of its execution
     update_task_code(project, self.request.id)
 
-    es_collector = ElasticSearchCollector(index_name="administrative_court")
-
     try:
-        documents_list = es_collector.collect_documents(
-            project.query, project.range_begin_date, project.range_end_date
-        )
+        # Create a collector instance for each index and fetch documents
+        for index_name in selected_indices:
+            logger.info(
+                f"Project query: {project.query} executing on index: {index_name}"
+            )
+            es_collector = ElasticSearchCollector(index_name=index_name)
+            documents_list = es_collector.collect_documents(
+                project.query, project.range_begin_date, project.range_end_date
+            )
+
+            for document in documents_list:
+                try:
+                    create_document_db(project, document)
+                except Exception as e:
+                    logger.error(
+                        f"Document creation failed for document ID: {document.doc_id}"
+                    )
+                    logger.error(e)
+                    continue
 
     except Exception as e:
-        logger.error("ElasticSearchCollector Failed")
+        logger.error("ElasticSearchCollector failed to fetch documents")
         logger.error(e)
         return False
 
-    for document in documents_list:
-        try:
-            create_document_db(project, document)
-
-        except Exception as e:
-            logger.error(f"Document creation failed, ID: {document.doc_id}")
-            logger.error(e)
-
-    logger.info("Success getting Documents")
+    logger.info(f"Successfully fetched documents for project {project_id}")
     project.step = "preparing"
     project.save()
 
