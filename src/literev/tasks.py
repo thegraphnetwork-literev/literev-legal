@@ -123,7 +123,7 @@ def back_get_documents(self, project_id: int):
 
     update_task_code(project, self.request.id)
 
-    es_collector = ElasticSearchCollector()
+    es_collector = ElasticSearchCollector(index_name="administrative_court")
 
     try:
         documents_list = es_collector.collect_documents(

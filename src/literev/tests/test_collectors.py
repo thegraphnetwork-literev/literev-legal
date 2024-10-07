@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from datetime import datetime
 
 from django.test import TransactionTestCase
@@ -19,7 +17,7 @@ class ElasticSearchCollectorTestCase(
     def test_filter_duplicated_articles_from_es_response(self) -> None:
         pass
 
-    def test_collect_documents(self) -> None:
+    def test_collect_administrative_court_documents(self) -> None:
         start_date = datetime(2000, 1, 1)
         end_date = datetime(2024, 12, 31)
 
@@ -27,9 +25,12 @@ class ElasticSearchCollectorTestCase(
             '("juridique du mariage" AND "rejoindre en Suisse") NOT congo'
         )
 
-        articles = ElasticSearchCollector().collect_documents(
+        # Initialize the collector with the specific index name
+        collector = ElasticSearchCollector(index_name="administrative_court")
+
+        documents = collector.collect_documents(
             search_query, start_date, end_date
-        )  # [0].document_text
+        )
 
         match_pattern = lambda result: (
             "recours" in result
@@ -41,9 +42,37 @@ class ElasticSearchCollectorTestCase(
         )
 
         check_results: list[bool] = [
-            match_pattern(article.document_text.lower())
-            for article in articles
+            match_pattern(document.document_text.lower())
+            for document in documents
         ]
 
-        assert len(check_results)
+        assert len(check_results) > 0
         assert all(check_results)
+
+    def test_collect_penal_court_documents(self) -> None:
+        start_date = datetime(2023, 1, 1)
+        end_date = datetime(2024, 12, 31)
+
+        search_query = "amour"
+
+        collector = ElasticSearchCollector(index_name="civil_court")
+
+        documents = collector.collect_documents(
+            search_query, start_date, end_date
+        )
+
+        assert len(documents) == 3
+
+    def test_collect_civil_court_documents(self) -> None:
+        start_date = datetime(2023, 1, 1)
+        end_date = datetime(2023, 8, 31)
+
+        search_query = "divorce"
+
+        collector = ElasticSearchCollector(index_name="civil_court")
+
+        documents = collector.collect_documents(
+            search_query, start_date, end_date
+        )
+        # breakpoint()
+        assert len(documents) == 158

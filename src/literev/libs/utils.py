@@ -84,9 +84,12 @@ def count_trials(project: Project) -> int:
 
 
 def get_number_documents(
-    query: str, range_begin_date: datetime.date, range_end_date: datetime.date
+    index_name: str,
+    query: str,
+    range_begin_date: datetime.date,
+    range_end_date: datetime.date,
 ) -> int:
-    es_collector = ElasticSearchCollector()
+    es_collector = ElasticSearchCollector(index_name=index_name)
     result = 0
     try:
         result += es_collector.get_max_documents(
@@ -98,18 +101,18 @@ def get_number_documents(
     return result
 
 
-def count_all_corpus():
-    es_collector = ElasticSearchCollector()
-    result = 0
-    # fetch the total documents from elastic search
-    # It could happen that ES is not working at the moment
-    try:
-        result += es_collector.count_all_corpus()
-    except Exception as e:
-        logging.warning("ElasticSearch Error in counting all documents")
-        logging.warning(e)
+# def count_all_corpus():
+#     es_collector = ElasticSearchCollector()
+#     result = 0
+#     # fetch the total documents from elastic search
+#     # It could happen that ES is not working at the moment
+#     try:
+#         result += es_collector.count_all_corpus()
+#     except Exception as e:
+#         logging.warning("ElasticSearch Error in counting all documents")
+#         logging.warning(e)
 
-    return result
+#     return result
 
 
 # WORKAROUND: Keeping this code commented for future legal documents processing
