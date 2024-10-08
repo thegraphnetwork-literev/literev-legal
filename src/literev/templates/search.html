@@ -146,7 +146,7 @@
           <span class="input-group-text d-none d-lg-block">Project Name</span>
           {{ search_form.project_name }}
         </div>
-
+        <!-- Accordion Panel for Sources and Query -->
         <div class="accordion py-3"
              id="accordionPanelsStayOpenExample">
           <div class="accordion-item">
@@ -165,72 +165,68 @@
                  class="accordion-collapse collapse show"
                  aria-labelledby="panelsStayOpen-headingOne">
               <div class="accordion-body row col-11 mx-auto py-3">
-
-                <!-- Checkbox Selection for Index Names -->
-                <!-- Checkbox Selection for Jurisprudence Sources -->
+                <!-- Radio Selection for Jurisprudence Sources -->
                 <div class="col-6 text-start py-2">
-                  <!-- Unified Checkbox for All Court Sources -->
-                  <p class="text-dark d-none d-lg-block">
-                    <input id="check-all-courts"
-                           class="form-check-input me-2"
-                           type="checkbox"
-                           value="" />
-                    All Jurisprudence Sources
-                  </p>
-
-                  <!-- Individual Court Checkboxes -->
+                  <h6 class="text-dark d-none d-lg-block">
+                    Jurisprudence:
+                  </h6>
+                  <!-- Radio Inputs for Jurisprudence Sources -->
                   <div class="form-check ps-sm-5 text-start">
                     <div class="form-check">
-                      <input class="form-check-input index-checkbox"
-                             type="checkbox"
+                      <input class="form-check-input index-radio"
+                             type="radio"
                              name="index_names"
                              value="administrative_court"
-                             id="adminCourtCheckbox"
+                             id="adminCourtRadio"
                              {% if "administrative_court" in selected_indices %}
                                checked
-                             {% endif %} />
+                             {% endif %}
+                             required />
                       <label class="form-check-label"
-                             for="adminCourtCheckbox">
+                             for="adminCourtRadio">
                         Administrative Court
                       </label>
                     </div>
                     <div class="form-check">
-                      <input class="form-check-input index-checkbox"
-                             type="checkbox"
+                      <input class="form-check-input index-radio"
+                             type="radio"
                              name="index_names"
                              value="civil_court"
-                             id="civilCourtCheckbox"
+                             id="civilCourtRadio"
                              {% if "civil_court" in selected_indices %}
                                checked
-                             {% endif %} />
+                             {% endif %}
+                             required />
                       <label class="form-check-label"
-                             for="civilCourtCheckbox">
+                             for="civilCourtRadio">
                         Civil Court
                       </label>
                     </div>
                     <div class="form-check">
-                      <input class="form-check-input index-checkbox"
-                             type="checkbox"
+                      <input class="form-check-input index-radio"
+                             type="radio"
                              name="index_names"
                              value="penal_court"
-                             id="penalCourtCheckbox"
+                             id="penalCourtRadio"
                              {% if "penal_court" in selected_indices %}
                                checked
-                             {% endif %} />
+                             {% endif %}
+                             required />
                       <label class="form-check-label"
-                             for="penalCourtCheckbox">
+                             for="penalCourtRadio">
                         Penal Court
                       </label>
                     </div>
                   </div>
                 </div>
 
-                <!-- Hidden Field to Store Selected Indices -->
+                <!-- Hidden Field to Store Selected Index -->
                 <input type="hidden"
                        name="selected_indices"
                        id="selectedIndicesField"
                        value="" />
 
+                <!-- Query Inputs -->
                 <div class="row text-center mb-3">
                   <div class="col-12 input-group mb-3">
                     <span class="input-group-text d-none d-lg-block">Query</span>
@@ -253,7 +249,6 @@
             </div>
           </div>
         </div>
-
         <!-- Display Total Documents -->
         {% if total_documents == 0 %}
           <div class="row text-center">
@@ -332,61 +327,34 @@ document.addEventListener("DOMContentLoaded", function() {
   const evaluateButton = document.querySelector("button[name='submit'][value='evaluate']");
   const createProjectButton = document.querySelector("button[name='submit'][value='search']");
   const selectedIndicesField = document.querySelector("#selectedIndicesField");
-  const checkboxes = document.querySelectorAll(".index-checkbox");
-  const checkAllCourts = document.getElementById("check-all-courts");
+  const radioButtons = document.querySelectorAll(".index-radio");
 
   /**
-   * Updates the hidden field with the selected index names when checkboxes are toggled.
+   * Updates the hidden field with the selected radio value.
    */
   function updateSelectedIndicesField() {
-    const selectedIndices = Array.from(checkboxes)
-      .filter(checkbox => checkbox.checked)
-      .map(checkbox => checkbox.value);
-    selectedIndicesField.value = selectedIndices.join(",");
+    const selectedRadio = Array.from(radioButtons).find(radio => radio.checked);
+    if (selectedRadio) {
+      selectedIndicesField.value = selectedRadio.value;
+    }
   }
 
-  /**
-   * Synchronize the "Select All Jurisprudence Sources" checkbox with the state of individual court checkboxes.
-   */
-  function syncSelectAllCheckbox() {
-    const allChecked = Array.from(checkboxes).every(checkbox => checkbox.checked);
-    checkAllCourts.checked = allChecked;
-  }
-
-  /**
-   * Toggles all court checkboxes based on the state of "Select All Jurisprudence Sources" checkbox.
-   */
-  function toggleAllCourts(event) {
-    const isChecked = event.target.checked;
-    checkboxes.forEach(checkbox => {
-      checkbox.checked = isChecked;
-    });
-    updateSelectedIndicesField();
-  }
-
-  // Attach change event listener to "Select All Jurisprudence Sources" checkbox
-  checkAllCourts.addEventListener("change", toggleAllCourts);
-
-  // Attach change event listeners to individual court checkboxes to update the hidden field and synchronize the "Select All" checkbox
-  checkboxes.forEach(checkbox => {
-    checkbox.addEventListener("change", function() {
-      updateSelectedIndicesField();
-      syncSelectAllCheckbox();
-    });
+  // Attach change event listeners to radio buttons to update the hidden field dynamically
+  radioButtons.forEach(radio => {
+    radio.addEventListener("change", updateSelectedIndicesField);
   });
 
   // Attach event listeners for Evaluate and Create Project buttons to update selected indices
   evaluateButton.addEventListener("click", function(event) {
-    updateSelectedIndicesField();  // Update hidden field with selected indices
+    updateSelectedIndicesField();  // Update hidden field with selected index
   });
 
   createProjectButton.addEventListener("click", function(event) {
-    updateSelectedIndicesField();  // Update hidden field with selected indices
+    updateSelectedIndicesField();  // Update hidden field with selected index
   });
 
-  // Initial setup for updating the hidden field and synchronizing the "Select All" checkbox when page loads
+  // Initial setup for updating the hidden field when page loads
   updateSelectedIndicesField();
-  syncSelectAllCheckbox();
 
   // Original JavaScript functionality for modal and other UI components
   const projectNameInput = document.querySelector("input[name='name']");
