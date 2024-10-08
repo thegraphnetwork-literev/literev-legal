@@ -83,7 +83,7 @@ def launch_process(project: Project) -> bool:
 
         # Pass the selected_indices as an argument to the first task
         task_chain = chain(
-            back_get_documents.si(project.id, project.selected_indices),
+            back_get_documents.si(project.id),
             back_preparing_documents.si(project.id),
             back_preprocess_documents.si(project.id),
             back_clustering_documents.si(project.id),
@@ -99,7 +99,7 @@ def launch_process(project: Project) -> bool:
 
 
 @app.task(bind=True)
-def back_get_documents(self, project_id: int, selected_indices: list[str]):
+def back_get_documents(self, project_id: int):
     """
     Fetches documents based on the project's criteria and saves them into the database.
 
@@ -111,6 +111,8 @@ def back_get_documents(self, project_id: int, selected_indices: list[str]):
         The list of selected index names for fetching documents.
     """
     project = Project.objects.get(id=project_id)
+
+    selected_indices = project.selected_indices
 
     # Update the task ID in the project to keep track of its execution
     update_task_code(project, self.request.id)

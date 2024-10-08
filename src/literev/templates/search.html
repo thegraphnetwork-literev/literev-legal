@@ -158,7 +158,7 @@
                       data-bs-target="#panelsStayOpen-collapseOne"
                       aria-expanded="true"
                       aria-controls="panelsStayOpen-collapseOne">
-                Query
+                Sources and Query
               </button>
             </h2>
             <div id="panelsStayOpen-collapseOne"
@@ -167,53 +167,64 @@
               <div class="accordion-body row col-11 mx-auto py-3">
 
                 <!-- Checkbox Selection for Index Names -->
-                <div class="form-group mb-4">
-                  <h5>
-                    Select Court Dataset(s)
-                  </h5>
-                  <div class="form-check">
-                    <input class="form-check-input index-checkbox"
+                <!-- Checkbox Selection for Jurisprudence Sources -->
+                <div class="col-6 text-start py-2">
+                  <!-- Unified Checkbox for All Court Sources -->
+                  <p class="text-dark d-none d-lg-block">
+                    <input id="check-all-courts"
+                           class="form-check-input me-2"
                            type="checkbox"
-                           name="index_names"
-                           value="administrative_court"
-                           id="adminCourtCheckbox"
-                           {% if "administrative_court" in selected_indices %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="adminCourtCheckbox">
-                      Administrative Court
-                    </label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input index-checkbox"
-                           type="checkbox"
-                           name="index_names"
-                           value="civil_court"
-                           id="civilCourtCheckbox"
-                           {% if "civil_court" in selected_indices %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="civilCourtCheckbox">
-                      Civil Court
-                    </label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input index-checkbox"
-                           type="checkbox"
-                           name="index_names"
-                           value="penal_court"
-                           id="penalCourtCheckbox"
-                           {% if "penal_court" in selected_indices %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="penalCourtCheckbox">
-                      Penal Court
-                    </label>
+                           value="" />
+                    All Jurisprudence Sources
+                  </p>
+
+                  <!-- Individual Court Checkboxes -->
+                  <div class="form-check ps-sm-5 text-start">
+                    <div class="form-check">
+                      <input class="form-check-input index-checkbox"
+                             type="checkbox"
+                             name="index_names"
+                             value="administrative_court"
+                             id="adminCourtCheckbox"
+                             {% if "administrative_court" in selected_indices %}
+                               checked
+                             {% endif %} />
+                      <label class="form-check-label"
+                             for="adminCourtCheckbox">
+                        Administrative Court
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input index-checkbox"
+                             type="checkbox"
+                             name="index_names"
+                             value="civil_court"
+                             id="civilCourtCheckbox"
+                             {% if "civil_court" in selected_indices %}
+                               checked
+                             {% endif %} />
+                      <label class="form-check-label"
+                             for="civilCourtCheckbox">
+                        Civil Court
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input index-checkbox"
+                             type="checkbox"
+                             name="index_names"
+                             value="penal_court"
+                             id="penalCourtCheckbox"
+                             {% if "penal_court" in selected_indices %}
+                               checked
+                             {% endif %} />
+                      <label class="form-check-label"
+                             for="penalCourtCheckbox">
+                        Penal Court
+                      </label>
+                    </div>
                   </div>
                 </div>
+
                 <!-- Hidden Field to Store Selected Indices -->
                 <input type="hidden"
                        name="selected_indices"
@@ -316,99 +327,126 @@
 
 {% block jscode %}
   <script>
-  document.addEventListener("DOMContentLoaded", function() {
-    // Select necessary DOM elements
-    const evaluateButton = document.querySelector("button[name='submit'][value='evaluate']");
-    const createProjectButton = document.querySelector("button[name='submit'][value='search']");
-    const selectedIndicesField = document.querySelector("#selectedIndicesField");
-    const checkboxes = document.querySelectorAll(".index-checkbox");
+document.addEventListener("DOMContentLoaded", function() {
+  // Select necessary DOM elements
+  const evaluateButton = document.querySelector("button[name='submit'][value='evaluate']");
+  const createProjectButton = document.querySelector("button[name='submit'][value='search']");
+  const selectedIndicesField = document.querySelector("#selectedIndicesField");
+  const checkboxes = document.querySelectorAll(".index-checkbox");
+  const checkAllCourts = document.getElementById("check-all-courts");
 
-    /**
-     * Updates the hidden field with the selected index names when checkboxes are toggled.
-     */
-    function updateSelectedIndicesField() {
-      const selectedIndices = Array.from(checkboxes)
-        .filter(checkbox => checkbox.checked)
-        .map(checkbox => checkbox.value);
-      selectedIndicesField.value = selectedIndices.join(",");
-    }
+  /**
+   * Updates the hidden field with the selected index names when checkboxes are toggled.
+   */
+  function updateSelectedIndicesField() {
+    const selectedIndices = Array.from(checkboxes)
+      .filter(checkbox => checkbox.checked)
+      .map(checkbox => checkbox.value);
+    selectedIndicesField.value = selectedIndices.join(",");
+  }
 
-    // Attach change event listeners to checkboxes to update the hidden field dynamically
+  /**
+   * Synchronize the "Select All Jurisprudence Sources" checkbox with the state of individual court checkboxes.
+   */
+  function syncSelectAllCheckbox() {
+    const allChecked = Array.from(checkboxes).every(checkbox => checkbox.checked);
+    checkAllCourts.checked = allChecked;
+  }
+
+  /**
+   * Toggles all court checkboxes based on the state of "Select All Jurisprudence Sources" checkbox.
+   */
+  function toggleAllCourts(event) {
+    const isChecked = event.target.checked;
     checkboxes.forEach(checkbox => {
-      checkbox.addEventListener("change", updateSelectedIndicesField);
+      checkbox.checked = isChecked;
     });
-
-    // Attach event listeners for Evaluate and Create Project buttons to update selected indices
-    evaluateButton.addEventListener("click", function(event) {
-      updateSelectedIndicesField();  // Update hidden field with selected indices
-    });
-
-    createProjectButton.addEventListener("click", function(event) {
-      updateSelectedIndicesField();  // Update hidden field with selected indices
-    });
-
-    // Initial setup for updating the hidden field when page loads
     updateSelectedIndicesField();
+  }
 
-    // Original JavaScript functionality for modal and other UI components
-    const projectNameInput = document.querySelector("input[name='name']");
-    const uploadFilesButton = document.querySelector("button[data-bs-target='#staticBackdrop']");
-    const removeFilesButton = document.querySelector("button[value='remove_uploaded']");
-    const modalCancelButton = document.querySelector(".modal-footer button[value='cancel']");
-    const modalCloseButton = document.querySelector(".modal-header button[value='cancel']");
-    const modalContinueButton = document.querySelector("button[value='continue']");
+  // Attach change event listener to "Select All Jurisprudence Sources" checkbox
+  checkAllCourts.addEventListener("change", toggleAllCourts);
 
-    function makeSpinnerHTML(message = "") {
-      return (`<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ${message}`);
-    };
+  // Attach change event listeners to individual court checkboxes to update the hidden field and synchronize the "Select All" checkbox
+  checkboxes.forEach(checkbox => {
+    checkbox.addEventListener("change", function() {
+      updateSelectedIndicesField();
+      syncSelectAllCheckbox();
+    });
+  });
 
-    function handleButtonClick(clickedButton, otherButton, spinnerHtml, callback) {
-      if (projectNameInput.value) {
-        clickedButton.style.pointerEvents = "none";
-        clickedButton.classList.add("disabled");
-        clickedButton.innerHTML = spinnerHtml;
+  // Attach event listeners for Evaluate and Create Project buttons to update selected indices
+  evaluateButton.addEventListener("click", function(event) {
+    updateSelectedIndicesField();  // Update hidden field with selected indices
+  });
 
-        otherButton.style.pointerEvents = "none";
-        otherButton.classList.add("disabled");
-        otherButton.parentElement.style.cursor = "not-allowed";
+  createProjectButton.addEventListener("click", function(event) {
+    updateSelectedIndicesField();  // Update hidden field with selected indices
+  });
 
-        uploadFilesButton.style.pointerEvents = "none";
-        uploadFilesButton.classList.add("disabled");
-        removeFilesButton.style.pointerEvents = "none";
-        removeFilesButton.classList.add("disabled");
+  // Initial setup for updating the hidden field and synchronizing the "Select All" checkbox when page loads
+  updateSelectedIndicesField();
+  syncSelectAllCheckbox();
 
-        if (typeof callback === 'function') {
-          callback();
-        }
+  // Original JavaScript functionality for modal and other UI components
+  const projectNameInput = document.querySelector("input[name='name']");
+  const uploadFilesButton = document.querySelector("button[data-bs-target='#staticBackdrop']");
+  const removeFilesButton = document.querySelector("button[value='remove_uploaded']");
+  const modalCancelButton = document.querySelector(".modal-footer button[value='cancel']");
+  const modalCloseButton = document.querySelector(".modal-header button[value='cancel']");
+  const modalContinueButton = document.querySelector("button[value='continue']");
+
+  function makeSpinnerHTML(message = "") {
+    return (`<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ${message}`);
+  };
+
+  function handleButtonClick(clickedButton, otherButton, spinnerHtml, callback) {
+    if (projectNameInput.value) {
+      clickedButton.style.pointerEvents = "none";
+      clickedButton.classList.add("disabled");
+      clickedButton.innerHTML = spinnerHtml;
+
+      otherButton.style.pointerEvents = "none";
+      otherButton.classList.add("disabled");
+      otherButton.parentElement.style.cursor = "not-allowed";
+
+      uploadFilesButton.style.pointerEvents = "none";
+      uploadFilesButton.classList.add("disabled");
+      removeFilesButton.style.pointerEvents = "none";
+      removeFilesButton.classList.add("disabled");
+
+      if (typeof callback === 'function') {
+        callback();
       }
     }
+  }
 
-    // Functions to handle button clicks
-    function handleEvaluateButtonClick() {
-      const evaluateSpinner = makeSpinnerHTML("Evaluating...");
-      handleButtonClick(evaluateButton, createProjectButton, evaluateSpinner);
-    }
+  // Functions to handle button clicks
+  function handleEvaluateButtonClick() {
+    const evaluateSpinner = makeSpinnerHTML("Evaluating...");
+    handleButtonClick(evaluateButton, createProjectButton, evaluateSpinner);
+  }
 
-    function handleCreateProjectButtonClick() {
-      const createProjectSpinner = makeSpinnerHTML("Creating...");
-      handleButtonClick(createProjectButton, evaluateButton, createProjectSpinner);
-    }
+  function handleCreateProjectButtonClick() {
+    const createProjectSpinner = makeSpinnerHTML("Creating...");
+    handleButtonClick(createProjectButton, evaluateButton, createProjectSpinner);
+  }
 
-    function handleContinueButtonClick() {
-      const continueSpinner = makeSpinnerHTML("Starting...");
-      handleButtonClick(modalContinueButton, modalCancelButton, continueSpinner, function() {
-        modalCloseButton.classList.add("disabled");
-        modalCloseButton.style.pointerEvents = "none";
-      });
-    }
+  function handleContinueButtonClick() {
+    const continueSpinner = makeSpinnerHTML("Starting...");
+    handleButtonClick(modalContinueButton, modalCancelButton, continueSpinner, function() {
+      modalCloseButton.classList.add("disabled");
+      modalCloseButton.style.pointerEvents = "none";
+    });
+  }
 
-    // Attach event listeners to the buttons
-    evaluateButton.addEventListener('click', handleEvaluateButtonClick);
-    createProjectButton.addEventListener('click', handleCreateProjectButtonClick);
+  // Attach event listeners to the buttons
+  evaluateButton.addEventListener('click', handleEvaluateButtonClick);
+  createProjectButton.addEventListener('click', handleCreateProjectButtonClick);
 
-    if (modalContinueButton) {
-      modalContinueButton.addEventListener('click', handleContinueButtonClick);
-    }
-  });
+  if (modalContinueButton) {
+    modalContinueButton.addEventListener('click', handleContinueButtonClick);
+  }
+});
   </script>
 {% endblock jscode %}
