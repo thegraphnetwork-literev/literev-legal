@@ -10,10 +10,9 @@ from django.db import transaction
 from config.celery import app
 from literev.libs.collectors import ElasticSearchCollector
 from literev.libs.pipeline import (
-    create_document_db,
     update_pp_document,
 )
-from literev.libs.utils import update_task_code
+from literev.libs.utils import save_documents_to_db, update_task_code
 from literev.models import Document, Project, User
 from literev.task_clustering import back_clustering_documents
 from literev.task_plotting import back_plotting_documents
@@ -99,54 +98,64 @@ def launch_process(project: Project) -> bool:
 
 
 @app.task(bind=True)
-def back_get_documents(self, project_id: int):
+def back_get_documents(self, project_id: int) -> bool:
     """
-    Fetches documents based on the project's criteria and saves them into the database.
+    Fetches documents based on the project's criteria for each selected index and saves them into the database.
 
     Parameters
     ----------
     project_id : int
         The ID of the project for which documents are fetched.
-    selected_indices : list[str]
-        The list of selected index names for fetching documents.
+
+    Returns
+    -------
+    bool
+        True if documents were successfully fetched and saved, False otherwise.
     """
     project = Project.objects.get(id=project_id)
-
-    selected_indices = project.selected_indices
-
-    # Update the task ID in the project to keep track of its execution
     update_task_code(project, self.request.id)
 
-    try:
-        # Create a collector instance for each index and fetch documents
-        for index_name in selected_indices:
-            logger.info(
-                f"Project query: {project.query} executing on index: {index_name}"
-            )
-            es_collector = ElasticSearchCollector(index_name=index_name)
-            documents_list = es_collector.collect_documents(
-                project.query, project.range_begin_date, project.range_end_date
+    indices = project.selected_indices
+    project_query = project.query
+    start_date = project.range_begin_date
+    end_date = project.range_end_date
+
+    logger.info(
+        f"Starting document collection for project {project_id} with query: {project_query}"
+    )
+
+    failed_indices = []
+
+    for index in indices:
+        logger.info(f"Processing index: {index}")
+        try:
+            collector = ElasticSearchCollector(index_name=index)
+            documents = collector.collect_documents(
+                project_query, start_date, end_date
             )
 
-            for document in documents_list:
-                try:
-                    create_document_db(project, document)
-                except Exception as e:
-                    logger.error(
-                        f"Document creation failed for document ID: {document.doc_id}"
-                    )
-                    logger.error(e)
-                    continue
+            save_documents_to_db(project, documents)
+            logger.info(f"Successfully saved documents for index: {index}")
 
-    except Exception as e:
-        logger.error("ElasticSearchCollector failed to fetch documents")
-        logger.error(e)
+        except Exception as e:
+            logger.error(
+                f"Failed to collect documents for index: {index}: {e}"
+            )
+            failed_indices.append(index)
+
+    # Log and return final status
+    if failed_indices:
+        logger.error(
+            f"Document collection failed for indices: {', '.join(failed_indices)}"
+        )
         return False
 
-    logger.info(f"Successfully fetched documents for project {project_id}")
+    # Update project status and save
     project.step = "preparing"
     project.save()
-
+    logger.info(
+        f"Document collection and saving completed successfully for project {project_id}"
+    )
     return True
 
 

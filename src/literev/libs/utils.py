@@ -7,7 +7,8 @@ import psycopg2
 
 from django.conf import settings
 
-from literev.libs.collectors import ElasticSearchCollector
+from literev.libs.collectors import ElasticSearchCollector, MetaData
+from literev.libs.pipeline import create_document_db
 from literev.models import Project
 
 # from literev.tasks import launch_process
@@ -113,6 +114,26 @@ def count_all_corpus():
         logging.warning(e)
 
     return result
+
+
+def save_documents_to_db(project: Project, documents: list[MetaData]) -> None:
+    """
+    Saves a list of documents into the database for a specific project.
+
+    Parameters
+    ----------
+    project : Project
+        The project for which documents are saved.
+    documents : list[MetaData]
+        A list of metadata objects representing the documents to be saved.
+    """
+    for document in documents:
+        try:
+            create_document_db(project, document)
+        except Exception as e:
+            logging.error(
+                f"Failed to save document ID: {document.doc_id} - {e}"
+            )
 
 
 # WORKAROUND: Keeping this code commented for future legal documents processing
