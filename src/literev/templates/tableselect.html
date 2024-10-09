@@ -160,6 +160,14 @@
                             {% endif %}>
                       Decision Date (Descending)
                     </option>
+                    {% for keyword in keywords %}
+                      <option value="{{ keyword }}"
+                              {% if request.GET.order_by == keyword or request.POST.order_by == keyword %}
+                                selected
+                              {% endif %}>
+                        {{ keyword }}
+                      </option>
+                    {% endfor %}
                   </select>
                 </div>
                 <button type="submit"

@@ -46,7 +46,9 @@ from literev.libs.table_choice import (
     update_new_table_choice,
 )
 from literev.libs.utils import (
+    extract_keywords,
     get_number_documents,
+    sort_table_choice,
 )
 from literev.models import (
     Cluster,
@@ -764,8 +766,6 @@ def tableselect(
                     active_iteration_id,
                 )
 
-                # context["active_iteration_id"] = -1
-
                 return redirect(f"/tableselect/{project_id}/{refinement_id}")
 
         elif submit == "reset":
@@ -802,23 +802,22 @@ def tableselect(
 
     # Prioritize order_by from POST if available, else fallback to GET
     order_by = request.POST.get("order_by") or request.GET.get(
-        "order_by", "-document__decision_date"
+        "order_by", "-decision_date"
     )
 
-    # Map order_by fields to correct ForeignKey fields in TableChoice
-    valid_order_by_fields = {
-        "decision_date": "document__decision_date",
-        "-decision_date": "-document__decision_date",
-    }
-
-    # Ensure the order_by field is valid, defaulting if not found
-    order_by = valid_order_by_fields.get(order_by, "-document__decision_date")
-
     # Fetch the TableChoice list ordered and paginated
-    tablechoice_list = TableChoice.objects.filter(
+    tablechoice_queryset = TableChoice.objects.filter(
         project=project,
         to_display=True,
-    ).order_by(order_by)
+    )
+
+    tablechoice_list = sort_table_choice(
+        project, tablechoice_queryset, order_by
+    )
+
+    keywords = extract_keywords(project.query)
+
+    context["keywords"] = keywords
 
     # Pagination: calculate the correct slice of documents
     first_document = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE

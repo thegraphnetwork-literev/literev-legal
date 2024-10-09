@@ -1,5 +1,6 @@
 import logging
 
+import joblib
 import numpy as np
 import optuna
 import pandas as pd
@@ -179,6 +180,18 @@ def back_clustering_documents(self, project_id: int):
                 index += 1
                 cluster.order = index
                 cluster.save()
+
+    joblib.dump(
+        list_id_docs,
+        settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl",
+    )
+    joblib.dump(
+        tf_idf, settings.ARTICLE_DATA / f"tf_idf_project_{project.id}.pkl"
+    )
+    joblib.dump(
+        columns_name,
+        settings.ARTICLE_DATA / f"column_name_project_{project.id}.pkl",
+    )
 
     project.step_number = 0
     project.step = "plotting"

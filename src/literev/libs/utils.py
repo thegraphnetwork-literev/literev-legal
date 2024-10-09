@@ -1,17 +1,87 @@
 import datetime
 import logging
+import re
 
 from typing import cast
 
+import joblib
+import pandas as pd
 import psycopg2
 
 from django.conf import settings
+from django.db.models.query import QuerySet
 
 from literev.libs.collectors import ElasticSearchCollector, MetaData
 from literev.libs.pipeline import create_document_db
-from literev.models import Project
+from literev.models import Project, TableChoice
 
-# from literev.tasks import launch_process
+
+def extract_keywords(expression: str) -> list[str]:
+    # Regular expression to match quoted phrases and standalone words
+    expression = expression.lower()
+    pattern = r'"([^"]+)"|(\b\w+\b)'
+
+    # Use `findall` to extract all matches of the pattern in the expression
+    matches = re.findall(pattern, expression)
+
+    # Extract matched groups from the tuple returned by findall
+    phrases = [match[0] or match[1] for match in matches]
+
+    # Logical operators to exclude
+    logical_operators = {"and", "or", "not"}
+
+    # Filter out logical operators
+    result = [phrase for phrase in phrases if phrase not in logical_operators]
+
+    return result
+
+
+def get_dataframe_project(project: Project) -> pd.DataFrame:
+    list_id_docs = joblib.load(
+        settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl"
+    )
+    tf_idf = joblib.load(
+        settings.ARTICLE_DATA / f"tf_idf_project_{project.id}.pkl"
+    )
+    columns_name = joblib.load(
+        settings.ARTICLE_DATA / f"column_name_project_{project.id}.pkl"
+    )
+
+    df = pd.DataFrame.sparse.from_spmatrix(
+        tf_idf, columns=columns_name, index=list_id_docs
+    )
+
+    return df
+
+
+def sort_by_keyword_score(
+    project: Project, tablechoice_list: QuerySet[TableChoice], keyword: str
+) -> list[int]:
+    df = get_dataframe_project(project)
+
+    print(list(df.columns))
+    if keyword in df:
+        scores = df[keyword]
+        sorted_list = sorted(
+            tablechoice_list,
+            key=lambda x: scores.loc[x.document.id],
+            reverse=True,
+        )
+        return sorted_list
+
+    logging.warning(f"There is no keyword in the tf idf matrix: {keyword}")
+    return list(tablechoice_list)
+
+
+def sort_table_choice(
+    project: Project, tablechoice_list: QuerySet[TableChoice], order_by: str
+) -> list[TableChoice]:
+    if order_by == "decision_date":
+        return list(tablechoice_list.order_by("document__decision_date"))
+    elif order_by == "-decision_date":
+        return list(tablechoice_list.order_by("-document__decision_date"))
+    elif order_by in extract_keywords(project.query):
+        return sort_by_keyword_score(project, tablechoice_list, order_by)
 
 
 def update_task_code(project: Project, task_code) -> None:
