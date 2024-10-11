@@ -6,7 +6,7 @@ groups:
     tasks:
       all:
         help: remove build artifacts, compiled files, and cache
-        shell: bash
+        bash: bash
         run: |
           find . -name '*.egg-info' -exec rm -rf {} +
           find . -name '*.egg' -exec rm -f {} +
@@ -477,6 +477,54 @@ groups:
         shell: bash
         run: |
           python scripts/elasticsearch_loader.py count-documents ${{ args.index_name }}
+
+      process-documents:
+        help: Load processed documents into the database
+        env-file: .env
+        args:
+          index_name:
+            help: Specify the index name
+            type: string
+            required: true
+          username:
+            help: Specify the username
+            type: string
+            required: true
+          date_start:
+            help: Specify the start date
+            type: string
+            required: false
+            default: "2024-01-01"
+          date_end:
+            help: Specify the end date
+            type: string
+            required: false
+        bash: bash
+        run: |
+          # Ensure default values for date_end if not provided
+          DATE_END="${{ args.date_end }}"
+          if [[ -z "$DATE_END" || "$DATE_END" == "None" ]]; then
+            DATE_END=$(date +'%Y-%m-%d')
+          fi
+
+          # Construct the command to avoid extra quotes being added
+          CMD="python manage.py process_corpus\
+            --index-name ${{ args.index_name }}\
+            --username ${{ args.username }}\
+            --start-date ${{ args.date_start }}\
+            --end-date $DATE_END"
+
+          echo "Executing command: $CMD"
+
+          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
+            sugar run --service literev --options --rm --cmd "$CMD"
+            echo "Started indexing for index ${{ args.index_name }} with date range ${{ args.date_start }} - $DATE_END"
+          else
+            cd ./src/
+            export POSTGRES_HOST=localhost
+            export ES_HOST_URL=http://localhost:9200
+            eval "$CMD"
+          fi
 
   release:
     vars:
