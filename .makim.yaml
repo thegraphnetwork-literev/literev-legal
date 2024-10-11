@@ -499,7 +499,7 @@ groups:
             help: Specify the end date
             type: string
             required: false
-        bash: bash
+        shell: bash
         run: |
           # Ensure default values for date_end if not provided
           DATE_END="${{ args.date_end }}"
