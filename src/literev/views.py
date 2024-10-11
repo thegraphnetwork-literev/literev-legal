@@ -25,10 +25,6 @@ from literev.libs.nlp import nlp_topic_description
 from literev.libs.pipeline import (
     running_restart,
 )
-from literev.libs.process_all_corpus import (
-    count_all_corpus,
-    process_all_documents,
-)
 from literev.libs.select_functions import (
     create_refinement,
     download_finalcsv,
@@ -67,9 +63,6 @@ from literev.tasks import (
     remove_all_finished_projects,
     running_delete,
 )
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
@@ -246,22 +239,13 @@ def search(request: HttpRequest) -> HttpResponse:
 
     submit = request.POST["submit"]
 
-    logging.info("search search")
-    query_text = SearchForm(request.POST)["query"].value()
-    selected_indices = request.POST.get("selected_indices", "").split(",")
-
     if submit == "search":
-        if query_text == "#COUNT-ALL-CORPUS-LITEREV-00":
-            result_all = count_all_corpus(index_name=selected_indices)
-            logger.info("counting all corpus")
-            logger.info(result_all)
-        elif query_text == "#PROCESS-ALL-CORPUS-LITEREV-00":
-            process_all_documents(index_name=selected_indices)
-            logger.info("processing all corpus")
-        else:
-            context = search_search(request, context)
+        context = search_search(request, context)
 
     elif submit == "evaluate":
+        # TODO: Implement this
+        # return to the saved variables from
+        # request session
         context = search_evaluate(request, context)
 
     elif submit == "continue":

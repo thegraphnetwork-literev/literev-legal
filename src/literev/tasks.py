@@ -77,11 +77,6 @@ def launch_process(project: Project) -> bool:
         True if the process was successfully started, False otherwise.
     """
     logger.info(f"Starting process for project {project.id}.")
-    project_id = project.id
-    logger.info(f"Project ID>>>>>>>>>>>>>>> start: {project_id}")
-    # project = Project.objects.get(id=project_id)
-    # project.is_running = True
-    # project.save()
 
     with transaction.atomic():
         if project.is_finish or project.is_running:
@@ -137,15 +132,12 @@ def back_get_documents(self, project_id: int) -> bool:
         logger.info(f"Processing index: {index}")
         try:
             collector = ElasticSearchCollector(index_name=index)
-
-            if project.query == "#PROCESS-ALL-CORPUS-LITEREV-00":
-                documents = collector.collect_all_documents()
-            else:
-                documents = collector.collect_documents(
-                    project_query, start_date, end_date
-                )
+            documents = collector.collect_documents(
+                project_query, start_date, end_date
+            )
 
             save_documents_to_db(project, documents)
+            logger.info(f"Successfully saved documents for index: {index}")
 
         except Exception as e:
             logger.error(

@@ -103,22 +103,6 @@ class ElasticSearchCollector:
 
         return result
 
-    def collect_all_documents(self) -> list[MetaData]:
-        """Retrieve articles based on the provided search parameters."""
-        es_query = {"query": {"match_all": {}}}
-        # get all documents from every page response from elasticsearch
-        documents = self.get_all_documents_from_es_response(es_query)
-        result = []
-        for doc in documents:
-            metadata = self.extract_document_metadata(doc)
-            if metadata:
-                result.append(metadata)
-            else:
-                logging.warning(
-                    f"This document does not have document_text field: {doc}"
-                )
-        return result
-
     def get_all_documents_from_es_response(
         self,
         es_query: dict[str, int | list[str] | dict[str, str]],
