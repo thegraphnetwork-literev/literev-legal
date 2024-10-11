@@ -46,8 +46,8 @@ from literev.libs.table_choice import (
     update_new_table_choice,
 )
 from literev.libs.utils import (
-    extract_keywords,
     get_number_documents,
+    load_tfidf_keywords,
     sort_table_choice,
 )
 from literev.models import (
@@ -695,9 +695,12 @@ def tableselect(
     if not project:
         return redirect("/search")
 
+    sort_by = request.GET.get("order_by","decision_date")
+    context["sort_by"] = sort_by
+
     # Handle pagination: Ensure current page is valid and falls within the allowed range
     current_page = max(1, int(request.GET.get("page", 1)))
-    total_documents = TableChoice.objects.filter(project=project).count()
+    total_documents = TableChoice.objects.filter(project=project, to_display=True).count()
     total_pages = max(
         1,
         (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
@@ -766,7 +769,7 @@ def tableselect(
                     active_iteration_id,
                 )
 
-                return redirect(f"/tableselect/{project_id}/{refinement_id}")
+                return redirect(f"/tableselect/{project_id}/{refinement_id}/?order_by={sort_by}")
 
         elif submit == "reset":
             reset_table_choice(
@@ -784,12 +787,18 @@ def tableselect(
             )
             return download_finalcsv(project=project)
 
+        elif submit == "update_order":
+            sort_by = request.POST.get("update_order_by")
+            return redirect(
+                f"/tableselect/{project_id}/{refinement_id}/?page={current_page}&order_by={sort_by}"
+            )
+
         elif submit == "previous" and current_page > 1:
             update_document_is_check_table_choice(
                 user=actual_user, project=project, list_id=check_list
             )
             return redirect(
-                f"/tableselect/{project_id}/{refinement_id}/?page={current_page - 1}"
+                f"/tableselect/{project_id}/{refinement_id}/?page={current_page - 1}&order_by={sort_by}"
             )
 
         elif submit == "next" and current_page < total_pages:
@@ -797,13 +806,8 @@ def tableselect(
                 user=actual_user, project=project, list_id=check_list
             )
             return redirect(
-                f"/tableselect/{project_id}/{refinement_id}/?page={current_page + 1}"
+                f"/tableselect/{project_id}/{refinement_id}/?page={current_page + 1}&order_by={sort_by}"
             )
-
-    # Prioritize order_by from POST if available, else fallback to GET
-    order_by = request.POST.get("order_by") or request.GET.get(
-        "order_by", "-decision_date"
-    )
 
     # Fetch the TableChoice list ordered and paginated
     tablechoice_queryset = TableChoice.objects.filter(
@@ -812,10 +816,10 @@ def tableselect(
     )
 
     tablechoice_list = sort_table_choice(
-        project, tablechoice_queryset, order_by
+        project, tablechoice_queryset, sort_by
     )
 
-    keywords = extract_keywords(project.query)
+    keywords = load_tfidf_keywords(project)
 
     context["keywords"] = keywords
 

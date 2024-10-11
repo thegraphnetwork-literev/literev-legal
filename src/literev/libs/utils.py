@@ -1,5 +1,6 @@
 import datetime
 import logging
+import os
 import re
 
 from typing import cast
@@ -7,6 +8,7 @@ from typing import cast
 import joblib
 import pandas as pd
 import psycopg2
+import spacy
 
 from django.conf import settings
 from django.db.models.query import QuerySet
@@ -14,6 +16,42 @@ from django.db.models.query import QuerySet
 from literev.libs.collectors import ElasticSearchCollector, MetaData
 from literev.libs.pipeline import create_document_db
 from literev.models import Project, TableChoice
+
+NLP = spacy.load("fr_core_news_md")
+
+
+def get_most_similar_keywords(
+    keywords: list[str], columns_name: set[str]
+) -> list[str]:
+    SIMILARITY_THRESHOLD = 0.75
+    tfidf_keywords = set()
+
+    for keyword in keywords:
+        target_token = NLP(keyword)[0]
+        target_lemma = target_token.lemma_
+        target_lemma_token = NLP(target_lemma)
+
+        similarity_scores = {}
+
+        for word in columns_name:
+            # In bigrams and trigams words are separated by _
+            if "_" in word:
+                word = word.replace("_", " ")
+
+            word_token = NLP(word)
+            similarity = target_lemma_token.similarity(word_token)
+
+            # for bigrams and trigrams go back its original separation "_"
+            if " " in word:
+                word = word.replace(" ", "_")
+
+            similarity_scores[word] = similarity
+
+        for key in similarity_scores.keys():
+            if similarity_scores[key] >= SIMILARITY_THRESHOLD:
+                tfidf_keywords.add(key)
+
+    return tfidf_keywords
 
 
 def extract_keywords(expression: str) -> list[str]:
@@ -34,6 +72,17 @@ def extract_keywords(expression: str) -> list[str]:
     result = [phrase for phrase in phrases if phrase not in logical_operators]
 
     return result
+
+
+def load_tfidf_keywords(project: Project) -> list[str]:
+    path = settings.ARTICLE_DATA / f"tfidf_keywords_project_{project.id}.pkl"
+    
+    if not path.exists():
+        return []
+    
+    keywords_list = joblib.load(path)
+
+    return keywords_list
 
 
 def get_dataframe_project(project: Project) -> pd.DataFrame:
@@ -59,7 +108,6 @@ def sort_by_keyword_score(
 ) -> list[int]:
     df = get_dataframe_project(project)
 
-    print(list(df.columns))
     if keyword in df:
         scores = df[keyword]
         sorted_list = sorted(
@@ -80,8 +128,7 @@ def sort_table_choice(
         return list(tablechoice_list.order_by("document__decision_date"))
     elif order_by == "-decision_date":
         return list(tablechoice_list.order_by("-document__decision_date"))
-    elif order_by in extract_keywords(project.query):
-        return sort_by_keyword_score(project, tablechoice_list, order_by)
+    return sort_by_keyword_score(project, tablechoice_list, order_by)
 
 
 def update_task_code(project: Project, task_code) -> None:

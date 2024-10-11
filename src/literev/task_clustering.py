@@ -11,7 +11,9 @@ from django.db.models import Count
 from config.celery import app
 from literev.libs.nlp import nlp_topic_description
 from literev.libs.utils import (
+    extract_keywords,
     get_database_uri,
+    get_most_similar_keywords,
     get_study_name,
     update_task_code,
 )
@@ -181,6 +183,14 @@ def back_clustering_documents(self, project_id: int):
                 cluster.order = index
                 cluster.save()
 
+    query_keywords = extract_keywords(project.query)
+
+    tfidf_keywords = get_most_similar_keywords(query_keywords, columns_name)
+
+    joblib.dump(
+        tfidf_keywords,
+        settings.ARTICLE_DATA / f"tfidf_keywords_project_{project.id}.pkl",
+    )
     joblib.dump(
         list_id_docs,
         settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl",
