@@ -205,17 +205,16 @@ def remove_common_and_unique(list_trigrams: list[list[str]]) -> list[str]:
     # .fit(" ".join(doc) for doc in list_trigrams)
     joined_corpus = [" ".join(corpus) for corpus in list_trigrams]
     # TODO: get the list of words in more of 60% of the total corpuses use max_df=0.6
-    # common_words = TfidfVectorizer(max_df=0.7)
-    # common_words.fit(joined_corpus)
-    # joblib.dump(common_words.stop_words_, 'common_words')
+    common_words = TfidfVectorizer(max_df=0.7)
+    common_words.fit(joined_corpus)
+    joblib.dump(common_words.stop_words_, 'common_words')
     # threshold max_df to 0.70
     common_and_unique_words = TfidfVectorizer(min_df=2, max_df=0.7)
     common_and_unique_words.fit(joined_corpus)
     # common_and_unique_words = TfidfVectorizer(min_df=2, max_df=0.60).fit(
     #    " ".join(list(set(doc))) for doc in list_trigrams
     # )
-    print("---------common and unique words")
-    print(common_and_unique_words.stop_words_)
+
     list_temporary = [
         [
             word

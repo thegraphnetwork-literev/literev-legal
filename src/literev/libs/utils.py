@@ -21,8 +21,23 @@ NLP = spacy.load("fr_core_news_md")
 
 
 def get_most_similar_keywords(
-    keywords: list[str], columns_name: set[str]
-) -> list[str]:
+    keywords: list[str], columns_name: list[str]
+) -> set[str]:
+    """
+    Returns a set of words that have a similarity score greater than 0.75 with the keywords
+
+    Parameters
+    ----------
+    keywords : list[str]
+        list of keywords fromt he query.
+    columns_name : list[str]
+        List of words from the the tfidf matrix.
+
+    Returns
+    -------
+    set[str]
+        set of most similar to keywords.
+    """
     SIMILARITY_THRESHOLD = 0.75
     tfidf_keywords = set()
 
@@ -55,6 +70,19 @@ def get_most_similar_keywords(
 
 
 def extract_keywords(expression: str) -> list[str]:
+    """
+    Returns a list of keywords from the query
+
+    Parameters
+    ----------
+    expresion : str
+        A query string
+    
+    Returns
+    -------
+    list[str]
+        list of keywords from the query
+    """
     # Regular expression to match quoted phrases and standalone words
     expression = expression.lower()
     pattern = r'"([^"]+)"|(\b\w+\b)'
@@ -75,6 +103,19 @@ def extract_keywords(expression: str) -> list[str]:
 
 
 def load_tfidf_keywords(project: Project) -> list[str]:
+    """
+    Loads saved keywords 
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with the keywords.
+
+    Returns
+    -------
+    list[str]
+        List of saved tfidif keywords for the project.
+    """
     path = settings.ARTICLE_DATA / f"tfidf_keywords_project_{project.id}.pkl"
     
     if not path.exists():
@@ -86,6 +127,19 @@ def load_tfidf_keywords(project: Project) -> list[str]:
 
 
 def get_dataframe_project(project: Project) -> pd.DataFrame:
+    """
+    Return the saved tf-idf pandas dataframe for the project.
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with the keywords
+
+    Returns
+    -------
+    df : pd.Dataframe
+        tfidf matrix for the project.
+    """
     list_id_docs = joblib.load(
         settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl"
     )
@@ -104,31 +158,67 @@ def get_dataframe_project(project: Project) -> pd.DataFrame:
 
 
 def sort_by_keyword_score(
-    project: Project, tablechoice_list: QuerySet[TableChoice], keyword: str
-) -> list[int]:
+    project: Project, tablechoice: QuerySet[TableChoice], keyword: str
+) -> list[TableChoice]:
+    """
+    Sort tablechoice object by keyword.
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with the keywords
+    tablechoice: QuerySet[TableChoice]
+        A set of tablechoice object, used to show table select page.
+    keyword : str
+        keyword used to sort the tablechoice objects
+
+    Returns
+    -------
+    list[TableChoice]
+        List of sorted tablechoice objects.
+    """
+
     df = get_dataframe_project(project)
 
     if keyword in df:
         scores = df[keyword]
         sorted_list = sorted(
-            tablechoice_list,
+            tablechoice,
             key=lambda x: scores.loc[x.document.id],
             reverse=True,
         )
         return sorted_list
 
     logging.warning(f"There is no keyword in the tf idf matrix: {keyword}")
-    return list(tablechoice_list)
+
+    return list(tablechoice)
 
 
 def sort_table_choice(
-    project: Project, tablechoice_list: QuerySet[TableChoice], order_by: str
+    project: Project, tablechoice: QuerySet[TableChoice], order_by: str
 ) -> list[TableChoice]:
+    """
+    Sort tablechoice object by order_by string.
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with the keywords
+    tablechoice: QuerySet[TableChoice]
+        A set of tablechoice object, used to show table select page.
+    order_by : str
+        Used to sort the tablechoice objects
+
+    Returns
+    -------
+    list[TableChoice]
+        List of sorted tablechoice objects.
+    """
     if order_by == "decision_date":
-        return list(tablechoice_list.order_by("document__decision_date"))
+        return list(tablechoice.order_by("document__decision_date"))
     elif order_by == "-decision_date":
-        return list(tablechoice_list.order_by("-document__decision_date"))
-    return sort_by_keyword_score(project, tablechoice_list, order_by)
+        return list(tablechoice.order_by("-document__decision_date"))
+    return sort_by_keyword_score(project, tablechoice, order_by)
 
 
 def update_task_code(project: Project, task_code) -> None:
