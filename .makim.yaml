@@ -1,5 +1,5 @@
 version: 1.0
-shell: bash
+backend: bash
 env-file: .env
 groups:
   clean:
@@ -311,7 +311,7 @@ groups:
           sudo chown -R ${HOST_UID}:${HOST_GID} ${STATIC_ROOT}
 
       postgres-database-backup:
-        shell: bash
+        backend: bash
         args:
           container-name:
             help: Specify the name of the container
@@ -354,7 +354,7 @@ groups:
           fi
 
       postgres-database-restore:
-        shell: bash
+        backend: bash
         args:
           container-name:
             help: Specify the name of the container
@@ -457,7 +457,7 @@ groups:
             type: string
             required: false
             default: ""
-        shell: bash
+        backend: bash
         run: |
           timestamp=$(date +"%Y%m%d")
           final_json="${{ args.path_json }}${{ args.index_name }}_$(basename "${{ args.raw_json }}" .json)_${timestamp}.json"
@@ -474,7 +474,7 @@ groups:
             help: Specify the index name (e.g., 'biorxiv' or 'medrxiv')
             type: string
             required: true      
-        shell: bash
+        backend: bash
         run: |
           python scripts/elasticsearch_loader.py count-documents ${{ args.index_name }}
 
@@ -499,7 +499,7 @@ groups:
             help: Specify the end date
             type: string
             required: false
-        shell: bash
+        backend: bash
         run: |
           # Ensure default values for date_end if not provided
           DATE_END="${{ args.date_end }}"
