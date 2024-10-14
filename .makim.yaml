@@ -6,7 +6,7 @@ groups:
     tasks:
       all:
         help: remove build artifacts, compiled files, and cache
-        bash: bash
+        backend: bash
         run: |
           find . -name '*.egg-info' -exec rm -rf {} +
           find . -name '*.egg' -exec rm -f {} +
