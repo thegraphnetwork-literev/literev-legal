@@ -48,7 +48,7 @@ from literev.libs.table_choice import (
 from literev.libs.utils import (
     get_number_documents,
     load_tfidf_keywords,
-    sort_table_choice,
+    render_table_choice,
 )
 from literev.models import (
     Cluster,
@@ -695,12 +695,14 @@ def tableselect(
     if not project:
         return redirect("/search")
 
-    sort_by = request.GET.get("order_by","decision_date")
+    sort_by = request.GET.get("order_by", "decision_date")
     context["sort_by"] = sort_by
 
     # Handle pagination: Ensure current page is valid and falls within the allowed range
     current_page = max(1, int(request.GET.get("page", 1)))
-    total_documents = TableChoice.objects.filter(project=project, to_display=True).count()
+    total_documents = TableChoice.objects.filter(
+        project=project, to_display=True
+    ).count()
     total_pages = max(
         1,
         (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
@@ -769,7 +771,9 @@ def tableselect(
                     active_iteration_id,
                 )
 
-                return redirect(f"/tableselect/{project_id}/{refinement_id}/?order_by={sort_by}")
+                return redirect(
+                    f"/tableselect/{project_id}/{refinement_id}/?order_by={sort_by}"
+                )
 
         elif submit == "reset":
             reset_table_choice(
@@ -815,9 +819,11 @@ def tableselect(
         to_display=True,
     )
 
-    tablechoice_list = sort_table_choice(
+    tablechoice_list, hdbscan_scores = render_table_choice(
         project, tablechoice_queryset, sort_by
     )
+
+    context["hdbscan_scores"] = hdbscan_scores
 
     keywords = load_tfidf_keywords(project)
 

@@ -187,10 +187,20 @@ def back_clustering_documents(self, project_id: int):
 
     tfidf_keywords = get_most_similar_keywords(query_keywords, columns_name)
 
+    hdbscan_scores = best_study_clusterer.probabilities_
+
+    print(hdbscan_scores)
+
+    joblib.dump(
+        hdbscan_scores,
+        settings.ARTICLE_DATA / f"hdbscan_scores_project_{project.id}.pkl",
+    )
+
     joblib.dump(
         tfidf_keywords,
         settings.ARTICLE_DATA / f"tfidf_keywords_project_{project.id}.pkl",
     )
+
     joblib.dump(
         list_id_docs,
         settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl",

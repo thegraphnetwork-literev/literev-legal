@@ -213,26 +213,35 @@
                   <h3 class="text-end">
                     <span class="badge text-bg-dark">
                       <a class="text-white"
-                         href="{% url 'contentdocument' document_id=tablechoice.document.pk %}">{{ tablechoice.document.procedure_type }}</a>
+                         href="{% url 'contentdocument' document_id=tablechoice.document_pk %}">{{ tablechoice.procedure_type }}</a>
                     </span>
                   </h3>
                   <div class="ms-auto mt-3 text-start mb-3">
                     <div>
-                      <b>{{ tablechoice.document.decision_type }}</b>, du {{ tablechoice.document.decision_date }}
-                      <b>Result:</b> {{ tablechoice.document.result }}
+                      <b>{{ tablechoice.decision_type }}</b>, du {{ tablechoice.decision_date }}
+                      <b>Result:</b> {{ tablechoice.result }}
                     </div>
                   </div>
                   <div class="mb-3 ms-auto">
                     <div>
-                      <b>Normes:</b> {{ tablechoice.document.standards }}
+                      <b>Normes:</b> {{ tablechoice.standards }}
                     </div>
                   </div>
                   <div class="mb-3 ms-auto">
                     <div>
-                      <b>Extraits:</b> {{ tablechoice.document | get_sample_document }} ...
+                      <b>Extraits:</b> {{ tablechoice.sample_document }} ...
                     </div>
                   </div>
                 </div>
+                {% if hdbscan_scores %}
+                  <div class="col-1">
+                  </div>
+                  <div class="col-12 text-center fs-5 mb-3">
+                    <span class="badge bg-success">Cluster : {{ tablechoice.topic }}</span>
+
+                    <span class="badge bg-light text-dark"> Strength cluster : {{ tablechoice.hdbscan_score | floatformat:"3" }}</span>
+                  </div>
+                {% endif %}
                 <hr />
               {% endfor %}
             </div>

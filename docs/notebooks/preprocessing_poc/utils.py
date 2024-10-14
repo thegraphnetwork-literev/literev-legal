@@ -155,7 +155,7 @@ def remove_words(list_lemmatized: str, list_stopwords: set[str]) -> str:
 
 def create_ngrams(
     corpus_list: list[str],
-) -> Tuple[phrases.FrozenPhrases, phrases.FrozenPhrases, list[list[str]]]:
+) -> tuple[phrases.FrozenPhrases, phrases.FrozenPhrases, list[list[str]]]:
     """Trains models to to identify bigrams and trigrams using
     the whole corpus of articles. And use those models to include into
     the article corpus bigram and trigrams

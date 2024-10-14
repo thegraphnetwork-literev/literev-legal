@@ -1,9 +1,8 @@
 import datetime
 import logging
-import os
 import re
 
-from typing import cast
+from typing import Any, cast
 
 import joblib
 import pandas as pd
@@ -15,7 +14,7 @@ from django.db.models.query import QuerySet
 
 from literev.libs.collectors import ElasticSearchCollector, MetaData
 from literev.libs.pipeline import create_document_db
-from literev.models import Project, TableChoice
+from literev.models import ClusterElement, Project, TableChoice
 
 NLP = spacy.load("fr_core_news_md")
 
@@ -77,7 +76,7 @@ def extract_keywords(expression: str) -> list[str]:
     ----------
     expresion : str
         A query string
-    
+
     Returns
     -------
     list[str]
@@ -104,7 +103,7 @@ def extract_keywords(expression: str) -> list[str]:
 
 def load_tfidf_keywords(project: Project) -> list[str]:
     """
-    Loads saved keywords 
+    Loads saved keywords
 
     Parameters
     ----------
@@ -117,10 +116,10 @@ def load_tfidf_keywords(project: Project) -> list[str]:
         List of saved tfidif keywords for the project.
     """
     path = settings.ARTICLE_DATA / f"tfidf_keywords_project_{project.id}.pkl"
-    
+
     if not path.exists():
         return []
-    
+
     keywords_list = joblib.load(path)
 
     return keywords_list
@@ -192,6 +191,83 @@ def sort_by_keyword_score(
     logging.warning(f"There is no keyword in the tf idf matrix: {keyword}")
 
     return list(tablechoice)
+
+
+def load_hdbscan_prob(project: Project) -> dict[str, str]:
+    path = settings.ARTICLE_DATA / f"hdbscan_scores_project_{project.id}.pkl"
+
+    if not path.exists():
+        return []
+
+    scores = joblib.load(path)
+
+    return list(scores)
+
+
+def get_topic_and_hdbscan_score(
+    hdbscan_scores: list[float], project: Project
+) -> dict[str, str]:
+    scores_dict = dict()
+    topic_scores_dict = dict()
+
+    list_id_docs = joblib.load(
+        settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl"
+    )
+
+    for doc_id, score in zip(list_id_docs, hdbscan_scores):
+        scores_dict[doc_id] = score
+
+    cluster_elements = ClusterElement.objects.filter(cluster__project=project)
+
+    for cluster_e in cluster_elements:
+        topic_scores_dict[cluster_e.document.id] = {
+            "topic": cluster_e.cluster.topic,
+            "hdbscan_score": scores_dict[cluster_e.document.id],
+        }
+
+    return topic_scores_dict
+
+
+def render_table_choice(
+    project: Project, tablechoice: QuerySet[TableChoice], order_by: str
+) -> list[dict[str, Any]]:
+    has_scores = False
+    tablechoice_render = []
+
+    sorted_tablechoice = sort_table_choice(project, tablechoice, order_by)
+
+    hdbscan_scores = load_hdbscan_prob(project)
+
+    if hdbscan_scores:
+        has_scores = True
+        topic_scores = get_topic_and_hdbscan_score(hdbscan_scores, project)
+
+    for tablechoice_e in sorted_tablechoice:
+        render_e = {
+            "id": tablechoice_e.id,
+            "is_check": tablechoice_e.is_check,
+            "document_pk": tablechoice_e.document.pk,
+            "procedure_type": tablechoice_e.document.procedure_type,
+            "decision_type": tablechoice_e.document.decision_type,
+            "decision_date": tablechoice_e.document.decision_date,
+            "result": tablechoice_e.document.result,
+            "standards": tablechoice_e.document.standards,
+            "sample_document": tablechoice_e.document.raw_document_text[:650],
+        }
+
+        if has_scores:
+            render_e.update(
+                {
+                    "topic": topic_scores[tablechoice_e.document.id]["topic"],
+                    "hdbscan_score": topic_scores[tablechoice_e.document.id][
+                        "hdbscan_score"
+                    ],
+                }
+            )
+
+        tablechoice_render.append(render_e)
+
+    return tablechoice_render, has_scores
 
 
 def sort_table_choice(
