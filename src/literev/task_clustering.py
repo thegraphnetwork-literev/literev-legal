@@ -189,8 +189,6 @@ def back_clustering_documents(self, project_id: int):
 
     hdbscan_scores = best_study_clusterer.probabilities_
 
-    print(hdbscan_scores)
-
     joblib.dump(
         hdbscan_scores,
         settings.ARTICLE_DATA / f"hdbscan_scores_project_{project.id}.pkl",

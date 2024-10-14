@@ -194,6 +194,18 @@ def sort_by_keyword_score(
 
 
 def load_hdbscan_prob(project: Project) -> dict[str, str]:
+    """
+    Loads saved hdbscan scores.
+    Parameters
+    ----------
+    project : Project object
+        A project related with the hdbscan scores.
+
+    Returns
+    -------
+    list[str]
+        List of saved hdbscan scores for the project.
+    """
     path = settings.ARTICLE_DATA / f"hdbscan_scores_project_{project.id}.pkl"
 
     if not path.exists():
@@ -206,7 +218,20 @@ def load_hdbscan_prob(project: Project) -> dict[str, str]:
 
 def get_topic_and_hdbscan_score(
     hdbscan_scores: list[float], project: Project
-) -> dict[str, str]:
+) -> dict[int, dict[str, str | float]]:
+    """
+    Return a dict containing the scores and topic for documents.
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with topic and scores.
+
+    Returns
+    -------
+    topic_scores_dict : dict
+        A dict containing the scores and topic for documents.
+    """
     scores_dict = dict()
     topic_scores_dict = dict()
 
@@ -230,7 +255,24 @@ def get_topic_and_hdbscan_score(
 
 def render_table_choice(
     project: Project, tablechoice: QuerySet[TableChoice], order_by: str
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str | int, str | float | int]], bool]:
+    """
+    Return a list of documents data and a boolean value to indicate if the document has hdbscan scores.
+
+    Parameters
+    ----------
+    project : Project object
+        A project related with topic and scores.
+    tablechoice: QuerySet[TableChoice]
+        A set of tablechoice object, used to show table select page.
+    order_by : str
+        Used to sort the tablechoice objects
+
+    Returns
+    -------
+    tablechoice_render, has_scores : list, bool
+        list of documents data and boolean value to check if the documents has scores from hhdbscan.
+    """
     has_scores = False
     tablechoice_render = []
 
