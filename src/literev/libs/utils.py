@@ -2,7 +2,7 @@ import datetime
 import logging
 import re
 
-from typing import Any, cast
+from typing import cast
 
 import joblib
 import pandas as pd
