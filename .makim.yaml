@@ -494,7 +494,7 @@ groups:
             help: Specify the start date
             type: string
             required: false
-            default: "2024-01-01"
+            default: "1900-01-01"
           date_end:
             help: Specify the end date
             type: string
