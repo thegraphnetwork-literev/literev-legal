@@ -101,7 +101,7 @@ def extract_keywords(expression: str) -> list[str]:
     return result
 
 
-def load_tfidf_keywords(project: Project) -> list[str]:
+def load_tfidf_keywords(project: Project) -> set[str]:
     """
     Loads saved keywords
 
@@ -193,7 +193,7 @@ def sort_by_keyword_score(
     return list(tablechoice)
 
 
-def load_hdbscan_prob(project: Project) -> dict[str, str]:
+def load_hdbscan_prob(project: Project) -> list[float]:
     """
     Loads saved hdbscan scores.
     Parameters
@@ -336,6 +336,7 @@ def sort_table_choice(
         return list(tablechoice.order_by("document__decision_date"))
     elif order_by == "-decision_date":
         return list(tablechoice.order_by("-document__decision_date"))
+    
     return sort_by_keyword_score(project, tablechoice, order_by)
 
 

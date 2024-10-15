@@ -731,7 +731,6 @@ def tableselect(
         project=project, to_display=True
     ).count()
     total_pages = max(
-        1,
         (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
         // settings.NUMBER_ARTICLE_BY_PAGE,
     )
@@ -759,7 +758,7 @@ def tableselect(
 
         if request.POST.get("get-iteration") is not None:
             iteration_id = request.POST.get("get-iteration")
-            
+
             if iteration_id is not None:
                 get_iteration(
                     actual_user, project, refinement_id, int(iteration_id)
