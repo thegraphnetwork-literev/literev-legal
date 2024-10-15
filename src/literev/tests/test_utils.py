@@ -25,7 +25,7 @@ from literev.models import (
     TableChoice,
 )
 
-DATA_PATH = Path(__file__).parent / "data"
+DATA_PATH = Path(__file__).parent / "sample_test"
 
 @override_settings(ARTICLE_DATA=DATA_PATH)
 
