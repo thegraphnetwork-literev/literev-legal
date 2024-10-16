@@ -10,10 +10,9 @@ from django.db.models import Count
 
 from config.celery import app
 from literev.libs.nlp import nlp_topic_description
+from literev.libs.scoring import extract_keywords, get_most_similar_keywords
 from literev.libs.utils import (
-    extract_keywords,
     get_database_uri,
-    get_most_similar_keywords,
     get_study_name,
     update_task_code,
 )

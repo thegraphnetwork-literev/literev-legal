@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.views.generic import TemplateView
 
 from literev.forms import HistoricalForm, SearchForm
+from literev.libs.data_files import load_tfidf_keywords
 from literev.libs.historical_functions import (
     filter_and_sort_projects,
     sort_all_projects,
@@ -41,6 +42,7 @@ from literev.libs.table_choice import (
     get_json_iterations_render,
     iterate_check_list,
     remove_iteration,
+    render_table_choice,
     reset_table_choice,
     update_document_is_check_table_choice,
     update_document_to_display_table_choice,
@@ -48,8 +50,6 @@ from literev.libs.table_choice import (
 )
 from literev.libs.utils import (
     get_number_documents,
-    load_tfidf_keywords,
-    render_table_choice,
 )
 from literev.models import (
     Cluster,
@@ -731,6 +731,7 @@ def tableselect(
         project=project, to_display=True
     ).count()
     total_pages = max(
+        1,
         (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
         // settings.NUMBER_ARTICLE_BY_PAGE,
     )
