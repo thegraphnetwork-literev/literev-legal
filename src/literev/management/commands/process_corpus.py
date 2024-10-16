@@ -18,6 +18,7 @@ User = get_user_model()
 
 def process_all_documents(
     index_name: str,
+    search_term: str,
     user: User,
     start_date: datetime.date,
     end_date: datetime.date,
@@ -42,7 +43,12 @@ def process_all_documents(
     try:
         total_documents = es_collector.count_all_documents()
         project = create_project(
-            user, index_name, total_documents, start_date, end_date
+            index_name,
+            search_term,
+            user,
+            total_documents,
+            start_date,
+            end_date,
         )
         logger.info(
             f"Project created with ID: {project.id} for user: {user.username}"
@@ -62,8 +68,9 @@ def process_all_documents(
 
 
 def create_project(
-    user: User,
     index_name: str,
+    search_term: str,
+    user: User,
     total_documents: int,
     start_date: datetime.date,
     end_date: datetime.date,
@@ -93,7 +100,7 @@ def create_project(
         user=user,
         name=f"Process All Documents ({index_name})",
         creation_date=datetime.datetime.now(),
-        query="#PROCESS-ALL-CORPUS-LITEREV-00",
+        query=search_term,
         total_documents=total_documents,
         selected_indices=[index_name],
         range_begin_date=start_date,
@@ -131,6 +138,13 @@ class Command(BaseCommand):
             help="The name of the Elasticsearch index to process all documents from.",
         )
         parser.add_argument(
+            "--search-term",
+            "-q",
+            type=str,
+            required=True,
+            help="The query .",
+        )
+        parser.add_argument(
             "--username",
             "-u",
             type=str,
@@ -154,6 +168,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         index_name = options["index_name"]
+        search_term = options["search_term"]
         username = options["username"]
         start_date_str = options["start_date"]
         end_date_str = options["end_date"]
@@ -195,6 +210,7 @@ class Command(BaseCommand):
 
         process_all_documents(
             index_name=index_name,
+            search_term=search_term,
             user=user,
             start_date=start_date,
             end_date=end_date,

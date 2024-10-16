@@ -114,6 +114,9 @@ def back_get_documents(self, project_id: int) -> bool:
     bool
         True if documents were successfully fetched and saved, False otherwise.
     """
+
+    process_all_corpus_query = str(settings.PROCESS_ALL_CORPUS_QUERY)
+
     project = Project.objects.get(id=project_id)
     update_task_code(project, self.request.id)
 
@@ -133,7 +136,7 @@ def back_get_documents(self, project_id: int) -> bool:
         try:
             collector = ElasticSearchCollector(index_name=index)
 
-            if project.query == "#PROCESS-ALL-CORPUS-LITEREV-00":
+            if project.query == process_all_corpus_query:
                 documents = collector.collect_all_documents()
             else:
                 documents = collector.collect_documents(
