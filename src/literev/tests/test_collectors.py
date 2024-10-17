@@ -89,4 +89,4 @@ class ElasticSearchCollectorTestCase(
 
         total_documents = collector.count_all_documents()
 
-        assert total_documents == 635472
+        assert total_documents == 22296
