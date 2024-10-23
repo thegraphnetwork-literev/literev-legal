@@ -80,6 +80,16 @@
                       {% endif %}>
                 Continue
               </button>
+              <button id="starting-update"
+                      class="btn btn-primary col-5"
+                      type="button"
+                      disabled
+                      hidden="">
+                <span class="spinner-border spinner-border-sm"
+                      role="status"
+                      aria-hidden="true"></span>
+                Starting Update...
+              </button>
             </div>
           </div>
         </div>
@@ -663,8 +673,10 @@
 
   {% if AreYouSure %}
     <script>
+      const continueButton = document.getElementById("continue-button");
       const cancelButtons = document.querySelectorAll(".cancel-generate");
-      console.log(cancelButtons)
+      const startingButton = document.getElementById("starting-update");
+
       cancelButtons.forEach(btn => btn.addEventListener("click", (e) => {
         const nameInput = document.querySelector("#name-refinement");
         nameInput.removeAttribute("required"); 
@@ -679,9 +691,20 @@
           // Cancel the default action, if needed
           event.preventDefault();
           // Trigger the button element with a click
-          document.getElementById("continue-button").click();
+          continueButton.click();
         }
-      }); 
+      });
+
+    continueButton.addEventListener("click", () => {
+      continueButton.style.pointerEvents = "none";
+      cancelButtons.forEach((button) => {
+        button.style.pointerEvents = 'none';
+        button.style.disabled = true;
+        button.style.cursor = "not-allowed";
+      });
+      continueButton.hidden = true;
+      startingButton.hidden = false;
+    });
     </script>
   {% endif %}
 

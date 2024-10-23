@@ -897,15 +897,17 @@ def tableselect(
     if es_scores:
         context["has_es_scores"] = True
 
+
     tablechoice_list, hdbscan_scores = render_table_choice(
         project, tablechoice_queryset, sort_by
     )
 
     context["hdbscan_scores"] = hdbscan_scores
 
-    keywords = load_tfidf_keywords(project)
-
-    context["keywords"] = keywords
+    # Disable sorting by similar keywords
+    # WORKAROUND to enable check why is taking long time
+    # keywords = load_tfidf_keywords(project)
+    # context["keywords"] = keywords
 
     # Pagination: calculate the correct slice of documents
     first_document = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE

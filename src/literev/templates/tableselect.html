@@ -149,14 +149,15 @@
                         ES query score
                       </option>
                     {% endif %}
-                    {% for keyword in keywords %}
+                    <!-- Disable sorting by similar keywords -->
+                    <!-- {% for keyword in keywords %}
                       <option value="{{ keyword }}"
                               {% if sort_by == keyword %}
                                 selected
                               {% endif %}>
                         keyword: {{ keyword }}
                       </option>
-                    {% endfor %}
+                    {% endfor %} -->
                   </select>
                 </div>
                 <button type="submit"
