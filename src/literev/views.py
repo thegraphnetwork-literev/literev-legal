@@ -828,8 +828,6 @@ def tableselect(
                 context["iterations_limit_exceeded"] = True
 
             else:
-                print("------------------------")
-                print("iteration ", iteration_id)
                 iterate_check_list(
                     actual_user,
                     project,

@@ -645,8 +645,6 @@ def back_process_iterate(
     project.step = "processing_filters"
     project.save()
 
-    print(check_list)
-
     update_document_is_check_table_choice(
         user=user,
         project=project,
