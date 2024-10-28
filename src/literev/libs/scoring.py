@@ -116,21 +116,6 @@ def sort_by_es_score(
     """
     scores = get_es_scores(project)
 
-    # TODO: select the best method to sort tablechoice objects
-    # document_ids_list = (tc.document.id for tc in tablechoice)
-
-    # sorted_doc_id_list = sorted(document_ids_list, key= lambda x: scores[x], reverse=True)
-
-    # preferred = Case(
-    #     *(
-    #         When(document_id=id, then=pos)
-    #         for pos, id in enumerate(sorted_doc_id_list, start=1)
-    #     )
-    # )
-
-    # sorted_tablechoice = tablechoice.order_by(preferred)
-
-    # return sorted_tablechoice
     if scores:
         sorted_list = sorted(
             list(tablechoice),
@@ -216,10 +201,19 @@ def get_topic_and_hdbscan_score(
     )
 
     for cluster_e in cluster_elements:
+        if cluster_e.cluster.order == -1:
+            text_topic = cluster_e.cluster.topic
+
+        else:
+            text_topic = (
+                "Topic "
+                + str(cluster_e.cluster.order)
+                + " : "
+                + cluster_e.cluster.topic
+            )
+
         topic_scores_dict[cluster_e.document.id] = {
-            "topic": str(cluster_e.cluster.order)
-            + " : "
-            + cluster_e.cluster.topic,
+            "topic": text_topic,
             "hdbscan_score": scores_dict[cluster_e.document.id] * 100,
         }
 

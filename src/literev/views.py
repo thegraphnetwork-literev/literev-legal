@@ -722,6 +722,18 @@ def tableselect(
         if last_iteration:
             iteration_id = last_iteration.id
             get_iteration(actual_user, project, refinement_id, iteration_id)
+            return redirect(
+                reverse(
+                    "tableselect",
+                    kwargs={
+                        "project_id": project_id,
+                        "refinement_id": refinement_id,
+                        "iteration_id": iteration_id,
+                        "num": 1,
+                        "order_by": "decision_date",
+                    },
+                )
+            )
 
     if iteration_id == -1:
         return redirect(reverse("search"))
@@ -816,6 +828,8 @@ def tableselect(
                 context["iterations_limit_exceeded"] = True
 
             else:
+                print("------------------------")
+                print("iteration ", iteration_id)
                 iterate_check_list(
                     actual_user,
                     project,

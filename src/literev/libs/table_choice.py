@@ -225,7 +225,7 @@ def create_iteration(
     project: Project,
     refinement_id: int,
     parent_iteration: RefinementIteration | None = None,
-) -> int:
+) -> None:
     """Save the actual state of all TableChoices objects in a iteration
     object model database.
 
@@ -645,6 +645,8 @@ def back_process_iterate(
     project.step = "processing_filters"
     project.save()
 
+    print(check_list)
+
     update_document_is_check_table_choice(
         user=user,
         project=project,
@@ -714,14 +716,12 @@ def back_process_iterate(
 
 def update_check_list_iteration(iteration_id: int, check_list: list[int]):
     iteration = RefinementIteration.objects.get(id=iteration_id)
-    actual_check_list_set = set(iteration.checked_documents_ids)
     tablechoice = TableChoice.objects.filter(id__in=check_list)
 
     new_check_set = set(tc.document.id for tc in tablechoice)
     # update check list in iteration
-    iteration.checked_documents_ids = list(
-        actual_check_list_set | new_check_set
-    )
+    iteration.checked_documents_ids = list(new_check_set)
+
     iteration.save()
 
 
