@@ -135,7 +135,7 @@ class ScoringTest(TestCase):
         )
         sample_id = 1473
         expected_hdbscan_score = 0.8610864867390485 * 100
-        expected_topic = "2 : topic 2"
+        expected_topic = "Topic 2 : topic 2"
 
         result = dict_topic_scores[sample_id]
 
