@@ -471,15 +471,6 @@ groups:
            -i "${{ args.index_name }}" \
            -r "${{ args.raw_json }}" \
            -f "$final_json"
-          # timestamp=$(date +"%Y%m%d")
-          # final_json="{{ args.path_json }}{{ args.index_name }}_$(basename {{ args.raw_json }} .json)_${timestamp}.json"
-          
-          # python scripts/elasticsearch_loader.py load-data \
-            # -i "{{ args.index_name }}" \
-            # -r "{{ args.raw_json }}" \
-            # -f "$final_json"
-          echo ${final_json}
-
 
       count-docs-in-index:
         help: |
