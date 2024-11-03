@@ -901,7 +901,12 @@ def tableselect(
 
         elif submit == "update_order":
             order_by = request.POST.get("update_order_by")
-            # TODO: Check if it is required to save checked articles
+            update_checked_document_page(
+                user=actual_user,
+                project=project,
+                list_id=check_list,
+                tablechoice_page=sorted_page_table_choice,
+            )
             return redirect(
                 reverse(
                     "tableselect",
@@ -922,6 +927,7 @@ def tableselect(
                 list_id=check_list,
                 tablechoice_page=sorted_page_table_choice,
             )
+
             return redirect(
                 reverse(
                     "tableselect",
