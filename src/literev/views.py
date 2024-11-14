@@ -67,6 +67,11 @@ from literev.tasks import (
 logging.basicConfig(level=logging.INFO)
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
+# get the list of shared project id
+SHARED_PROJECTS_IDS = [
+    int(pk) for pk in settings.SHARED_PROJECTS_IDS if pk != ""
+]
+
 
 class HomePageView(TemplateView):
     template_name = "home.html"
@@ -292,7 +297,7 @@ def running(request: HttpRequest) -> HttpResponse:
 
     # Include always the first project
     projects = (
-        Project.objects.filter(Q(user=user) | Q(id=1))
+        Project.objects.filter(Q(user=user) | Q(id__in=SHARED_PROJECTS_IDS))
         .exclude(is_finish=True)
         .order_by("-id")
     )
@@ -333,7 +338,7 @@ def projectpage(
     actual_user = request.user
     project_exist = (
         Project.objects.filter(id=project_id).exists()
-        if project_id == 1
+        if project_id in SHARED_PROJECTS_IDS
         else Project.objects.filter(user=actual_user, id=project_id).exists()
     )
 
@@ -702,7 +707,8 @@ def tableselect(
 
     # Fetch the project ensuring access control for non-admin projects
     project = Project.objects.filter(
-        Q(id=project_id) & (Q(user=actual_user) | Q(id=1))
+        Q(id=project_id)
+        & (Q(user=actual_user) | Q(id__in=SHARED_PROJECTS_IDS))
     ).first()
 
     if not project:
@@ -1070,7 +1076,7 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
     if not context["filter_by_query"]:
         # get all finished project
         project_list = Project.objects.filter(
-            (Q(user=user) & Q(is_finish=True)) | Q(id=1)
+            (Q(user=user) & Q(is_finish=True)) | Q(id__in=SHARED_PROJECTS_IDS)
         ).order_by("-id")
 
         if project_list.exists():
