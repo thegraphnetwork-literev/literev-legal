@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% load filtre_perso %}
+
+{% block content %}
+  <div class="d-flex">
+    <div class="container justify-content-center">
+      <div class="col-sm-12 col-md-12 col-xl-11 mx-auto">
+        <div class="justify-content-center mt-4 p-4">
+          <h2 class="text-center col-12 mb-5">
+            <i class="fa-regular fa-rectangle-list me-3"></i>
+            RAG
+          </h2>
+          <div class="mb-3">
+            <button type="button"
+                    class="btn btn-primary"
+                    onclick="window.history.back();">
+              <i class="bi bi-arrow-left"></i> Back
+            </button>
+          </div>
+
+          <form class="row"
+                id="ragForm"
+                method="post">
+            {% csrf_token %}
+            <div class="col-sm-12 col-lg-12 mb-3 text-center">
+              <div class="input-group mb-3">
+                <input type="text"
+                       name="query"
+                       id="queryInput"
+                       class="form-control"
+                       placeholder="Ask to RAG"
+                       aria-label="question"
+                       required />
+                <button type="submit"
+                        class="btn btn-outline-secondary"
+                        id="ask-button"
+                        disabled>
+                  Ask
+                </button>
+              </div>
+            </div>
+          </form>
+          <div class="text-center mb-2">
+            <b>Number selected papers: </b> {{ number_articles }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loadingSpinner"
+       class="mt-5 d-flex justify-content-center"
+       style="display: none;
+              visibility: hidden">
+    <div class="spinner-border text-primary"
+         role="status">
+      <span class="visually-hidden">Asking to LiteRev RAG ...</span>
+    </div>
+    <span class="ms-3 fs-4 text-secondary">Asking to LiteRev RAG ...</span>
+  </div>
+
+  <div class="container pb-5 px-4"
+       id="resultsQuestion"
+       style="display: none">
+    <div class="fs-5 row"
+         style="overflow:auto">
+      <strong>Question:</strong>
+      <span id="questionText"></span>
+    </div>
+  </div>
+
+  <div class="container pb-5 px-4"
+       id="resultsContainer"
+       style="display: none">
+    <div class="fs-5 row"
+         style="overflow:auto">
+      <div class="col-12">
+        <div>
+          <div class="row">
+            <hr />
+          </div>
+          <div id="ragAnswers">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock content %}
+
+{% block jscode %}
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  {{ documents_ids|json_script:"documents_ids" }}
+  <script>
+    function show_loading() {
+      // Show the loading spinner and hide results
+      document.getElementById("loadingSpinner").style.display = "block";
+      document.getElementById("loadingSpinner").style.visibility = "visible";
+      document.getElementById("resultsContainer").style.display = "none";
+      document.getElementById("resultsContainer").style.visibility = "hidden";
+      document.getElementById("resultsQuestion").style.display = "none";
+      document.getElementById("resultsQuestion").style.visibility = "hidden";
+      document.getElementById("ask-button").disabled = true;
+    }
+
+
+    function show_table() {
+      document.getElementById("loadingSpinner").style.display = "none";
+      document.getElementById("loadingSpinner").style.visibility = "hidden";
+      document.getElementById("resultsContainer").style.display = "block";
+      document.getElementById("resultsContainer").style.visibility = "visible";
+      document.getElementById("resultsQuestion").style.display = "block";
+      document.getElementById("resultsQuestion").style.visibility = "visible";
+      {% if number_articles > 0 %}
+      document.getElementById("ask-button").disabled = false;
+      {% endif %}
+    }
+
+    const checkStatus = async () => {
+      const getResponse = await axios.get(
+        "{% url 'researchrag-by-research' research_id=research_id %}"
+      );
+      const ragStatus = getResponse.data.status;
+
+      if (ragStatus === "completed") {
+        document.getElementById("questionText").innerHTML = getResponse.data.query;
+        const articlesResponse = await axios.get(
+          "{% url 'researcharticlesrag-list' %}",
+          { params: { research_rag: getResponse.data.id } }
+        );
+        renderResults(articlesResponse.data);
+      } else {
+        setTimeout(checkStatus, 1000);
+      }
+    };
+
+    document.getElementById("ragForm").addEventListener("submit", async function(event) {
+      event.preventDefault();
+      show_loading();
+
+      const query = document.getElementById("queryInput").value;
+      const csrftoken = document.getElementsByName("csrfmiddlewaretoken")[0].value;
+      const researchId = {{ research_id }};
+      const scriptTag = document.getElementById("documents_ids");
+      const documentIds = JSON.parse(scriptTag.textContent);
+
+      try {
+        await axios.post(
+          "{% url 'researchrag-by-research' research_id=research_id %}",
+          { research_id: researchId, query: query, articles_ids: documentIds },
+          { headers: { "X-CSRFToken": csrftoken }}
+        );
+        checkStatus();
+      } catch (error) {
+        console.error("An error occurred:", error);
+      }
+    });
+
+    function renderResults(ragData) {
+      const answersContainer = document.getElementById("ragAnswers");
+      answersContainer.innerHTML = "";
+
+      ragData.forEach(articleRag => {
+          const isPdf = articleRag.is_pdf ?? false;
+          const sourceType = isPdf ? "From PDF:" : "From Abstract:";
+          const badgeClass = isPdf ? "bg-primary" : "bg-secondary";
+          console.log(articleRag)
+          const articleRow = `
+              <div class="research-search-metadata col-12">
+                <a class="text-center mb-5" href="${articleRag.article.url_file}" target="_blank">
+                  <h2>${articleRag.article.title}</h2>
+                </a <div class="mb-5 ms-auto">
+                 <div class="mb-2">
+                 <b>RAG answer: </b>
+                  ${articleRag.answer}
+                 </div>
+                 <div class="mb-3 ms-auto">
+                    <div>
+                      <b>Highlighted in article: </b>
+                      <span class="badge ${badgeClass} ms-2">${sourceType}</span>
+                      ${articleRag.citation}
+                    </div>
+                  </div>
+              </div>
+              <div class="row mb-2"><hr /></div>
+          `;
+          answersContainer.insertAdjacentHTML("beforeend", articleRow);
+      });
+
+      show_table();
+  }
+  
+
+
+  document.addEventListener("DOMContentLoaded", function() {
+    checkStatus();
+  });
+
+  </script>
+{% endblock jscode %}

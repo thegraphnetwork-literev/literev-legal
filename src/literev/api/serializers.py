@@ -1,0 +1,48 @@
+"""Project Serializers."""
+
+from __future__ import annotations
+
+from rest_framework import serializers
+
+from literev.models import ProjectDocumentRAG, ProjectRAG
+
+
+class ProjectRAGSerializer(serializers.ModelSerializer):
+    """
+    Serializer for ProjectRAG model.
+    """
+
+    class Meta:
+        model = ProjectRAG
+        fields = ["id", "project", "query", "created_at", "status"]
+        read_only_fields = ["id", "project", "created_at"]
+
+
+class ProjectDocumentRAGSerializer(serializers.ModelSerializer):
+    """
+    Serializer for ProjectDocumentRAG model.
+    """
+
+    class Meta:
+        model = ProjectDocumentRAG
+        fields = [
+            "id",
+            "project_rag",
+            "document",
+            "citation",
+            "answer",
+            "from_full_text",
+        ]
+        read_only_fields = ["id", "project_rag", "document"]
+
+    def to_representation(self, instance):
+        """Customize the representation to include document object."""
+        representation = super().to_representation(instance)
+        representation["document"] = {
+            "id": instance.document.id,
+            "decision_date": instance.document.desicion_date,
+            "procedure_type": instance.document.procedure_type,
+            "result": instance.document.result,
+            "procedure_year": instance.document.procedure_year,
+        }
+        return representation
