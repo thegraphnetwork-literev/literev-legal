@@ -71,6 +71,7 @@
         </div>
       </div>
       <form class="row mt-4"
+            id="frmArticles"
             action=""
             method="POST">
         {% csrf_token %}
@@ -122,6 +123,18 @@
                         class="col-md-3 col-sm-12 btn btn-primary mb-2">
                   Export Selected
                 </button>
+                {% if project_id %}
+                  <button type="button"
+                          id="btnRAG"
+                          onclick="openPageRAG();"
+                          value="rag"
+                          class="col-md-3 col-sm-12 btn btn-primary mb-2"
+                          data-bs-toggle="tooltip"
+                          data-bs-placement="bottom"
+                          data-bs-title="Send papers to LLM RAG">
+                    RAG
+                  </button>
+                {% endif %}
               </div>
             </div>
             <hr class="mb-5" />
@@ -386,6 +399,15 @@
 {% block jscode %}
   <script src="{% static 'js/select_functions.js' %}"></script>
   <script src="{% static 'js/checkbox_counter.js' %}"></script>
+  <script>
+    function openPageRAG() {
+      const form = document.getElementById("frmArticles");
+      // Set the new action URL for the form
+      form.action = "{% url 'project-rag-page' project_id=project_id %}";
+      // Submit the form
+      HTMLFormElement.prototype.submit.call(form);
+    }
+  </script>
   {% if processing_filters %}
     <script>
     setTimeout(function(){

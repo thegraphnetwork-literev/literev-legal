@@ -15,7 +15,7 @@ from rago.retrieval import StringRet
 
 from literev.models import Document, ProjectDocumentRAG, ProjectRAG
 
-#from workflow.libs.pdf import PDFHandler
+# from workflow.libs.pdf import PDFHandler
 # TODO:update for contenttext instead fo pdf document
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -79,19 +79,19 @@ class PDFRAG:
 
         for document in documents:
             try:
-                content, from_full_text = self.extract_pdf_content(document)
+                content = document.raw_document_text
+                # content, from_full_text = self.extract_pdf_content(document)
                 chunks = self.split_text_into_chunks(content)
 
                 if not chunks:
                     logger.warning(
-                        f"No content chunks available for document: {document.title}"
+                        f"No content chunks available for document: {document.id}"
                     )
                     ProjectDocumentRAG.objects.create(
                         project_rag=self.project_rag,
                         document=document,
                         citation="No content available.",
                         answer="No content available.",
-                        from_full_text=from_full_text,
                     )
                     continue
 
@@ -120,12 +120,12 @@ class PDFRAG:
                     document=document,
                     citation=citation[0] if citation else "",
                     answer=result.strip(),
-                    from_full_text=from_full_text,
+                    # from_full_text=from_full_text,
                 )
 
             except Exception as e:
                 logger.error(
-                    f"Error generating response for document '{document.title}': {e}\n"
+                    f"Error generating response for document '{document.id}': {e}\n"
                     f"{tb.format_exc()}"
                 )
                 rag_project_document, _ = (

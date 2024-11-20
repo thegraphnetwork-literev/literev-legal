@@ -31,7 +31,6 @@ class ProjectDocumentRAGSerializer(serializers.ModelSerializer):
             "document",
             "citation",
             "answer",
-            "from_full_text",
         ]
         read_only_fields = ["id", "project_rag", "document"]
 
@@ -40,9 +39,11 @@ class ProjectDocumentRAGSerializer(serializers.ModelSerializer):
         representation = super().to_representation(instance)
         representation["document"] = {
             "id": instance.document.id,
-            "decision_date": instance.document.desicion_date,
             "procedure_type": instance.document.procedure_type,
+            "decision_type": instance.document.decision_type,
+            "decision_date": instance.document.decision_date,
             "result": instance.document.result,
+            "standards": instance.document.standards,
             "procedure_year": instance.document.procedure_year,
         }
         return representation

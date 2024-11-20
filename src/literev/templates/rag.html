@@ -2,7 +2,7 @@
 
 {% load static %}
 
-{% load filtre_perso %}
+{% load filtering_functions %}
 
 {% block content %}
   <div class="d-flex">
@@ -44,7 +44,7 @@
             </div>
           </form>
           <div class="text-center mb-2">
-            <b>Number selected papers: </b> {{ number_articles }}
+            <b>Number selected papers: </b> {{ number_documents }}
           </div>
         </div>
       </div>
@@ -113,24 +113,24 @@
       document.getElementById("resultsContainer").style.visibility = "visible";
       document.getElementById("resultsQuestion").style.display = "block";
       document.getElementById("resultsQuestion").style.visibility = "visible";
-      {% if number_articles > 0 %}
+      {% if number_documents > 0 %}
       document.getElementById("ask-button").disabled = false;
       {% endif %}
     }
 
     const checkStatus = async () => {
       const getResponse = await axios.get(
-        "{% url 'researchrag-by-research' research_id=research_id %}"
+        "{% url 'projectrag-by-project' project_id=project_id %}"
       );
       const ragStatus = getResponse.data.status;
 
       if (ragStatus === "completed") {
         document.getElementById("questionText").innerHTML = getResponse.data.query;
-        const articlesResponse = await axios.get(
-          "{% url 'researcharticlesrag-list' %}",
-          { params: { research_rag: getResponse.data.id } }
+        const documentsResponse = await axios.get(
+          "{% url 'projectdocumentsrag-list' %}",
+          { params: { project_rag: getResponse.data.id } }
         );
-        renderResults(articlesResponse.data);
+        renderResults(documentsResponse.data);
       } else {
         setTimeout(checkStatus, 1000);
       }
@@ -142,14 +142,14 @@
 
       const query = document.getElementById("queryInput").value;
       const csrftoken = document.getElementsByName("csrfmiddlewaretoken")[0].value;
-      const researchId = {{ research_id }};
+      const projectId = {{ project_id }};
       const scriptTag = document.getElementById("documents_ids");
       const documentIds = JSON.parse(scriptTag.textContent);
 
       try {
         await axios.post(
-          "{% url 'researchrag-by-research' research_id=research_id %}",
-          { research_id: researchId, query: query, articles_ids: documentIds },
+          "{% url 'projectrag-by-project' project_id=project_id %}",
+          { project_id: projectId, query: query, documents_ids: documentIds },
           { headers: { "X-CSRFToken": csrftoken }}
         );
         checkStatus();
@@ -162,31 +162,29 @@
       const answersContainer = document.getElementById("ragAnswers");
       answersContainer.innerHTML = "";
 
-      ragData.forEach(articleRag => {
-          const isPdf = articleRag.is_pdf ?? false;
-          const sourceType = isPdf ? "From PDF:" : "From Abstract:";
-          const badgeClass = isPdf ? "bg-primary" : "bg-secondary";
-          console.log(articleRag)
-          const articleRow = `
-              <div class="research-search-metadata col-12">
-                <a class="text-center mb-5" href="${articleRag.article.url_file}" target="_blank">
-                  <h2>${articleRag.article.title}</h2>
+      ragData.forEach(documentRag => {
+          const documentRow = `
+              <div class="project-search-metadata col-12">
+                <a class="text-center mb-5" href="{% url 'contentdocument' document_id=project_id %}" target="_blank">
+                  <h2>${documentRag.document.decision_type}</h2>
+                  <h2>${documentRag.document.decision_date}</h2>
+                  <h2>${documentRag.document.result}</h2>
+                  <h2>${documentRag.document.standars}</h2>
                 </a <div class="mb-5 ms-auto">
                  <div class="mb-2">
                  <b>RAG answer: </b>
-                  ${articleRag.answer}
+                  ${documentRag.answer}
                  </div>
                  <div class="mb-3 ms-auto">
                     <div>
-                      <b>Highlighted in article: </b>
-                      <span class="badge ${badgeClass} ms-2">${sourceType}</span>
-                      ${articleRag.citation}
+                      <b>Highlighted in document: </b>
+                      ${documentRag.citation}
                     </div>
                   </div>
               </div>
               <div class="row mb-2"><hr /></div>
           `;
-          answersContainer.insertAdjacentHTML("beforeend", articleRow);
+          answersContainer.insertAdjacentHTML("beforeend", documentRow);
       });
 
       show_table();

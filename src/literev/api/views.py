@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import datetime
-import logging
-
-from typing import cast
-
+# import datetime
+# import logging
+# from typing import cast
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
@@ -15,20 +13,22 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from workflow.tasks.projects import (
-    create_project,
-)
-from workflow.tasks.rag import task_rag_result_table
 
 from literev.api.serializers import (
     ProjectDocumentRAGSerializer,
     ProjectRAGSerializer,
 )
-from literev.libs.welcome_functions import (
-    word_list,
-)
-from literev.models import CustomUser as User
+
+# from literev.libs.welcome_functions import (
+#     word_list,
+# )
+# from literev.models import CustomUser as User
 from literev.models import Project, ProjectDocumentRAG, ProjectRAG
+
+# from workflow.tasks.projects import (
+#     create_project,
+# )
+from literev.tasks import task_rag_result_table
 
 
 class ProjectRAGbyProjectIdAPIView(APIView):
@@ -127,64 +127,65 @@ class ProjectDocumentRAGViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["project_rag"]
 
-#TODO: make a review of this
-class ProjectViewSet(viewsets.ViewSet):
-    """
-    ViewSet for creating and managing Project instances.
-    """
 
-    permission_classes = [IsAuthenticated]
+# TODO: make a review of this
+# class ProjectViewSet(viewsets.ViewSet):
+#     """
+#     ViewSet for creating and managing Project instances.
+#     """
 
-    def create(self, request: Request) -> Response:
-        user = cast(User, request.user)
+#     permission_classes = [IsAuthenticated]
 
-        # Parse form data from request.data (DRF convention)
-        date_begin = datetime.datetime.strptime(
-            request.data["date_begin"], "%Y-%m-%d"
-        ).date()
-        date_end = datetime.datetime.strptime(
-            request.data["date_end"], "%Y-%m-%d"
-        ).date()
-        project_name = request.data["project_name"]
-        search = request.data["search"]
+#     def create(self, request: Request) -> Response:
+#         user = cast(User, request.user)
 
-        preprint_collectors_ids = request.data.get(
-            "preprint_collectors_ids", []
-        )
-        open_access_collectors_ids = request.data.get(
-            "open_access_collectors_ids", []
-        )
+#         # Parse form data from request.data (DRF convention)
+#         date_begin = datetime.datetime.strptime(
+#             request.data["date_begin"], "%Y-%m-%d"
+#         ).date()
+#         date_end = datetime.datetime.strptime(
+#             request.data["date_end"], "%Y-%m-%d"
+#         ).date()
+#         project_name = request.data["project_name"]
+#         search = request.data["search"]
 
-        collectors_ids = preprint_collectors_ids + open_access_collectors_ids
-        files_path = request.session.pop("files_path", 0)
-        keywords = word_list(search)
+#         preprint_collectors_ids = request.data.get(
+#             "preprint_collectors_ids", []
+#         )
+#         open_access_collectors_ids = request.data.get(
+#             "open_access_collectors_ids", []
+#         )
 
-        try:
-            project = create_project(
-                user,
-                date_begin,
-                date_end,
-                project_name,
-                search,
-                [int(collector_id) for collector_id in collectors_ids],
-                files_path,
-                keywords,
-            )
-        except Exception as e:
-            logging.error(str(e))
-            return Response(
-                {
-                    "status": False,
-                    "message": "Failed to create a project",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+#         collectors_ids = preprint_collectors_ids + open_access_collectors_ids
+#         files_path = request.session.pop("files_path", 0)
+#         keywords = word_list(search)
 
-        return Response(
-            {
-                "status": True,
-                "id": project.id,
-                "message": "Your project has been created and is running",
-            },
-            status=status.HTTP_200_OK,
-        )
+#         try:
+#             project = create_project(
+#                 user,
+#                 date_begin,
+#                 date_end,
+#                 project_name,
+#                 search,
+#                 [int(collector_id) for collector_id in collectors_ids],
+#                 files_path,
+#                 keywords,
+#             )
+#         except Exception as e:
+#             logging.error(str(e))
+#             return Response(
+#                 {
+#                     "status": False,
+#                     "message": "Failed to create a project",
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         return Response(
+#             {
+#                 "status": True,
+#                 "id": project.id,
+#                 "message": "Your project has been created and is running",
+#             },
+#             status=status.HTTP_200_OK,
+#         )

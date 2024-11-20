@@ -1,14 +1,14 @@
-from django.urls import path
+from django.urls import path, include
 from django.http import HttpResponse
-from literev.views import HomePageView, search, running, projectpage, generate_summary, tableselect, contentdocument, historicalpage
+from literev.views import HomePageView, search, running, projectpage, generate_summary, tableselect, contentdocument, historicalpage, rag
 
 from rest_framework.routers import DefaultRouter
 from literev.api import views as views_api
 
 router = DefaultRouter()
-router.register(r'research-rags', views_api.ResearchRAGViewSet, basename='researchrag')
-router.register(r'research-documents-rag', views_api.ProjectDocumentRAGViewSet, basename='researchdocumentsrag')
-router.register(r'research', views_api.ResearchViewSet, basename='research')
+router.register(r'project-rags', views_api.ProjectRAGViewSet, basename='projectrag')
+router.register(r'project-documents-rag', views_api.ProjectDocumentRAGViewSet, basename='projectdocumentsrag')
+# router.register(r'project', views_api.ProjectViewSet, basename='project')
 
 api_urlpatterns = [
     path(r"", include(router.urls)),
@@ -27,5 +27,6 @@ urlpatterns = [
     path("tableselect/<int:project_id>/<int:refinement_id>/", tableselect, name="tableselect-default"),
     path('contentdocument/<int:document_id>', contentdocument, name='contentdocument'),
     path("generatesummary/<int:cluster_id>/", generate_summary, name="generate-summary"),
-    path("api/research-rags-by-research/<int:research_id>/", views_api.ResearchRAGbyResearchIdAPIView.as_view(), name="researchrag-by-research"),
+    path("rag/<int:project_id>/", rag, name="project-rag-page"),
+    path("api/project-rags-by-project/<int:project_id>/", views_api.ProjectRAGbyProjectIdAPIView.as_view(), name="projectrag-by-project"),
 ]

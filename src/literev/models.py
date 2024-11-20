@@ -2,6 +2,7 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 
 
 class Project(models.Model):
@@ -151,7 +152,6 @@ class ProjectDocumentRAG(models.Model):
     )
     citation = models.TextField()
     answer = models.TextField()
-    from_full_text = models.BooleanField(default=True)
 
     def set_source(self, source: str) -> None:
         """

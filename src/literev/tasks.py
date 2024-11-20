@@ -278,9 +278,6 @@ def back_preprocess_documents(self, project_id: int):
     logger.info("Success preprocessing Documents")
 
 
-
-
-
 @app.task
 def task_rag_result_table(
     project_rag_id: int,
