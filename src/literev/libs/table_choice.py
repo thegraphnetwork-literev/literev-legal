@@ -144,7 +144,6 @@ def render_table_choice(
     query_keywords = extract_keywords(project.query)
 
     if has_hdbscan_scores:
-        # clusters = Cluster.objects.filter(research=research).order_by("order")
         clusters = Cluster.objects.filter(project=project).order_by("order")
 
         topics_for_color = []
