@@ -36,6 +36,7 @@ tiktoken = "^0.6.0"
 tbb = "^2021.12.0"
 distinctipy = "^1.3.4"
 matplotlib = "^3.9.2"
+werkzeug = ">=3"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.2"
@@ -45,7 +46,7 @@ pytest-django = "^4.8.0"
 pre-commit = ">=3.0.0"
 bandit = ">=1.7.5"
 compose-go = ">=2.23.0"
-containers-sugar = "1.11.1"
+containers-sugar = {version = "1.16.1", extras = ["tui"]}
 django-stubs = "<4.2.5"
 django-stubs-ext = "<4.2.5"
 django-debug-toolbar = ">=4.1.0"
