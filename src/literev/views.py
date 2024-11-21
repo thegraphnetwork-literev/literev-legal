@@ -993,6 +993,7 @@ def tableselect(
     context["iterations"] = iterations_render
 
     context["project_id"] = project_id
+    context["iteration_id"] = iteration_id
 
     return render(request, "tableselect.html", context)
 
@@ -1092,16 +1093,13 @@ def rag(
     if not project:
         return redirect(reverse("search"))
 
-    table_ids = [
-        int(table_id) for table_id in request.POST.getlist("check_row")
-    ]
+    table_choice = TableChoice.objects.filter(
+        project=project,
+        user=cast(User, request.user),
+        is_check=True,
+    )
 
-    documents_ids = [
-        row.document.id
-        for row in TableChoice.objects.filter(
-            project=project, id__in=table_ids
-        )
-    ]
+    documents_ids = list(table_choice.values_list("document_id", flat=True))
 
     project_rag = ProjectRAG.objects.filter(project=project).last()
 

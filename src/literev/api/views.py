@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-# import datetime
-# import logging
-# from typing import cast
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
@@ -18,16 +15,8 @@ from literev.api.serializers import (
     ProjectDocumentRAGSerializer,
     ProjectRAGSerializer,
 )
-
-# from literev.libs.welcome_functions import (
-#     word_list,
-# )
-# from literev.models import CustomUser as User
-from literev.models import Project, ProjectDocumentRAG, ProjectRAG
-
-# from workflow.tasks.projects import (
-#     create_project,
-# )
+from literev.libs.table_choice import update_check_list_iteration
+from literev.models import Project, ProjectDocumentRAG, ProjectRAG, TableChoice
 from literev.tasks import task_rag_result_table
 
 
@@ -128,64 +117,99 @@ class ProjectDocumentRAGViewSet(viewsets.ModelViewSet):
     filterset_fields = ["project_rag"]
 
 
-# TODO: make a review of this
-# class ProjectViewSet(viewsets.ViewSet):
-#     """
-#     ViewSet for creating and managing Project instances.
-#     """
+class UpdateTableChoiceAPIView(APIView):
+    """
+    API View for updating TableChoice selections.
+    """
 
-#     permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
 
-#     def create(self, request: Request) -> Response:
-#         user = cast(User, request.user)
+    def put(
+        self,
+        request,
+        project_id: int,
+        iteration_id: int = -1,
+        page: int = 1,
+    ):
+        """
+        Update TableChoice selections for a specific page.
 
-#         # Parse form data from request.data (DRF convention)
-#         date_begin = datetime.datetime.strptime(
-#             request.data["date_begin"], "%Y-%m-%d"
-#         ).date()
-#         date_end = datetime.datetime.strptime(
-#             request.data["date_end"], "%Y-%m-%d"
-#         ).date()
-#         project_name = request.data["project_name"]
-#         search = request.data["search"]
+        Parameters
+        ----------
+        project_id:
+            ID of the project.
+        page:
+            Current page number.
+        selected_documents:
+            List of document IDs to mark as selected.
+        deselected_documents:
+            List of document IDs to mark as deselected.
+        iteration
 
-#         preprint_collectors_ids = request.data.get(
-#             "preprint_collectors_ids", []
-#         )
-#         open_access_collectors_ids = request.data.get(
-#             "open_access_collectors_ids", []
-#         )
+        Notes
+        -----
+        Request body:
+        {
+            "selected_documents": [1, 2, 3],
+            "deselected_documents": [4, 5, 6]
+        }
 
-#         collectors_ids = preprint_collectors_ids + open_access_collectors_ids
-#         files_path = request.session.pop("files_path", 0)
-#         keywords = word_list(search)
+        Returns
+        -------
+        HTTP 200: Success message.
+        HTTP 403: Permission denied.
+        HTTP 400: Invalid data.
+        """
+        user = request.user
+        project = get_object_or_404(Project, id=project_id)
 
-#         try:
-#             project = create_project(
-#                 user,
-#                 date_begin,
-#                 date_end,
-#                 project_name,
-#                 search,
-#                 [int(collector_id) for collector_id in collectors_ids],
-#                 files_path,
-#                 keywords,
-#             )
-#         except Exception as e:
-#             logging.error(str(e))
-#             return Response(
-#                 {
-#                     "status": False,
-#                     "message": "Failed to create a project",
-#                 },
-#                 status=status.HTTP_400_BAD_REQUEST,
-#             )
+        # Check if the user has access to the project
+        if (
+            project.user
+            != user  # TODO: change this section to enable access to shared projects when implemented
+        ):
+            return Response(
+                {
+                    "detail": (
+                        "You do not have permission to access this project."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
-#         return Response(
-#             {
-#                 "status": True,
-#                 "id": project.id,
-#                 "message": "Your project has been created and is running",
-#             },
-#             status=status.HTTP_200_OK,
-#         )
+        selected_documents = request.data.get("selected_documents", [])
+        deselected_documents = request.data.get("deselected_documents", [])
+
+        if not isinstance(selected_documents, list) or not isinstance(
+            deselected_documents, list
+        ):
+            return Response(
+                {
+                    "detail": (
+                        "Both 'selected_documents' and 'deselected_documents' "
+                        "must be lists."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        TableChoice.objects.filter(
+            user=user,
+            project=project,
+            id__in=selected_documents,
+        ).update(is_check=True)
+
+        TableChoice.objects.filter(
+            user=user,
+            project=project,
+            id__in=deselected_documents,
+        ).update(is_check=False)
+
+        update_check_list_iteration(
+            project=project, user=user, iteration_id=iteration_id
+        )
+
+        return Response(
+            {"detail": "TableChoice updated successfully."},
+            status=status.HTTP_200_OK,
+        )

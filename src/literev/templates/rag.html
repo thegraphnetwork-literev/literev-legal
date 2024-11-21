@@ -11,7 +11,7 @@
         <div class="justify-content-center mt-4 p-4">
           <h2 class="text-center col-12 mb-5">
             <i class="fa-regular fa-rectangle-list me-3"></i>
-            RAG
+            Ask the documents
           </h2>
           <div class="mb-3">
             <button type="button"
@@ -31,7 +31,7 @@
                        name="query"
                        id="queryInput"
                        class="form-control"
-                       placeholder="Ask to RAG"
+                       placeholder="Ask what you want"
                        aria-label="question"
                        required />
                 <button type="submit"
@@ -44,7 +44,7 @@
             </div>
           </form>
           <div class="text-center mb-2">
-            <b>Number selected papers: </b> {{ number_documents }}
+            <b>Number of selected papers: </b> {{ number_documents }}
           </div>
         </div>
       </div>
@@ -91,7 +91,6 @@
 {% endblock content %}
 
 {% block jscode %}
-  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
   {{ documents_ids|json_script:"documents_ids" }}
   <script>
     function show_loading() {
@@ -131,9 +130,19 @@
           { params: { project_rag: getResponse.data.id } }
         );
         renderResults(documentsResponse.data);
-      } else {
-        setTimeout(checkStatus, 1000);
+        return;
+      } 
+
+      if (ragStatus === null) {
+        /* if there is no request/question yet */
+        {% if number_documents > 0 %}
+        document.getElementById("ask-button").disabled = false;
+        {% endif %}
+      } else if (ragStatus === "in-progress") {
+        show_loading();
       }
+
+      setTimeout(checkStatus, 1000);
     };
 
     document.getElementById("ragForm").addEventListener("submit", async function(event) {
@@ -165,17 +174,30 @@
       ragData.forEach(documentRag => {
           const documentRow = `
               <div class="project-search-metadata col-12">
-                <a class="text-center mb-5" href="{% url 'contentdocument' document_id=project_id %}" target="_blank">
-                  <h2>${documentRag.document.decision_type}</h2>
-                  <h2>${documentRag.document.decision_date}</h2>
-                  <h2>${documentRag.document.result}</h2>
-                  <h2>${documentRag.document.standars}</h2>
-                </a <div class="mb-5 ms-auto">
+                <div class="d-flex justify-content-between mb-2">
+                    <h3>
+                      <span class="badge text-bg-dark">
+                        <a class="text-white" href="${documentRag.document.url_document}" target="_blank">${documentRag.document.procedure_type}</a>
+                      </span>
+                    </h3>
+                  </div>
+                  <div class="ms-auto mt-3 text-start mb-3">
+                    <div>
+                      <b>${documentRag.document.decision_type}</b>, du ${documentRag.document.decision_date}
+                      <b>Result:</b> ${documentRag.document.result}
+                    </div>
+                  </div>
+                  <div class="mb-3 ms-auto">
+                    <div>
+                      <b>Normes:</b> ${documentRag.document.standards}
+                    </div>
+                  </div>
+                </div>
                  <div class="mb-2">
                  <b>RAG answer: </b>
                   ${documentRag.answer}
                  </div>
-                 <div class="mb-3 ms-auto">
+                 <div class="mb-5 ms-auto">
                     <div>
                       <b>Highlighted in document: </b>
                       ${documentRag.citation}
@@ -190,8 +212,6 @@
       show_table();
   }
   
-
-
   document.addEventListener("DOMContentLoaded", function() {
     checkStatus();
   });

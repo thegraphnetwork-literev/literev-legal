@@ -29,4 +29,5 @@ urlpatterns = [
     path("generatesummary/<int:cluster_id>/", generate_summary, name="generate-summary"),
     path("rag/<int:project_id>/", rag, name="project-rag-page"),
     path("api/project-rags-by-project/<int:project_id>/", views_api.ProjectRAGbyProjectIdAPIView.as_view(), name="projectrag-by-project"),
+    path(("project/<int:project_id>/tablechoice/iteration/<int:iteration_id>/page/<int:page>/"), views_api.UpdateTableChoiceAPIView.as_view(), name="update-table-choice",),
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.urls import reverse
 from rest_framework import serializers
 
 from literev.models import ProjectDocumentRAG, ProjectRAG
@@ -45,5 +46,11 @@ class ProjectDocumentRAGSerializer(serializers.ModelSerializer):
             "result": instance.document.result,
             "standards": instance.document.standards,
             "procedure_year": instance.document.procedure_year,
+            "url_document": reverse(
+                "contentdocument",
+                kwargs={
+                    "document_id": instance.document.id,
+                },
+            ),
         }
         return representation
