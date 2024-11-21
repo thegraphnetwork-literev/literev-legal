@@ -7,9 +7,8 @@ import traceback as tb
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from pypdf import PdfReader
 from rago import Rago
-from rago.augmented import OpenAIAug
+from rago.augmented import SpaCyAug
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
@@ -30,39 +29,6 @@ class PDFRAG:
         self.document_ids = document_ids
         # self.pdf_handler = PDFHandler()
 
-    def extract_pdf_content(self, document: Document) -> tuple[str, bool]:
-        """Extract content from a PDF file if it exists, otherwise use the abstract.
-
-        Returns
-        -------
-        tuple[str, bool]
-            The content as a string and a boolean indicating if it was sourced from the PDF.
-        """
-        # TODO:update for contenttext instead fo pdf document
-        filename = self.pdf_handler.get_document_pdf_path(document)
-        pdf_path = self.pdf_handler.download_from_url(document, filename)
-
-        fallback_msg = (
-            f"PDF for document '{document.title}' "
-            "could not be found. Using abstract as fallback."
-        )
-        try:
-            if pdf_path:
-                pdf_reader = PdfReader(str(pdf_path))
-                text = "".join(
-                    page.extract_text() for page in pdf_reader.pages
-                )
-                return text, True  # Content found in PDF
-            logger.warning(fallback_msg)
-        except Exception:
-            logger.warning(f"{fallback_msg}\n{tb.format_exc()}")
-
-        # Fall back to abstract or title if PDF content is unavailable
-        return (
-            document.abstract or document.title or "",
-            False,
-        )  # Content from fallback
-
     def split_text_into_chunks(self, text: str) -> list[str]:
         """Split text into smaller chunks for processing."""
         text_splitter = RecursiveCharacterTextSplitter(
@@ -77,10 +43,17 @@ class PDFRAG:
 
         documents = Document.objects.filter(id__in=self.document_ids)
 
+        template_prompt = (
+            "Vous êtes un assistant pour les tâches de réponse aux questions. "
+            "Utilisez les éléments de contexte suivants récupérés pour répondre à la question. "
+            "Si vous ne connaissez pas la réponse, "
+            "dites que vous ne la connaissez pas. Gardez la réponse précise et concise.",
+            "\nQuery:```{query}```\nContext: ```{context}```",
+        )
+
         for document in documents:
             try:
                 content = document.raw_document_text
-                # content, from_full_text = self.extract_pdf_content(document)
                 chunks = self.split_text_into_chunks(content)
 
                 if not chunks:
@@ -95,32 +68,31 @@ class PDFRAG:
                     )
                     continue
 
-                rag = Rago(
-                    retrieval=StringRet(chunks),
-                    augmented=OpenAIAug(
-                        api_key=settings.OPENAI_API_KEY,
-                        top_k=3,
-                    ),
-                    generation=OpenAIGen(
-                        api_key=settings.OPENAI_API_KEY,
-                        temperature=0,
-                    ),
+                augmented = SpaCyAug(top_k=5, model_name="fr_core_news_md")
+
+                generation = OpenAIGen(
+                    api_key=settings.OPENAI_API_KEY,
+                    model_name="gpt-4o-mini",
+                    prompt_template=template_prompt,
                 )
 
-                result = rag.prompt(
-                    (
-                        self.project_rag.query
-                        + "\nProvide a concise, project-based answer."
-                    )
+                rag = Rago(
+                    retrieval=StringRet(chunks),
+                    augmented=augmented,
+                    generation=generation,
                 )
-                citation: list[str] = rag.results.get("augmented", [])
+
+                result = rag.prompt(self.project_rag.query)
+
+                citation: list[str] = rag.logs.get("augmented", {}).get(
+                    "result", []
+                )
 
                 ProjectDocumentRAG.objects.create(
                     project_rag=self.project_rag,
                     document=document,
                     citation=citation[0] if citation else "",
                     answer=result.strip(),
-                    # from_full_text=from_full_text,
                 )
 
             except Exception as e:
