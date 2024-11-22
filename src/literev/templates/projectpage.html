@@ -245,6 +245,7 @@
           </div>
 
         </div>
+        {% if not project_id|check_shared_project %}
         <div class="row">
           <div class="mx-auto col-lg-8 col-md-12 col-sm-12"">
             <div class="fw-bold fs-5 mb-2">
@@ -269,7 +270,7 @@
             </form>
           </div>
         </div>
-
+        {% endif %}
       </div>
       <div class="container my-2">
         <div class="text-center">

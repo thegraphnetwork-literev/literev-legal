@@ -18,6 +18,12 @@ register = template.Library()
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
+SHARED_PROJECTS_IDS = [project.id for project in Project.objects.filter(query="#PROCESS-ALL-CORPUS-LITEREV-00")]
+
+@register.filter
+def check_shared_project(project_id: int):
+    return project_id in SHARED_PROJECTS_IDS
+
 
 @register.filter
 def count_processed_documents(project: Project) -> int:

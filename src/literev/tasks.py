@@ -27,9 +27,8 @@ logger = logging.getLogger(__name__)
 
 from literev.libs.rag_pdf import PDFRAG
 
-SHARED_PROJECTS_IDS = [
-    int(pk) for pk in settings.SHARED_PROJECTS_IDS if pk != ""
-]
+SHARED_PROJECTS_IDS = [project.id for project in Project.objects.filter(query="#PROCESS-ALL-CORPUS-LITEREV-00")]
+
 
 
 def running_delete(project_id: str | int) -> None:

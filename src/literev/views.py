@@ -68,9 +68,7 @@ logging.basicConfig(level=logging.INFO)
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
 # get the list of shared project id
-SHARED_PROJECTS_IDS = [
-    int(pk) for pk in settings.SHARED_PROJECTS_IDS if pk != ""
-]
+SHARED_PROJECTS_IDS = [project.id for project in Project.objects.filter(query="#PROCESS-ALL-CORPUS-LITEREV-00")]
 
 
 class HomePageView(TemplateView):
