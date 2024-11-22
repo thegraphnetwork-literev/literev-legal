@@ -212,12 +212,12 @@
                            name="project_query"
                            value="{{ project.query }}" />
                     {% if not project.id|check_shared_project %}
-                    <button type="submit"
-                            name="submit"
-                            value="delete"
-                            class="btn btn-danger text-white">
-                      <i class="fa-regular fa-trash-can"></i>
-                    </button>
+                      <button type="submit"
+                              name="submit"
+                              value="delete"
+                              class="btn btn-danger text-white">
+                        <i class="fa-regular fa-trash-can"></i>
+                      </button>
                     {% endif %}
                   </div>
                 </form>
