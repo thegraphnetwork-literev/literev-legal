@@ -13,22 +13,16 @@ from literev.models import (
     Document,
     Project,
 )
+from literev.tasks import get_shared_projects_ids
 
 register = template.Library()
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
-SHARED_PROJECTS_IDS = [
-    project.id
-    for project in Project.objects.filter(
-        query="#PROCESS-ALL-CORPUS-LITEREV-00"
-    )
-]
-
 
 @register.filter
 def check_shared_project(project_id: int):
-    return project_id in SHARED_PROJECTS_IDS
+    return project_id in get_shared_projects_ids()
 
 
 @register.filter

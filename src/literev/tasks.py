@@ -12,6 +12,7 @@ from literev.libs.collectors import ElasticSearchCollector
 from literev.libs.pipeline import (
     update_pp_document,
 )
+from literev.libs.rag_pdf import PDFRAG
 from literev.libs.utils import save_documents_to_db, update_task_code
 from literev.models import Document, Project, ProjectRAG, User
 from literev.task_clustering import back_clustering_documents
@@ -25,19 +26,19 @@ from literev_core.preprocessing import (
 
 logger = logging.getLogger(__name__)
 
-from literev.libs.rag_pdf import PDFRAG
 
-SHARED_PROJECTS_IDS = [
-    project.id
-    for project in Project.objects.filter(
-        query="#PROCESS-ALL-CORPUS-LITEREV-00"
-    )
-]
+def get_shared_projects_ids() -> None:
+    return [
+        project.id
+        for project in Project.objects.filter(
+            query="#PROCESS-ALL-CORPUS-LITEREV-00"
+        )
+    ]
 
 
 def running_delete(project_id: str | int) -> None:
     # Avoid to remove SHARED projects
-    if int(project_id) in SHARED_PROJECTS_IDS:
+    if int(project_id) in get_shared_projects_ids():
         return
 
     project = Project.objects.filter(pk=project_id).first()
