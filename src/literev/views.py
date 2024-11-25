@@ -1091,6 +1091,7 @@ def rag(
     request: HttpRequest,
     project_id: int,
 ) -> HttpResponse:
+    print("into rag function")
     context: dict[str, Any] = dict(
         project_id=project_id,
     )
@@ -1100,11 +1101,15 @@ def rag(
     if not project:
         return redirect(reverse("search"))
 
+    print('after get project')
+
     table_choice = TableChoice.objects.filter(
         project=project,
         user=cast(User, request.user),
         is_check=True,
     )
+
+    print('selecting tablechoice')
 
     documents_ids = list(table_choice.values_list("document_id", flat=True))
 
@@ -1113,5 +1118,6 @@ def rag(
     context["project_rag_id"] = project_rag.id if project_rag else None
     context["documents_ids"] = documents_ids
     context["number_documents"] = len(documents_ids)
+    print('render rag')
 
     return render(request, "rag.html", context)
