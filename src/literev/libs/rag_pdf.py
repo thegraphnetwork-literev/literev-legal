@@ -46,8 +46,9 @@ class PDFRAG:
         template_prompt = (
             "Vous êtes un assistant pour les tâches de réponse aux questions. "
             "Utilisez les éléments de contexte suivants récupérés pour répondre à la question. "
-            "Si vous ne connaissez pas la réponse, "
-            "dites que vous ne la connaissez pas. Gardez la réponse précise et concise."
+            "Si vous ne connaissez pas la réponse, dites que vous ne la connaissez pas. "
+            "Si la question est une question fermée, répondez par 'oui', 'non' ou utilisez une seule phrase. "
+            "Gardez la réponse précise et concise."
             "\nQuery:```{query}```\nContext: ```{context}```"
         )
 
