@@ -157,7 +157,7 @@ def build_prompt(cluster: Cluster) -> str:
     # Inject keywords into prompt
     prompt = prompt_template.format(keywords=cluster.topic)
 
-    # Fetch documents and optionally prioritize
+    # Get all documents related to cluster(topic)
     documents = Document.objects.filter(clusterelement__cluster=cluster)
 
     # Template for document descriptions
@@ -171,7 +171,7 @@ def build_prompt(cluster: Cluster) -> str:
 
     # Iterate through documents to build the prompt
     for document_number, document in enumerate(documents, start=1):
-        # Extract relevant details
+        # Get document descriptros
         document_descriptor = document.descriptors
 
         abstract_words = document.preprocessed_document.split()
@@ -187,7 +187,7 @@ def build_prompt(cluster: Cluster) -> str:
         # Build document-specific prompt
         document_prompt = document_prompt_template.format(
             document_number=document_number,
-            document_descriptor=document_descriptor,
+            document_descriptor=document_descriptor,  # TODO: Add Topics?
             document_abstract=document_abstract,
         )
 
