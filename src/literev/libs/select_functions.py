@@ -187,6 +187,32 @@ def get_raw_filters(post_data: dict[str, str]) -> str:
     return raw_filters
 
 
+def get_render_filter_list(filters: str) -> list[str]:
+    filter_dict = []
+    for filter_type, filter_content in filters.items():
+        row = ""
+        if "union" in filter_type:
+            row_key = "Union Set:"
+            set_items = []
+            for k, v in filter_content.items():
+                for val in v:
+                    set_item = k + ": " + val
+                    set_items.append(set_item)
+            row += "<b> AND </b>".join(set_items)
+        elif "exclude" in filter_type:
+            row_key = "Excluded Set:"
+            set_items = []
+            for k, v in filter_content.items():
+                for val in v:
+                    set_item = k + ": " + val
+                    set_items.append(set_item)
+            row += "<b> OR </b>".join(set_items)
+
+        filter_dict.append((row_key, row))
+
+    return filter_dict
+
+
 def get_filters(post_data: dict[str, str]) -> dict[str, dict[str, Any]]:
     """
     Return a filter dictionary from the post_data.
@@ -378,7 +404,7 @@ def get_documents_by_no_decis(
     for no_d in no_decis:
         documents = Document.objects.filter(
             project=project, raw_document_id=no_d
-        ).exclude(document__clusterelement__isnull=True)
+        ).exclude(clusterelement__isnull=True)
         result.update(documents.values_list("pk", flat=True))
     return result
 
