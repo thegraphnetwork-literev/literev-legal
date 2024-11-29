@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block content %}
+
+  <div class="container py-8"
+       style="padding-top: 120px">
+    <h1 class="text-center mb-4">
+
+      {% block title %}
+        Meet the Team
+      {% endblock title %}
+    </h1>
+
+    <!-- Co-founders Section -->
+    <div class="row justify-content-center g-4 mb-5"
+         style="padding-top: 40px">
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/co_founders.jpg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Co-founders" />
+        <h5>
+          Co-Founders
+        </h5>
+        <p class="text-muted">
+          CEO, CPO, and Chairman
+        </p>
+      </div>
+    </div>
+
+    <!-- First Row of Team Members -->
+    <div class="row justify-content-center g-4 mb-5">
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/aziza.jpg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Aziza Merzouki" />
+        <h5>
+          Aziza Merzouki
+        </h5>
+        <p class="text-muted">
+          Co-founder & CEO
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/erol.jpg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Erol Orel" />
+        <h5>
+          Erol Orel
+        </h5>
+        <p class="text-muted">
+          Co-founder & CPO
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/olivia.jpg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Olivia Keiser" />
+        <h5>
+          Olivia Keiser
+        </h5>
+        <p class="text-muted">
+          Chairman
+        </p>
+      </div>
+    </div>
+
+    <!-- Second Row of Team Members -->
+    <div class="row justify-content-center g-4 mb-5">
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/ivan.jpeg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Ivan Osagawara" />
+        <h5>
+          Ivan Osagawara
+        </h5>
+        <p class="text-muted">
+          Lead Developer
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/sandro.jpeg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Sandro Loch" />
+        <h5>
+          Sandro Loch
+        </h5>
+        <p class="text-muted">
+          DevOps Engineer
+        </p>
+      </div>
+    </div>
+
+    <!-- Third Row of Team Members -->
+    <div class="row justify-content-center g-4 mb-5">
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/ever.jpeg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="John Ever Vino Duran" />
+        <h5>
+          John Ever Vino Duran
+        </h5>
+        <p class="text-muted">
+          Full-Stack Developer
+        </p>
+      </div>
+      <div class="col-md-4 text-center">
+        <img src="{% static 'images/team/mia.jpg' %}"
+             class="rounded-circle img-fluid mb-3"
+             alt="Mia Müller" />
+        <h5>
+          Mia Müller
+        </h5>
+        <p class="text-muted">
+          Head of Marketing
+        </p>
+      </div>
+    </div>
+
+    <!-- Four Row of Participations -->
+    <h2 class="text-center mb-4"
+        style="padding-top: 40px">
+      With the participation of
+    </h2>
+
+    {% include "components/partners.html" %}
+
+  </div>
+{% endblock content %}
