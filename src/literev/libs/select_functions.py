@@ -187,8 +187,8 @@ def get_raw_filters(post_data: dict[str, str]) -> str:
     return raw_filters
 
 
-def get_render_filter_list(filters: str) -> list[str]:
-    filter_dict = []
+def get_render_filter_list(filters: str) -> list[tuple[str, str]]:
+    filter_list = []
     for filter_type, filter_content in filters.items():
         row = ""
         if "union" in filter_type:
@@ -208,9 +208,9 @@ def get_render_filter_list(filters: str) -> list[str]:
                     set_items.append(set_item)
             row += "<b> OR </b>".join(set_items)
 
-        filter_dict.append((row_key, row))
+        filter_list.append((row_key, row))
 
-    return filter_dict
+    return filter_list
 
 
 def get_filters(post_data: dict[str, str]) -> dict[str, dict[str, Any]]:

@@ -1003,10 +1003,16 @@ def tableselect(
 
     _refinement = ProjectRefinement.objects.filter(id=refinement_id).first()
     rendered_filters = []
+
     if _refinement:
-        raw_filter = json.loads(_refinement.filters)
-        if raw_filter and not isinstance(raw_filter, str):
-            rendered_filters = get_render_filter_list(raw_filter)
+        try:
+            raw_filter = json.loads(_refinement.filters)
+            if raw_filter and not isinstance(raw_filter, str):
+                rendered_filters = get_render_filter_list(raw_filter)
+        except Exception as e:
+            logging.warning(
+                f"An error ocurred: {e}, refinement id:{refinement_id}"
+            )
 
     context["filters_dict"] = rendered_filters
     context["project_id"] = project_id
