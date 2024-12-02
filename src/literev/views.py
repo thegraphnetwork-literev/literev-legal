@@ -1014,7 +1014,7 @@ def tableselect(
                 f"An error ocurred: {e}, refinement id:{refinement_id}"
             )
 
-    context["filters_dict"] = rendered_filters
+    context["filters_list"] = rendered_filters
     context["project_id"] = project_id
     context["iteration_id"] = iteration_id
 

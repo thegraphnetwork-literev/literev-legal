@@ -86,24 +86,26 @@
               </div>
 
               <div class="row ps-3 mb-4">
-                <b>Refinement Criteria</b>
-                <div class="col-12 mb-3">
-                  <table class="table">
-                    <tbody>
-                      {% for filter in filters_dict %}
-                        <tr>
-                          <th scope="row">
-                            {{ filter.0 }}
-                          </th>
-                          <td>
-                            {{ filter.1|safe }}
-                          </td>
-                        </tr>
-                      {% endfor %}
-                    </tbody>
-                  </table>
+                {% if filters_list %}
+                  <b>Refinement Criteria</b>
+                  <div class="col-12 mb-3">
+                    <table class="table">
+                      <tbody>
+                        {% for filter in filters_list %}
+                          <tr>
+                            <th scope="row">
+                              {{ filter.0 }}
+                            </th>
+                            <td>
+                              {{ filter.1|safe }}
+                            </td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
 
-                </div>
+                  </div>
+                {% endif %}
                 <div class="col">
                   k neighbour: <span class="fw-bold">10</span>
                 </div>
