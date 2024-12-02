@@ -19,29 +19,24 @@
             aria-expanded="false"
             aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
-
     </button>
+
+    <!-- Navbar Content -->
     <div class="collapse navbar-collapse"
          id="navbarNavTop">
-      <ul class="navbar-nav mx-auto">
-        <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled"
-             href="{% url 'product' %}"><i class="fa-solid fa-box me-2"></i>Product</a>
+      <ul class="navbar-nav ms-auto">
+        <!-- <li class="nav-item">
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'product' %}"><i class="fa-solid fa-box me-2"></i>Product</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled"
-             href="{% url 'company' %}"><i class="fa-solid fa-building me-2"></i>Company</a>
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'company' %}"><i class="fa-solid fa-building me-2"></i>Company</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled"
-             href="{% url 'blog' %}"><i class="fa-solid fa-blog me-2"></i>Blog & Updates</a>
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'blog' %}"><i class="fa-solid fa-blog me-2"></i>Blog & Updates</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3"
-             href="{% url 'team' %}"><i class="fa-solid fa-users me-2"></i>Team</a>
-        </li>
-      </ul>
-      <ul class="navbar-nav">
+          <a class="nav-link fs-5 me-3" href="{% url 'team' %}"><i class="fa-solid fa-users me-2"></i>Team</a>
+        </li> -->
         {% if user.is_authenticated %}
           <li class="nav-item">
             <span class="fs-5 nav-link active"><i class="fa-regular fa-user me-2"></i>User: {{ user.username }}</span>
