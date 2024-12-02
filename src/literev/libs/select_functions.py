@@ -187,7 +187,7 @@ def get_raw_filters(post_data: dict[str, str]) -> str:
     return raw_filters
 
 
-def get_render_filter_list(filters: str) -> list[tuple[str, str]]:
+def get_render_filter_list(filters: dict[str, str]) -> list[tuple[str, str]]:
     filter_list = []
     for filter_type, filter_content in filters.items():
         row = ""
