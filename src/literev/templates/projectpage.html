@@ -167,6 +167,140 @@
       </div>
     </form>
   {% endif %}
+
+  {% if AreYouSure %}
+    <div class="div modal-backdrop fade show">
+    </div>
+    <div class="modal fade show"
+         style="display: block"
+         data-bs-keyboard="false"
+         tabindex="-1"
+         aria-labelledby="staticBackdropLabel"
+         aria-modal="true">
+      <form action=""
+            method="POST">
+        {% csrf_token %}
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h1 class="modal-title fs-5 mt-3">
+                Would you like to continue with these parameters
+                to update the Project?
+              </h1>
+              <button class="btn-close"
+                      type="submit"
+                      name="submit"
+                      value="cancel"
+                      aria-label="Close">
+              </button>
+            </div>
+            <div class="modal-body">
+              <ul class="list-group">
+                <li class="list-group-item mx-4 ps-4">
+                  <div class="row">
+                    <div class="col-4">
+                      New date range :
+                    </div>
+                    <div class="col-8">
+                      <div>
+                        {{ begin_date }}
+                      </div>
+                      <div>
+                        {{ pre_end_date }}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+                <li class="list-group-item mx-4 ps-4">
+                  Number of aditional documents : {{ estimated_new_documents }}
+                </li>
+                <li class="list-group-item mx-4 ps-4 mb-4">
+                  New total estimated documents : {{ new_total_documents }}
+                </li>
+              </ul>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary"
+                      type="submit"
+                      name="submit"
+                      value="cancel">
+                Cancel
+              </button>
+              <button type="submit"
+                      name="submit"
+                      value="continue"
+                      class="btn btn-primary"
+                      {% if estimated_articles == 0 %}
+                        disabled
+                      {% endif %}>
+                Continue
+              </button>
+              <button id="starting-update"
+                      class="btn btn-primary col-5"
+                      type="button"
+                      disabled
+                      hidden="">
+                <span class="spinner-border spinner-border-sm"
+                      role="status"
+                      aria-hidden="true"></span>
+                Starting Update...
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if update_message %}
+  <div class="div modal-backdrop fade show">
+  </div>
+  <form action=""
+        method="POST">
+    {% csrf_token %}
+    <div class="modal fade show"
+         style="display: block"
+         id="deleteModal"
+         tabindex="-1"
+         aria-labelledby="deleteModal"
+         aria-hidden="false">
+
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h1 class="modal-title fs-5"
+                id="deleteModalLabel">
+              Updating Research Project...
+            </h1>
+            <button class="btn-close"
+                    data-bs-dismiss="modal"
+                    type='submit'
+                    name='submit'
+                    value='update_continue'
+                    aria-label="Close">
+            </button>
+          </div>
+          <div class="modal-body">
+            <p>
+              The research project is being updated.
+            </p>
+            <div class="ms-5">
+              Project: {{ project_name }}
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit"
+                    name="submit"
+                    value="update_continue"
+                    class="btn btn-primary">
+              Accept
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+{% endif %}
   <!-- ---- -->
 {% endblock modal %}
 
@@ -255,6 +389,14 @@
                     method="POST">
                 {% csrf_token %}
                 <div class="row">
+                  <div class="d-grid gap-2 col-6 mx-auto">
+                    <button type="submit"
+                    name="submit"
+                    value="update"
+                    class="btn btn-primary">
+                    <i class="fa-solid fa-arrow-up-wide-short me-2"></i>Update
+                    </button>
+                  </div>
                   <input type="hidden"
                          name="project_id"
                          value="{{ project.id }}" />

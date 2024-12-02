@@ -399,6 +399,22 @@ def projectpage(
                 context["number_document"] = len(document_pk_list)
                 context["AreYouSure"] = True
 
+        elif submit == "update":
+            context["confirm_update_project"] = True
+            estimated_new_documents = 1#TODO
+            context["estimated_new_documents"] = estimated_new_documents
+            actual_number_documents = 2#TODO
+            context["new_total_documents"] = estimated_new_documents + actual_number_documents
+        
+        elif submit == "confirm-update":
+            pass 
+            #TODO: send to celery task to update project creating a new project
+
+        elif submit == "update-continue":
+            pass # redirect to runiing projects
+        elif submit == "cancel":
+            pass
+
         elif submit == "delete":
             context["confirm_delete_project"] = True
 
