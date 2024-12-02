@@ -115,11 +115,17 @@
       <div class="offcanvas offcanvas-start bg-dark text-white"
            id="mobile_sidebar"
            tabindex="-1">
-
         <div class="offcanvas-header">
-          <h5 class="offcanvas-title">
-            Lite<span class="text-primary">Rev</span>
-          </h5>
+          <a class="navbar-brand d-flex align-items-center"
+             href="{% url 'home' %}">
+            <img src="{% static 'images/logo_sans_fond.png' %}"
+                 alt="Logo"
+                 class="img-fluid"
+                 style="max-height: 40px" />
+            <span class="fs-4 ms-2">
+              Lite<span class="text-primary">Rev</span>
+            </span>
+          </a>
           <button type="button"
                   class="btn-close btn-close-white"
                   data-bs-dismiss="offcanvas"
