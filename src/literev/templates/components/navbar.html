@@ -2,14 +2,28 @@
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
   <div class="container-fluid">
-    <!-- Mobile Sidebar Toggle -->
-    <button class="navbar-toggler me-3"
-            type="button"
-            data-bs-toggle="offcanvas"
-            data-bs-target="#mobile_sidebar"
-            aria-controls="mobile_sidebar">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+    <!-- Logo -->
+    <a class="navbar-brand d-flex align-items-center"
+       href="{% url 'home' %}">
+      <img src="{% static 'images/logo_sans_fond.png' %}"
+           alt="Logo"
+           class="img-fluid"
+           style="max-height: 40px" />
+      <span class="fs-4 ms-2">Lite<span class="text-primary">Rev</span></span>
+    </a>
+
+    {% with actual_url=request.resolver_match.url_name %}
+      {% if actual_url != "home" %}
+        <!-- Mobile Sidebar Toggle - Hidden on Home Page -->
+        <button class="navbar-toggler me-3 d-lg-none"
+                type="button"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#mobile_sidebar"
+                aria-controls="mobile_sidebar">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      {% endif %}
+    {% endwith %}
 
     <button class="navbar-toggler"
             type="button"
@@ -26,20 +40,30 @@
          id="navbarNavTop">
       <ul class="navbar-nav ms-auto">
         <!-- <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled" href="{% url 'product' %}"><i class="fa-solid fa-box me-2"></i>Product</a>
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'product' %}">
+            <i class="fa-solid fa-box me-2"></i>Product
+          </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled" href="{% url 'company' %}"><i class="fa-solid fa-building me-2"></i>Company</a>
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'company' %}">
+            <i class="fa-solid fa-building me-2"></i>Company
+          </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3 disabled" href="{% url 'blog' %}"><i class="fa-solid fa-blog me-2"></i>Blog & Updates</a>
+          <a class="nav-link fs-5 me-3 disabled" href="{% url 'blog' %}">
+            <i class="fa-solid fa-blog me-2"></i>Blog & Updates
+          </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link fs-5 me-3" href="{% url 'team' %}"><i class="fa-solid fa-users me-2"></i>Team</a>
+          <a class="nav-link fs-5 me-3" href="{% url 'team' %}">
+            <i class="fa-solid fa-users me-2"></i>Team
+          </a>
         </li> -->
         {% if user.is_authenticated %}
           <li class="nav-item">
-            <span class="fs-5 nav-link active"><i class="fa-regular fa-user me-2"></i>User: {{ user.username }}</span>
+            <span class="fs-5 nav-link active">
+              <i class="fa-regular fa-user me-2"></i>User: {{ user.username }}
+            </span>
           </li>
           <li class="nav-item">
             <form method="post"
@@ -54,7 +78,9 @@
         {% else %}
           <li class="nav-item">
             <a class="nav-link fs-5"
-               href="{% url 'login' %}"><i class="fa-solid fa-right-to-bracket me-2"></i>Login</a>
+               href="{% url 'login' %}">
+              <i class="fa-solid fa-right-to-bracket me-2"></i>Login
+            </a>
           </li>
         {% endif %}
       </ul>

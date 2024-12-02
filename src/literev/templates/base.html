@@ -8,6 +8,7 @@
           content="IE=edge" />
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0" />
+
     <title>
 
       {% block title %}
@@ -36,34 +37,65 @@
           type="image/png"
           sizes="16x16"
           href="{% static 'images/favicon-16x16.png' %}" />
+
     <link rel="manifest"
           href="/site.webmanifest" />
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/css/bootstrap-datepicker.min.css" />
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/js/bootstrap-datepicker.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
   </head>
+
   <body>
+
+    {% block modal %}
+
+    {% endblock modal %}
+
     <div class="d-flex">
 
+      <!-- sidebar -->
+
       {% block sidebar %}
-        <!-- Sidebar is optional, rendered only if defined in child templates -->
+
       {% endblock sidebar %}
+      <!-- ----   -->
 
-      <!-- Main Content -->
-      <div class="content flex-grow-1">
+      <div class="content d-flex flex-column">
 
-        <header class="bg-dark">
-
-          <!-- Navbar -->
+        <!-- header -->
+        <header class="bg-dark fixed-top">
 
           {% include "components/navbar.html" %}
 
         </header>
+        <!-- ---- -->
 
         {% block content %}
+
         {% endblock content %}
+
       </div>
 
     </div>
 
-    <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
-  </body>
+    <script type="text/javascript">
+    // Code for the side bar
+    $(".open-btn").on("click", function () {
+      $("#side_nav").addClass("active");
+    })
+    $(".close-btn").on("click", function () {
+      $("#side_nav").removeClass("active");
+    })
+    </script>
+    <script src="{% static "./js/bootstrap.bundle.min.js" %}"></script>
 
+    {% block jscode %}
+
+    {% endblock jscode %}
+
+  </body>
 </html>
