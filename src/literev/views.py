@@ -340,6 +340,7 @@ def projectpage(
     context["AreYouSure"] = False
     context["confirm_delete_project"] = False
     context["refinement_limit_exceeded"] = False
+    context["update_message"] = False
     context["errors"] = []
 
     actual_user = request.user
@@ -418,7 +419,7 @@ def projectpage(
             context["new_project_name"] = project.name + " (updated)"
 
         elif submit == "confirm-update":
-            new_project_name = request.POST.get("udpate-name", "")
+            new_project_name = request.POST.get("update-name", "")
             created = False
 
             new_total_documents = int(request.POST.get("new_total_documents"))
@@ -428,9 +429,13 @@ def projectpage(
             )
 
             if created:
-                return redirect(reverse("running"))
+                context["update_message"] = True
+                context["project_name"] = new_project_name
             else:
                 context["errors"].append("An error ocurred while updating")
+        
+        elif submit == "accept-update":
+            return redirect(reverse("running"))
 
         elif submit == "cancel":
             pass

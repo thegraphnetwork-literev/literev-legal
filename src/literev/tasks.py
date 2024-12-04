@@ -2,12 +2,13 @@ import logging
 import os
 
 from datetime import date
-from itertools import islice
+from typing import Iterator
 
 from celery import chain
 from celery.result import AsyncResult
 from django.conf import settings
 from django.db import transaction
+from django.db.models.query import QuerySet
 
 # Local imports
 from config.celery import app
@@ -54,25 +55,26 @@ def running_delete(project_id: str | int) -> None:
 
     except:
         logging.info(
-            f"There is no celery task code for project id: {project.id}"
+            f"There is no celery task code for project id: {project_id}"
         )
 
     project = Project.objects.filter(pk=project_id).first()
 
-    project.delete()
+    if project:
+        project.delete()
 
     plot_path = settings.PLOT_DATA / f"{project_id}_plot.html"
     div_path = settings.PLOT_DATA / f"{project_id}_div.html"
     script_path = settings.PLOT_DATA / f"{project_id}_script.html"
     hdbscan_scores_path = (
-        settings.ARTICLE_DATA / f"hdbscan_scores_project_{project.id}.pkl"
+        settings.ARTICLE_DATA / f"hdbscan_scores_project_{project_id}.pkl"
     )
     list_id_docs_path = (
-        settings.ARTICLE_DATA / f"id_list_project_{project.id}.pkl"
+        settings.ARTICLE_DATA / f"id_list_project_{project_id}.pkl"
     )
-    tf_idf_path = settings.ARTICLE_DATA / f"tf_idf_project_{project.id}.pkl"
+    tf_idf_path = settings.ARTICLE_DATA / f"tf_idf_project_{project_id}.pkl"
     columns_name_path = (
-        settings.ARTICLE_DATA / f"column_name_project_{project.id}.pkl"
+        settings.ARTICLE_DATA / f"column_name_project_{project_id}.pkl"
     )
 
     paths = [
@@ -405,6 +407,28 @@ def back_get_update_documents(
     return True
 
 
+def divide_in_chunks_query(
+    query_set: QuerySet[Document], batch_size: int = 500
+) -> Iterator[list[int]]:
+    """Divides a list into chuncks.
+
+    Parameters
+    ----------
+    id_list : list[int]
+        fill list of ids.
+    batch_size : int
+        size of chunks
+
+    Returns
+    -------
+    Iterator[list[int]]
+        A chunked id list.
+    """
+    total = query_set.count()
+    for i in range(0, total, batch_size):
+        end = min(i + batch_size, total)
+        yield query_set[i : end]
+
 def launch_update_process(
     old_project: Project, new_name: str, new_number_docs: int
 ) -> bool:
@@ -422,15 +446,11 @@ def launch_update_process(
 
     documents = Document.objects.filter(project=old_project)
 
-    batch_size = 1000
-
     # Copy documents from the old project to the new project
-    while True:
-        documents_batch = islice(documents, batch_size)
-        if not documents_batch:
-            break
+    
+    for documents_list in divide_in_chunks_query(documents):
         new_documents_obj = []
-        for document in documents_batch:
+        for document in documents_list:
             new_documents_obj.append(
                 Document(
                     project=new_project,
@@ -455,7 +475,7 @@ def launch_update_process(
 
         # Pass the selected_indices as an argument to the first task
         task_chain = chain(
-            back_get_update_documents.si(new_project.id),
+            back_get_update_documents.si(old_project.id, new_project.id),
             back_preparing_documents.si(new_project.id),
             back_preprocess_documents.si(new_project.id),
             back_clustering_documents.si(new_project.id),
