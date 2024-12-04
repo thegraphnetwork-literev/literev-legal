@@ -1,5 +1,20 @@
-#TODO: Create a function to estimate the number of new documents
-#Check if we have a function to get the actual number of documents
+from datetime import date
 
-#Make a copy from the actual documents
-#launch a update celery function update in a new project
+from literev.libs.collectors import ElasticSearchCollector
+from literev.models import ClusterElement, Project
+
+
+def estimate_new_documents(project: Project) -> int:
+    count = 0
+    for index_name in project.selected_indices:
+        collector = ElasticSearchCollector(index_name)
+        today = date.today()
+        count += collector.get_max_documents(
+            project.query, project.range_end_date, today
+        )
+
+    return count
+
+
+def get_actual_number_documents(project: Project) -> int:
+    return ClusterElement.objects.filter(cluster__project=project).count()

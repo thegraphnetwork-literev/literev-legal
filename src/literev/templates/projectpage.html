@@ -168,7 +168,7 @@
     </form>
   {% endif %}
 
-  {% if AreYouSure %}
+  {% if confirm_update_project %}
     <div class="div modal-backdrop fade show">
     </div>
     <div class="modal fade show"
@@ -184,8 +184,9 @@
           <div class="modal-content">
             <div class="modal-header">
               <h1 class="modal-title fs-5 mt-3">
+                A new updated project is going to be created.
                 Would you like to continue with these parameters
-                to update the Project?
+                to update?
               </h1>
               <button class="btn-close"
                       type="submit"
@@ -206,7 +207,7 @@
                         {{ begin_date }}
                       </div>
                       <div>
-                        {{ pre_end_date }}
+                        {{ new_end_date }}
                       </div>
                     </div>
                   </div>
@@ -219,6 +220,24 @@
                 </li>
               </ul>
             </div>
+            <div class="mx-4 mb-3">
+              <label for="update-name"
+                     class="form-label">
+                Please confirm or provide a name for the updated Project
+              </label>
+              <input class="form-control"
+                     id="update-name"
+                     type="text"
+                     name="update-name"
+                     placeholder="New Project name"
+                     value="{{ new_project_name }}"
+                     required
+                     autofocus />
+
+              <input type="hidden"
+                     name="new_total_documents"
+                     value="{{ new_total_documents }}" />
+            </div>
             <div class="modal-footer">
               <button class="btn btn-secondary"
                       type="submit"
@@ -228,9 +247,9 @@
               </button>
               <button type="submit"
                       name="submit"
-                      value="continue"
+                      value="confirm-update"
                       class="btn btn-primary"
-                      {% if estimated_articles == 0 %}
+                      {% if estimated_new_documents == 0 %}
                         disabled
                       {% endif %}>
                 Continue
@@ -252,60 +271,11 @@
     </div>
   {% endif %}
 
-  {% if update_message %}
-  <div class="div modal-backdrop fade show">
-  </div>
-  <form action=""
-        method="POST">
-    {% csrf_token %}
-    <div class="modal fade show"
-         style="display: block"
-         id="deleteModal"
-         tabindex="-1"
-         aria-labelledby="deleteModal"
-         aria-hidden="false">
-
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h1 class="modal-title fs-5"
-                id="deleteModalLabel">
-              Updating Research Project...
-            </h1>
-            <button class="btn-close"
-                    data-bs-dismiss="modal"
-                    type='submit'
-                    name='submit'
-                    value='update_continue'
-                    aria-label="Close">
-            </button>
-          </div>
-          <div class="modal-body">
-            <p>
-              The research project is being updated.
-            </p>
-            <div class="ms-5">
-              Project: {{ project_name }}
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="submit"
-                    name="submit"
-                    value="update_continue"
-                    class="btn btn-primary">
-              Accept
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </form>
-{% endif %}
   <!-- ---- -->
 {% endblock modal %}
 
 {% block content %}
-  <div class="d-flex  flex-grow-1 overflow-scroll">
+  <div class="d-flex flex-grow-1 overflow-scroll">
     <div class="flex-grow-1 justify-content-center">
       <h2 class="text-center my-4 py-4">
         <i class="text-dark fa-solid fa-book-open-reader me-2"></i>
@@ -317,6 +287,15 @@
             <span> You have reached the limit of refinements.</span>
           </div>
         </div>
+      {% endif %}
+      {% if errors %}
+        {% for error in errors %}
+          <div class="row text-center">
+            <div class="alert alert-warning">
+              <span> {{ error }} </span>
+            </div>
+          </div>
+        {% endfor %}
       {% endif %}
       <div class="container">
 
@@ -391,10 +370,10 @@
                 <div class="row">
                   <div class="d-grid gap-2 col-6 mx-auto">
                     <button type="submit"
-                    name="submit"
-                    value="update"
-                    class="btn btn-primary">
-                    <i class="fa-solid fa-arrow-up-wide-short me-2"></i>Update
+                            name="submit"
+                            value="update"
+                            class="btn btn-primary">
+                      <i class="fa-solid fa-arrow-up-wide-short me-2"></i>Update
                     </button>
                   </div>
                   <input type="hidden"
