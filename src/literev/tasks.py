@@ -409,29 +409,50 @@ def back_get_update_documents(
 
 def divide_in_chunks_query(
     query_set: QuerySet[Document], batch_size: int = 500
-) -> Iterator[list[int]]:
+) -> Iterator[list[Document]]:
     """Divides a list into chuncks.
 
     Parameters
     ----------
-    id_list : list[int]
-        fill list of ids.
+    query_set : QuerySet[Document]
+        QuerySet containing Document objects.
     batch_size : int
         size of chunks
 
     Returns
     -------
-    Iterator[list[int]]
-        A chunked id list.
+    Iterator[list[Document]]
+        A chunked Document list.
     """
     total = query_set.count()
+
     for i in range(0, total, batch_size):
         end = min(i + batch_size, total)
-        yield query_set[i : end]
+        yield query_set[i:end]
+
 
 def launch_update_process(
     old_project: Project, new_name: str, new_number_docs: int
 ) -> bool:
+    """
+    Creates a new project which is the updated version of project.
+
+    Parameters
+    ----------
+    project : Project
+        The project instance containing details about the project.
+    new_name: str
+        New name for the updated project.
+    new_number_docs : int
+        The new estimated total number of documents for the
+        updated project.
+
+    Returns
+    -------
+    bool
+        True if the process was successfully started, False otherwise.
+    """
+
     today = date.today()
 
     new_project = Project.objects.create(
@@ -447,7 +468,6 @@ def launch_update_process(
     documents = Document.objects.filter(project=old_project)
 
     # Copy documents from the old project to the new project
-    
     for documents_list in divide_in_chunks_query(documents):
         new_documents_obj = []
         for document in documents_list:
@@ -487,4 +507,5 @@ def launch_update_process(
         new_project.save()
 
     logger.info(f"Processing workflow initiated for project {new_project.id}.")
+
     return True

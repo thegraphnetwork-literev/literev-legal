@@ -80,7 +80,7 @@
                       {% endif %}>
                 Continue
               </button>
-              <button id="starting-update"
+              <button id="creating-refinement"
                       class="btn btn-primary col-5"
                       type="button"
                       disabled
@@ -188,7 +188,7 @@
                 Would you like to continue with these parameters
                 to update?
               </h1>
-              <button class="btn-close"
+              <button class="btn-close cancel-update"
                       type="submit"
                       name="submit"
                       value="cancel"
@@ -239,13 +239,14 @@
                      value="{{ new_total_documents }}" />
             </div>
             <div class="modal-footer">
-              <button class="btn btn-secondary"
+              <button class="btn btn-secondary cancel-update"
                       type="submit"
                       name="submit"
                       value="cancel">
                 Cancel
               </button>
-              <button type="submit"
+              <button id="continue-update"
+                      type="submit"
                       name="submit"
                       value="confirm-update"
                       class="btn btn-primary"
@@ -820,10 +821,8 @@
                     <input type="hidden"
                            name="refinement_id"
                            value="{{ refinement.id }}" />
-
                   </form>
                 </td>
-
               </tr>
             {% endfor %}
           </tbody>
@@ -842,13 +841,50 @@
 
   <script src="{% static "js/filter_functions.js" %}"> </script>
 
+  {% if confirm_update_project %}
+    <script>
+      const continueUpdateButton = document.getElementById("continue-update");
+      const cancelButtonsUpdate = document.querySelectorAll(".cancel-update");
+      const startingButtonUpdate = document.getElementById("starting-update");
+
+      cancelButtonsUpdate.forEach(btn => btn.addEventListener("click", (e) => {
+        const nameInput = document.querySelector("#update-name");
+        nameInput.removeAttribute("required");
+      }))
+      // Get the input field
+      const inputRefUpdateName = document.getElementById("update-name");
+
+      // Execute a function when the user presses a key on the keyboard
+      inputRefUpdateName.addEventListener("keypress", function(event) {
+        // If the user presses the "Enter" key on the keyboard
+        if (event.key === "Enter") {
+          // Cancel the default action, if needed
+          event.preventDefault();
+          // Trigger the button element with a click
+          continueUpdateButton.click();
+        }
+      });
+
+    continueUpdateButton.addEventListener("click", () => {
+      continueUpdateButton.style.pointerEvents = "none";
+      cancelButtonsUpdate.forEach((button) => {
+        button.style.pointerEvents = 'none';
+        button.style.disabled = true;
+        button.style.cursor = "not-allowed";
+      });
+      continueUpdateButton.hidden = true;
+      startingButtonUpdate.hidden = false;
+    });
+    </script>
+  {% endif %}
+
   {% if AreYouSure %}
     <script>
       const continueButton = document.getElementById("continue-button");
       const cancelButtons = document.querySelectorAll(".cancel-generate");
-      const startingButton = document.getElementById("starting-update");
+      const startingButton = document.getElementById("creating-refinement");
 
-      cancelButtons.forEach(btn => btn.addEventListener("click", (e) => {
+      cancelButtonsUpdate.forEach(btn => btn.addEventListener("click", (e) => {
         const nameInput = document.querySelector("#name-refinement");
         nameInput.removeAttribute("required");
       }))
@@ -856,25 +892,25 @@
       const inputRefName = document.getElementById("name-refinement");
 
       // Execute a function when the user presses a key on the keyboard
-      inputRefName.addEventListener("keypress", function(event) {
+      inputRefUpdateName.addEventListener("keypress", function(event) {
         // If the user presses the "Enter" key on the keyboard
         if (event.key === "Enter") {
           // Cancel the default action, if needed
           event.preventDefault();
           // Trigger the button element with a click
-          continueButton.click();
+          continueUpdateButton.click();
         }
       });
 
-    continueButton.addEventListener("click", () => {
-      continueButton.style.pointerEvents = "none";
-      cancelButtons.forEach((button) => {
+    continueUpdateButton.addEventListener("click", () => {
+      continueUpdateButton.style.pointerEvents = "none";
+      cancelButtonsUpdate.forEach((button) => {
         button.style.pointerEvents = 'none';
         button.style.disabled = true;
         button.style.cursor = "not-allowed";
       });
-      continueButton.hidden = true;
-      startingButton.hidden = false;
+      continueUpdateButton.hidden = true;
+      startingButtonUpdate.hidden = false;
     });
     </script>
   {% endif %}

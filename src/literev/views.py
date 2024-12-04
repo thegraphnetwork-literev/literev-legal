@@ -433,7 +433,7 @@ def projectpage(
                 context["project_name"] = new_project_name
             else:
                 context["errors"].append("An error ocurred while updating")
-        
+
         elif submit == "accept-update":
             return redirect(reverse("running"))
 
