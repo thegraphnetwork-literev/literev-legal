@@ -18,26 +18,39 @@
         <button class="navbar-toggler me-3 d-lg-none"
                 type="button"
                 data-bs-toggle="offcanvas"
-                data-bs-target="#mobile_sidebar"
-                aria-controls="mobile_sidebar">
-          <span class="navbar-toggler-icon"></span>
+                data-bs-target="#mobile_side_menubar"
+                aria-controls="mobile_side_menubar"
+                aria-expanded="false"
+                aria-label="Toggle sidebar menu"
+                style="font-size: 0.9rem">
+          <span class="navbar-toggler-icon"
+                style="font-size: 1rem;
+                       transform: scale(0.9)"></span>
+          <span class="ms-2"
+                style="font-size: 0.9rem">Research Menu</span>
         </button>
       {% endif %}
     {% endwith %}
 
+    <!-- Mobile Main Menubar Toggle -->
     <button class="navbar-toggler"
             type="button"
             data-bs-toggle="collapse"
-            data-bs-target="#navbarNavTop"
-            aria-controls="navbarNavTop"
+            data-bs-target="#mobile_main_menubar"
+            aria-controls="mobile_main_menubar"
             aria-expanded="false"
-            aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
+            aria-label="Toggle main menu"
+            style="font-size: 0.9rem">
+      <span class="navbar-toggler-icon"
+            style="font-size: 1rem;
+                   transform: scale(0.9)"></span>
+      <span class="ms-2"
+            style="font-size: 0.9rem">Main Menu</span>
     </button>
 
-    <!-- Navbar Content -->
+    <!-- Main Menubar Content -->
     <div class="collapse navbar-collapse"
-         id="navbarNavTop">
+         id="mobile_main_menubar">
       <ul class="navbar-nav ms-auto">
         <!-- <li class="nav-item">
           <a class="nav-link fs-5 me-3 disabled" href="{% url 'product' %}">

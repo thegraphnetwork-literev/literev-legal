@@ -1,14 +1,23 @@
 {% load static %}
 
 <!-- Sidebar -->
-<div class="sidebar bg-dark text-white d-none d-lg-flex flex-column p-3"
-     id="desktop_sidebar">
-  <br />
+<div class="d-flex flex-column flex-shrink-0 p-3 text-bg-dark"
+     id="side_nav">
+  <div class="d-flex justify-content-between d-block">
+    <a class="navbar-brand ms-2 fs-2"
+       href="{% url 'home' %}">
+      Lite<span class="text-primary">Rev</span>
+    </a>
+    <button class="close-btn navbar-toggler d-md-none"
+            type="button">
+      <i class="fs-2 fa-solid fa-bars-staggered"></i>
+    </button>
+  </div>
   <hr />
-  <br />
   <ul class="nav nav-pills flex-column fs-5 mb-auto">
-    {% if not DEBUG %}
-      <div class="alert alert-danger text-center">
+    {% if DEBUG %}
+      <div class="alert alert-danger"
+           role="alert">
         Debug Mode ON
       </div>
     {% endif %}
@@ -60,11 +69,12 @@
       <hr />
     {% endwith %}
   </ul>
+  <hr />
 </div>
 
 <!-- Mobile Sidebar -->
 <div class="offcanvas offcanvas-start bg-dark text-white"
-     id="mobile_sidebar"
+     id="mobile_side_menubar"
      tabindex="-1">
   <div class="offcanvas-header">
     <a class="navbar-brand d-flex align-items-center"
