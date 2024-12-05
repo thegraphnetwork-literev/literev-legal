@@ -505,9 +505,6 @@ def launch_update_process(
         for new_document, old_document in zip(new_documents, documents_list):
             pair_document_ids.append((old_document.id, new_document.id))
 
-    print("pair ids")
-    print(pair_document_ids)
-
     with transaction.atomic():
         if new_project.is_finish or new_project.is_running:
             return False
