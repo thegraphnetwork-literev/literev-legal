@@ -130,9 +130,6 @@ def render_table_choice(
 
     es_scores = get_es_scores(project)
 
-    print(es_scores)
-    print(len(es_scores))
-
     if es_scores:
         has_es_scores = True
 
