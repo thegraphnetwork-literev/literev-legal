@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import random
 
@@ -82,9 +84,39 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
 
 
 def build_prompt(cluster: Cluster) -> str:
-    """ """
+    """
+    Build a GPT prompt for summarizing a cluster of law cases.
 
-    prompt_fragments = []
+    Constructs a prompt to describe a cluster of law cases based on a predefined
+    template. The function collects context from documents associated with the cluster
+    and ensures the resulting prompt respects the model's token limit.
+
+    Parameters
+    ----------
+    cluster : Cluster
+        A Cluster object containing the topic and associated documents.
+
+    Returns
+    -------
+    str
+        A complete prompt formatted for GPT consumption.
+
+    Notes
+    -----
+    - The function selects up to `RANDOM_K` words randomly from each document's preprocessed
+      text for inclusion in the prompt.
+    - If the token limit (`TOKEN_LIMIT`) is exceeded, additional documents are excluded.
+    - Prompts are generated in French and include specific constraints to maintain
+      response quality.
+
+    Examples
+    --------
+    >>> cluster = Cluster.objects.get(id=1)
+    >>> prompt = build_prompt(cluster)
+    >>> print(prompt)
+    """
+
+    prompt_fragments: list[str] = []
     enc = tiktoken.encoding_for_model(GPT_MODEL)
 
     prompt_template = (
@@ -130,7 +162,6 @@ def build_prompt(cluster: Cluster) -> str:
         document_context = document_context_template.format(
             context=document_abstract
         )
-
         prompt_fragments.append(document_context)
 
         if (len(enc.encode(prompt + "".join(prompt_fragments)))) > TOKEN_LIMIT:
