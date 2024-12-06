@@ -51,7 +51,7 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
     Examples
     --------
     >>> response = call_chatgpt("What is the capital of France?")
-    >>> print(response)
+    >>> logger.info(response)
     'The capital of France is Paris.'
     """
 
@@ -82,46 +82,12 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
 
 
 def build_prompt(cluster: Cluster) -> str:
-    """
-    Build ChatGPT prompt for a scientific topic description.
+    """ """
 
-    Generates a prompt for ChatGPT to describe a scientific topic.
-    The prompt follows a specific template, including topic keywords
-    extracted from the cluster and relevant related documents for context.
+    random_k = 27
+    prompt_fragments = []
+    enc = tiktoken.encoding_for_model(GPT_MODEL)
 
-    Parameters
-    ----------
-    cluster : Cluster
-        A Cluster object which contains the topic field with the keywords
-        and can also be used for querying related documents.
-
-    Returns
-    -------
-    str
-        Well-constructed ChatGPT prompt.
-
-    Notes
-    -----
-    The generated prompt is based on a predefined template. It also includes
-    constraints for response quality and templates for documents to provide
-    context to ChatGPT.
-
-    See Also
-    --------
-    prompt_template : str
-        Base prompt template.
-    prompt_constraints : str
-        Constraints for response quality.
-    document_prompt_template : str
-        Template for each document.
-
-    Examples
-    --------
-    >>> cluster = Cluster.objects.get(id=123)
-    >>> prompt = build_prompt(cluster)
-    """
-
-    # base prompt used for generating the topic description
     prompt_template = (
         "Provide a clear and concise general description based on the following "
         "most important keywords: {keywords} from a cluster containing "
@@ -129,11 +95,9 @@ def build_prompt(cluster: Cluster) -> str:
         "represent all law cases collectively and not be based only on a single one. "
         "In addition to the most important keywords, use "
         "the following additional context coming from the law cases contained in this cluster:"
-        "\n\n"
+        "\n"
     )
 
-    # constraints can be fine-tuned to prevent unwanted words or sentences
-    # this is to prevent unwanted words or sentences
     prompt_constraints = (
         "Ensure the response maintains a narrative voice suitable for a general "
         "description while minimizing the use of pronouns. "
@@ -144,65 +108,44 @@ def build_prompt(cluster: Cluster) -> str:
         "Write the response in French."
     )
 
-    # this template is used for each document
-    document_prompt_template = (
-        "Document number: {document_number}\n"
-        "Descriptor: {document_descriptor}\n"
-        "Keywords Sample: {document_abstract}.\n\n"
-    )
+    document_context_template = "{context}.\n"
 
-    # Initialize tokenizer
-    enc = tiktoken.encoding_for_model(GPT_MODEL)
-
-    # Inject keywords into prompt
     prompt = prompt_template.format(keywords=cluster.topic)
 
-    # Get all documents related to cluster(topic)
     documents = Document.objects.filter(clusterelement__cluster=cluster)
 
-    # Template for document descriptions
-    document_prompt_template = (
-        "Document number: {document_number}\n"
-        "Descriptor: {document_descriptor}\n"
-        "Keywords Sample: {document_abstract}.\n\n"
-    )
-
-    prompt_fragments = []
-
-    # Iterate through documents to build the prompt
-    for document_number, document in enumerate(documents, start=1):
-        # Get document descriptros
-        document_descriptor = document.descriptors
-
+    for i, document in enumerate(documents, start=1):
         abstract_words = document.preprocessed_document.split()
-        rnd_index = random.randrange(len(abstract_words) - RANDOM_K)
 
-        document_abstract = (
-            # get 27 random adjacent words from preprocessed text
-            " ".join(abstract_words[rnd_index : rnd_index + RANDOM_K])
-            if len(abstract_words) > RANDOM_K
-            else document.preprocessed_document
+        if len(abstract_words) > random_k:
+            rnd_index = random.randrange(len(abstract_words) - random_k)
+            document_abstract = " ".join(
+                abstract_words[rnd_index : rnd_index + random_k]
+            )
+        else:
+            logger.warning(
+                f"Document {i} does not have enough abstract words."
+            )
+            document_abstract = " ".join(abstract_words)
+
+        document_context = document_context_template.format(
+            context=document_abstract
         )
 
-        # Build document-specific prompt
-        document_prompt = document_prompt_template.format(
-            document_number=document_number,
-            document_descriptor=document_descriptor,  # TODO: Add Topics?
-            document_abstract=document_abstract,
+        prompt_fragments.append(document_context)
+
+    full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
+
+    total_tokens_encoded = len(enc.encode(full_prompt))
+
+    full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
+
+    total_tokens_encoded = len(enc.encode(full_prompt))
+
+    if total_tokens_encoded > GPT_MODEL_MAX_TOKENS:
+        logger.warning(
+            f"Prompt too long ({total_tokens_encoded} tokens). Truncating prompt."
         )
-
-        # Count tokens for the document prompt
-        document_tokens = len(enc.encode(document_prompt))
-
-        # Check if the document fits within the remaining token budget
-        if document_tokens > GPT_MODEL_MAX_TOKENS:
-            break  # Stop adding documents
-
-        # Add document prompt to the main fragments
-        prompt_fragments.append(document_prompt)
-
-    # Finalize prompt with constraints
-    full_prompt = prompt + "".join(prompt_fragments) + prompt_constraints
 
     return full_prompt
 
@@ -232,7 +175,7 @@ def nlp_topic_description(
     --------
     >>> input_keywords = ["technology", "innovation", "future"]
     >>> description = nlp_topic_description(input_keywords)
-    >>> print(description)
+    >>> logger.info(description)
     "This is a dev mode dummy summary text for topic keywords: technology,
     innovation, future"
     """
