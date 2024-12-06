@@ -84,7 +84,6 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
 def build_prompt(cluster: Cluster) -> str:
     """ """
 
-    random_k = 27
     prompt_fragments = []
     enc = tiktoken.encoding_for_model(GPT_MODEL)
 
@@ -117,10 +116,10 @@ def build_prompt(cluster: Cluster) -> str:
     for i, document in enumerate(documents, start=1):
         abstract_words = document.preprocessed_document.split()
 
-        if len(abstract_words) > random_k:
-            rnd_index = random.randrange(len(abstract_words) - random_k)
+        if len(abstract_words) > RANDOM_K:
+            rnd_index = random.randrange(len(abstract_words) - RANDOM_K)
             document_abstract = " ".join(
-                abstract_words[rnd_index : rnd_index + random_k]
+                abstract_words[rnd_index : rnd_index + RANDOM_K]
             )
         else:
             logger.warning(
@@ -134,18 +133,13 @@ def build_prompt(cluster: Cluster) -> str:
 
         prompt_fragments.append(document_context)
 
+        if (len(enc.encode(prompt + "".join(prompt_fragments)))) > TOKEN_LIMIT:
+            logger.warning(
+                "Reached token limit; stopping addition of further documents."
+            )
+            break  # Stop adding documents if token limit is exceeded
+
     full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
-
-    total_tokens_encoded = len(enc.encode(full_prompt))
-
-    full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
-
-    total_tokens_encoded = len(enc.encode(full_prompt))
-
-    if total_tokens_encoded > GPT_MODEL_MAX_TOKENS:
-        logger.warning(
-            f"Prompt too long ({total_tokens_encoded} tokens). Truncating prompt."
-        )
 
     return full_prompt
 
