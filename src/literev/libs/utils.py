@@ -191,7 +191,9 @@ def update_es_scores_file(
         )
 
     else:
-        path = settings.ARTICLE_DATA / f"es_scores_project_{new_project_id}.pkl"
+        path = (
+            settings.ARTICLE_DATA / f"es_scores_project_{new_project_id}.pkl"
+        )
 
         if os.path.isfile(path):
             os.remove(path)
