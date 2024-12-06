@@ -13,7 +13,7 @@
     </a>
 
     {% with actual_url=request.resolver_match.url_name %}
-      {% if actual_url != "home" %}
+      {% if actual_url != "home" and actual_url != "team" %}
         <!-- Mobile Sidebar Toggle - Hidden on Home Page -->
         <button class="navbar-toggler me-3 d-lg-none"
                 type="button"
