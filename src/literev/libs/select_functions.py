@@ -318,7 +318,9 @@ def apply_filters(
                 project, filter_dict.get("descriptors", [])
             ),
             get_documents_by_keyword(project, filter_dict.get("Keyword", [])),
-            get_documents_by_no_decis(project, filter_dict.get("Norm", [])),
+            get_documents_by_no_decis(
+                project, filter_dict.get("No_decis", [])
+            ),
             get_documents_by_result(project, filter_dict.get("Result", [])),
             get_documents_by_year_range(
                 project, filter_dict.get("year_range", [])
@@ -404,25 +406,17 @@ def get_documents_by_keyword(
     return result
 
 
-def get_documents_by_no_decis(project: Project, norms: list[str]) -> set[int]:
+def get_documents_by_no_decis(
+    project: Project, no_decis: list[str]
+) -> set[int]:
     """Retrieve document IDs filtered by 'no_decis'."""
-    # result = set()
-    # for no_d in no_decis:
-    #     documents = Document.objects.filter(
-    #         project=project, raw_document_id=no_d
-    #     ).exclude(clusterelement__isnull=True)
-    #     result.update(documents.values_list("pk", flat=True))
-
-    # return result
     result = set()
-    for norm in norms:
-        regex_key = r".*" + norm.strip() + r".*"
-        documents = (
-            Document.objects.filter(project=project)
-            .filter(Q(standards__iregex=regex_key))
-            .exclude(clusterelement__isnull=True)
-        )
+    for no_d in no_decis:
+        documents = Document.objects.filter(
+            project=project, raw_document_id=no_d
+        ).exclude(clusterelement__isnull=True)
         result.update(documents.values_list("pk", flat=True))
+
     return result
 
 
