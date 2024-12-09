@@ -252,33 +252,54 @@ def plot_clusters(
     if clusters_points.count() < 100:
         size = 16
     else:
-        size = 5  # NOQA F841
+        size = 5
 
     main_renderer = fig.scatter(
         "x",
         "y",
-        size=5,
+        size=size,
         source=source,
         marker=marker,
         color={"field": "topic", "transform": color_map},
     )
 
     tooltips = """
-		<div style="width: 400px;">
-				<div><span style="font-size: 12px; color: blue;">Decision type:</span> <span style="font-size: 12px; font-weight: bold;">@decision_type</span></div>
-				<div><span style="font-size: 12px; color: blue;">Decision Date:</span> <span style="font-size: 12px; font-weight: bold;">@decision_date</span></div>
-				<div><span style="font-size: 12px; color: blue;">Descriptors:</span> <span style="font-size: 12px; font-weight: bold;">@descriptors</span></div>
-				<div><span style="font-size: 12px; color: blue;">Standards:</span> <span style="font-size: 12px; font-weight: bold;">@standards</span></div>
-				<div><span style="font-size: 12px; color: blue;">Result:</span> <span style="font-size: 12px; font-weight: bold;">@result</span></div>
-				<div><span style="font-size: 12px; color: blue;">Topic:</span> <span style="font-size: 12px; font-weight: bold;">@topic_10</span></div>
-				<div><span style="font-size: 12px; color: blue;">Topic number:</span> <span style="font-size: 12px; font-weight: bold;">@cluster_order</span></div>
-		</div>
-    """
+				<div style="width: 400px;">
+						<div>
+								<span style="font-size: 12px; color: blue;">Decision type:</span>
+								<span style="font-size: 12px; font-weight: bold;">@decision_type</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Decision Date:</span>
+								<span style="font-size: 12px; font-weight: bold;">@decision_date</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Descriptors:</span>
+								<span style="font-size: 12px; font-weight: bold;">@descriptors</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Standards:</span>
+								<span style="font-size: 12px; font-weight: bold;">@standards</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Result:</span>
+								<span style="font-size: 12px; font-weight: bold;">@result</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Topic:</span>
+								<span style="font-size: 12px; font-weight: bold;">@topic_10</span>
+						</div>
+						<div>
+								<span style="font-size: 12px; color: blue;">Topic number:</span>
+								<span style="font-size: 12px; font-weight: bold;">@cluster_order</span>
+						</div>
+				</div>
+		"""
 
     hover = HoverTool(tooltips=tooltips, renderers=[main_renderer])
 
     fig.add_tools(hover)
-    # fig.add_layout(number_label)
+
     # Now create the hover tool, and make sure it is only active with
     # the series plotted in the previous line
 
