@@ -194,6 +194,7 @@ def plot_clusters(
         fill_color="white",
         line_color="#807876",
         source=cluster_number_source,
+        level="overlay",
     )
 
     number_label = LabelSet(
@@ -206,6 +207,7 @@ def plot_clusters(
         text_font_style="bold",
         text_align="center",
         text_baseline="middle",
+        level="overlay",
     )
 
     fig.add_layout(number_label)
