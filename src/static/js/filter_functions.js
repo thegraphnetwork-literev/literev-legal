@@ -4,6 +4,7 @@ const valueSelectorContainer = document.querySelector("#value-selector-container
 const yearSelectorContainer = document.querySelector("#year-selector-container");
 const normSelectorContainer = document.querySelector("#norm-selector-container");
 const descriptorSelectorContainer = document.querySelector("#descriptor-selector-container");
+const nodecisionSelectorContainer = document.querySelector("#nodecision-selector-container");
 const resultSelectorContainer = document.querySelector("#result-selector-container");
 const typeFilter = document.querySelector("#type-filter");
 console.log("functions filtering...")
@@ -15,6 +16,7 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = true;
         normSelectorContainer.hidden = true;
         descriptorSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = true;
         resultSelectorContainer.hidden = true;
     }
 
@@ -24,8 +26,19 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = true;
         normSelectorContainer.hidden = false;
         descriptorSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = true;
         resultSelectorContainer.hidden = true;
     }
+
+		else if (typeFilter.value == "No_decis") {
+				topicSelectorContainer.hidden = true;
+				valueSelectorContainer.hidden = true;
+				yearSelectorContainer.hidden = true;
+				normSelectorContainer.hidden = true;
+				descriptorSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = false;
+				resultSelectorContainer.hidden = true;
+		}
 
     else if (typeFilter.value == "Result") {
         topicSelectorContainer.hidden = true;
@@ -33,6 +46,7 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = true;
         normSelectorContainer.hidden = true;
         descriptorSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = true;
         resultSelectorContainer.hidden = false;
     }
 
@@ -42,7 +56,8 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = false;
         normSelectorContainer.hidden = true;
         descriptorSelectorContainer.hidden = true;
-        resultSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = true;
+				resultSelectorContainer.hidden = true;
     }
 
     else if (typeFilter.value == "descriptors") {
@@ -51,6 +66,7 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = true;
         normSelectorContainer.hidden = true;
         descriptorSelectorContainer.hidden = false;
+				nodecisionSelectorContainer.hidden = true;
         resultSelectorContainer.hidden = true;
     }
 
@@ -60,6 +76,7 @@ function checkKeySelector() {
         yearSelectorContainer.hidden = true;
         normSelectorContainer.hidden = true;
         descriptorSelectorContainer.hidden = true;
+				nodecisionSelectorContainer.hidden = true;
         resultSelectorContainer.hidden = true;
     }
 }
@@ -305,6 +322,7 @@ buttonExclude.addEventListener("click", () => {
     const topicValue = document.querySelector("#topic-value");
     const normValue = document.querySelector("#norm-filter");
     const descriptorValue = document.querySelector("#descriptor-filter");
+		const nodecisionValue = document.querySelector("#nodecision-filter");
     const resultValue = document.querySelector("#result-filter");
 
     let contentType = filterType.value;
@@ -319,6 +337,9 @@ buttonExclude.addEventListener("click", () => {
     else if (contentType == "descriptors") {
         content = descriptorValue.value;
     }
+		else if (contentType == "No_decis") {
+				content = nodecisionValue.value;
+		}
     else if (contentType == "Result") {
         content = resultValue.value;
     }
@@ -372,6 +393,7 @@ buttonAdd.addEventListener("click", () => {
     const normValue = document.querySelector("#norm-filter");
     const descriptorValue = document.querySelector("#descriptor-filter");
     const container = document.querySelector(`#filter-container-${activeFilter}`);
+		const nodecisionValue = document.querySelector("#nodecision-filter");
     const resultValue = document.querySelector("#result-filter");
 
     let contentType = filterType.value;
@@ -389,6 +411,10 @@ buttonAdd.addEventListener("click", () => {
     else if (contentType == "descriptors") {
         content = descriptorValue.value;
     }
+
+		else if (contentType == "No_decis") {
+				content = nodecisionValue.value;
+		}
 
     else if (contentType == "Result") {
         content = resultValue.value;
@@ -592,6 +618,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const textFilter = document.getElementById('text-filter');
     const normFilter = document.getElementById('norm-filter');
     const descriptorFilter = document.getElementById('descriptor-filter');
+		const nodecisionFilter = document.getElementById('nodecision-filter');
     const resultFilter = document.getElementById('result-filter');
     const topicValue = document.getElementById('topic-value');
     const addButton = document.getElementById('add-button');
@@ -602,6 +629,7 @@ document.addEventListener('DOMContentLoaded', function() {
     yearFilter.style.display = 'block';
     normFilter.style.display = 'block';
     descriptorFilter.style.display = 'block';
+		nodecisionFilter.style.display = 'block';
     resultFilter.style.display = 'block';
     topicValue.style.display = 'block';
     addButton.disabled = false;
@@ -615,6 +643,7 @@ document.addEventListener('DOMContentLoaded', function() {
             textFilter.style.display = 'none';
             normFilter.style.display = 'none';
             descriptorFilter.style.display = 'none';
+						nodecisionFilter.style.display = 'none';
             resultFilter.style.display = 'none';
             topicValue.style.display = 'none';
 
@@ -650,6 +679,7 @@ document.addEventListener('DOMContentLoaded', function() {
             textFilter.style.display = 'block';
             normFilter.style.display = selectedFilter === 'Norm' ? 'block' : 'none';
             descriptorFilter.style.display = selectedFilter === 'descriptors' ? 'block' : 'none';
+						nodecisionFilter.style.display = selectedFilter === 'No_decis' ? 'block' : 'none';
             resultFilter.style.display = selectedFilter === 'Result' ? 'block' : 'none';
             topicValue.style.display = selectedFilter === 'Topic' ? 'block' : 'none';
             addButton.disabled = false;
