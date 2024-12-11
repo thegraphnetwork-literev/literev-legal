@@ -302,7 +302,44 @@
               <hr />
               <div class="row">
                 {% for tablechoice in tablechoice_list %}
-                  <div class="col-1 mb-2 d-grid justify-content-center">
+                  <div class="col-2 mb-2 d-grid justify-content-center">
+                    <div class="checkbox-group">
+                      <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="yes-{{ tablechoice.id }}"
+                               name="yes_row"
+                               value="{{ tablechoice.id }}" />
+                        <label class="form-check-label"
+                               for="yes-{{ tablechoice.id }}">
+                          Yes
+                        </label>
+                      </div>
+                      <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="maybe-{{ tablechoice.id }}"
+                               name="maybe_row"
+                               value="{{ tablechoice.id }}"
+                               checked />
+                        <label class="form-check-label"
+                               for="maybe-{{ tablechoice.id }}">
+                          Maybe
+                        </label>
+                      </div>
+                      <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="no-{{ tablechoice.id }}"
+                               name="no_row"
+                               value="{{ tablechoice.id }}" />
+                        <label class="form-check-label"
+                               for="no-{{ tablechoice.id }}">
+                          No
+                        </label>
+                      </div>
+                    </div>
+
                     {% if tablechoice.is_check %}
                       <input style="width: 30px;
                                     height: 30px"
@@ -320,7 +357,7 @@
                              value="{{ tablechoice.id }}" />
                     {% endif %}
                   </div>
-                  <div class="col-11">
+                  <div class="col-10">
                     <div class="d-flex
                                 {% if has_es_scores %}
                                   justify-content-between
@@ -329,7 +366,7 @@
                                 {% endif %}">
                       {% if has_es_scores %}
                         <div class="fs-5 align-self-center">
-                          <span class="badge bg-score-query text-dark">Query relevance score: {{ tablechoice.es_score }} </span>
+                          <span class="badge bg-score-query text-dark">Query relevance score: {{ tablechoice.es_score | floatformat:"2" }} </span>
                         </div>
                       {% endif %}
                       <h3>
@@ -508,5 +545,35 @@
       applyOrderButton.click();
     });
 
+  </script>
+  <script>
+    // To handle unique selection in 'yes', 'maybe', 'no' options
+    const checkInputs = document.querySelectorAll(".form-check-input");
+    checkInputs.forEach((checkbox) => {
+      checkbox.addEventListener("click",(e) =>{
+
+        targetCodeId = e.target.getAttribute('id');
+
+        // get child
+        const parent = e.target.parentElement.parentElement
+        isTargetChecked = e.target.checked;
+
+        const childsElements = parent.querySelectorAll(".form-check-input")
+        childsElements.forEach((checkbox) => {
+
+          if(isTargetChecked){
+            if(targetCodeId!=checkbox.getAttribute('id')){
+              checkbox.checked=false;
+            }
+          }
+          else {
+            if(targetCodeId==checkbox.getAttribute('id')){
+              checkbox.checked=true;
+            }
+          }
+
+        })
+      })
+    })
   </script>
 {% endblock jscode %}

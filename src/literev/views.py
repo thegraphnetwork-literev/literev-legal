@@ -583,6 +583,13 @@ def tableselect(
                 int(table_id) for table_id in request.POST.getlist("check_row")
             ]
 
+        check_list_yes = request.POST.getlist("yes_row")
+        check_list_no = request.POST.getlist("no_row")
+        check_list_maybe = request.POST.getlist("maybe_row")
+        print(check_list_yes)
+        print(check_list_no)
+        print(len(check_list_maybe))
+
         if request.POST.get("get-iteration") is not None:
             dest_iteration_id = request.POST.get("get-iteration")
 

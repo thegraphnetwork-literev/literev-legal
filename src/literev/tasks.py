@@ -217,6 +217,7 @@ def back_get_documents(self, project_id: int) -> bool:
     )
     return True
 
+
 @app.task(bind=True)
 def back_get_early_results(self, project_id: int):
     """
@@ -225,38 +226,44 @@ def back_get_early_results(self, project_id: int):
     """
     project = Project.objects.get(id=project_id)
     update_task_code(project, self.request.id)
-    
-    pp_documents = [
-            document.preprocessed_document
-            for document in documents
-            if document.preprocessed_document != ""
-        ]
-    
-    list_id_docs = [
-            document.pk
-            for document in documents
-            if document.preprocessed_document != ""
-        ]
-    
-    cluster = Cluster.objects.create(
-        project=project,
-        topis="Cluster from early results"
+
+    documents = (
+        Document.objects.filter(project=project)
+        .exclude(preprocessed_document__isnull=True)
+        .exclude(preprocessed_document="")
     )
 
-    tf_idf, columns_name = create_tfidf_matrix(pp_documents)
+    pp_documents = [
+        pp_doc
+        for pp_doc in documents.values_list("preprocessed_document", flat=True)
+    ]
+
+    list_doc_ids = [
+        id_doc for id_doc in documents.values_list("id", flat=True)
+    ]
+
+    cluster = Cluster.objects.create(
+        project=project, topic="Cluster from early results"
+    )
+
+    tfidfVectorizer = TfidfVectorizer()
+    tf_idf = tfidfVectorizer.fit_transform(pp_documents)
+
     embedding_2d_array = pacmap_default(tf_idf)
 
-    
     embedding_df = pd.DataFrame(embedding_2d_array)
-    for i, doc_id in enumerate(pp_documents):
+
+    for i, doc_id in enumerate(list_doc_ids):
         ClusterElement.objects.create(
-            document_id = doc_id,
+            document_id=doc_id,
             cluster=cluster,
             pos_x=embedding_df[0][i],
-            pos_y=embedding_df[1][i]
+            pos_y=embedding_df[1][i],
         )
 
-        
+    logger.info("Success preparing early results")
+
+
 @app.task(bind=True)
 def back_get_early_results(self, project_id: int):
     """
