@@ -354,8 +354,14 @@ def projectpage(
         return redirect(reverse("search"))
 
     project = Project.objects.filter(id=project_id).first()
-    if not project or not project.is_finish:
+
+    if not project:
         return redirect(reverse("search"))
+
+    if not (project.is_finish or project.step in ["clustering", "plotting"]):
+        return redirect(reverse("search"))
+
+    context["is_finish"] = project.is_finish
 
     if request.method == "POST":
         if request.POST.get("get-refinement"):
@@ -493,29 +499,32 @@ def projectpage(
         }
     )
 
-    context.update(load_plot_data(project.pk))
+    if project.is_finish:
+        context.update(load_plot_data(project.pk))
 
-    cluster_list = (
-        Cluster.objects.filter(project=project)
-        .values_list("topic", flat=True)
-        .order_by("order")
-    )
+        cluster_list = (
+            Cluster.objects.filter(project=project)
+            .values_list("topic", flat=True)
+            .order_by("order")
+        )
 
-    context["list_topics"] = list(cluster_list)
+        context["list_topics"] = list(cluster_list)
 
-    grouped_clusters = get_grouped_clusters(project)
+        grouped_clusters = get_grouped_clusters(project)
 
-    context["list_number_topic10"] = format_grouped_clusters(grouped_clusters)
+        context["list_number_topic10"] = format_grouped_clusters(
+            grouped_clusters
+        )
 
-    topics, palette = get_color_map(context["list_topics"])
+        topics, palette = get_color_map(context["list_topics"])
 
-    context["topic_colors"] = dict(zip(topics, palette))
+        context["topic_colors"] = dict(zip(topics, palette))
 
-    context["standard_list"] = extract_refined_list(project)
+        context["standard_list"] = extract_refined_list(project)
 
-    context["descriptors_list"] = extract_refined_list(
-        project, is_descriptor=True
-    )
+        context["descriptors_list"] = extract_refined_list(
+            project, is_descriptor=True
+        )
 
     context["result_list"] = [
         "REJETE",

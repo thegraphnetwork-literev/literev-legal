@@ -129,8 +129,15 @@
                  data-bs-target="#collapse-step-article-{{ forloop.counter }}">
               <div>
                 <i class="fa-sharp fa-solid fa-chevron-right fa-sm"></i>
-                {{ project.name }}
               </div>
+            </div>
+            <div>
+              {% if project|has_early_results %}
+                <a class="ms-2 fw-bold"
+                   href="/project/{{ project.id }}">{{ project.name }}</a>
+              {% else %}
+                <a class="ms-2 fw-bold"> {{ project.name }}</a>
+              {% endif %}
             </div>
             <div class="col-2 d-grid align-items-center">
               {{ project.query }}
