@@ -416,30 +416,26 @@
                     {{ project | count_processed_documents }}
                   </td>
                 </tr>
-                <tr>
-                  <form action=""
-                        method="POST">
-                    {% csrf_token %}
-                    <div class="d-grid gap-2 col-4 mx-auto">
-                      <button type="submit"
-                              name="submit"
-                              value="filters"
-                              class="btn btn-primary btn-lg mt-2 mb-5">
-                        <i class="fa-regular fa-file-alt me-2"></i>See All Documents
-                      </button>
-                    </div>
-                  </form>
-                </tr>
-
               </tbody>
             </table>
           </div>
-
+          <form action=""
+                method="POST">
+            {% csrf_token %}
+            <div class="d-grid gap-2 col-4 mx-auto">
+              <button type="submit"
+                      name="submit"
+                      value="filters"
+                      class="btn btn-primary btn-lg mt-2 mb-5">
+                <i class="fa-regular fa-file-alt me-2"></i>See All Documents
+              </button>
+            </div>
+          </form>
         </div>
         {% if not project_id|check_shared_project %}
           <div class="row">
             <div class="mx-auto col-lg-8 col-md-12 col-sm-12"">
-              <div class="fw-bold fs-5 mb-2">
+              <div class="fw-bold fs-3 mb-2 mt-3">
                 Management
               </div>
               <form action=""
@@ -450,7 +446,7 @@
                     <button type="submit"
                             name="submit"
                             value="update"
-                            class="btn btn-primary btn-lg mt-2 mb-5">
+                            class="btn btn-primary mt-2 mb-5">
                       <i class="fa-solid fa-arrow-up-wide-short me-2"></i>Update
                     </button>
                   </div>
@@ -458,7 +454,7 @@
                     <button type="submit"
                             name="submit"
                             value="delete"
-                            class="btn btn-danger btn-lg mt-2 mb-5 text-white">
+                            class="btn btn-danger mt-2 mb-5 text-white">
                       <i class="fa-regular fa-trash-can me-2"></i>Delete
                     </button>
                   </div>
@@ -468,14 +464,14 @@
           </div>
         {% endif %}
       </div>
-      <div class="container my-2">
-        <div class="text-center">
-          <div class="fw-bold fs-3 d-inline-block me-3 mt-5">
-            Clusters plot
+      {% if is_finish %}
+        <div class="container my-2">
+          <div class="text-center">
+            <div class="fw-bold fs-3 d-inline-block me-3 mt-5">
+              Clusters plot
+            </div>
           </div>
         </div>
-      </div>
-      {% if is_finish %}
         <div class="d-flex justify-content-center mt-3 mb-5">
           <div class="d-flex container">
             {% if div_plot %}
@@ -484,14 +480,16 @@
           </div>
         </div>
       {% else %}
-        <div>
-          Clustering documents
+        <div class="row text-center mt-5 mb-5">
+          <div class="fs-5 alert alert-info">
+            <strong>Project documents are being classified into clusters.
+            Results will be displayed here when they are ready.</strong>
+          </div>
         </div>
       {% endif %}
 
       {% if is_finish %}
         {% with project|clusters_summary as summaries %}
-
           {% if summaries %}
             <div class="container mb-5">
               <h3 class="text-center mb-3">
@@ -554,7 +552,6 @@
                                 Generate <i class="fa-regular fa-pen-to-square"></i>
                               </button>
                             </div>
-
                           </div>
                         </div>
                       {% else %}

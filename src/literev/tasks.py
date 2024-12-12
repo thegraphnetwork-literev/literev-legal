@@ -231,7 +231,7 @@ def back_get_early_results(self, project_id: int):
 
     documents = (
         Document.objects.filter(project=project)
-        .exlude(preprocessed_document__isnull=True)
+        .exclude(preprocessed_document__isnull=True)
         .exclude(preprocessed_document="")
     )
 
@@ -245,7 +245,7 @@ def back_get_early_results(self, project_id: int):
     ]
 
     cluster = Cluster.objects.create(
-        project=project, topis="Cluster from early results"
+        project=project, topic="Cluster from early results"
     )
 
     tfidfVectorizer = TfidfVectorizer()

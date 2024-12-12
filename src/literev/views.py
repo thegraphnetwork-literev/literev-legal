@@ -911,7 +911,8 @@ def tableselect(
                     list_id=check_list,
                     tablechoice_page=sorted_page_table_choice,
                 )
-
+                print(check_list)
+                print("project step", project.step)
                 update_check_list_iteration(actual_user, project, iteration_id)
 
                 iterate_check_list(
