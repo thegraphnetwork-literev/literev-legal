@@ -212,8 +212,6 @@ def back_get_documents(self, project_id: int) -> bool:
         )
         return False
 
-    project.step = "preparing"
-    project.save()
     logger.info(
         f"Document collection and saving completed successfully for project {project_id}"
     )
@@ -278,6 +276,8 @@ def back_preparing_documents(self, project_id: int):
     """
 
     project = Project.objects.get(id=project_id)
+    project.step = "preparing"
+    project.save()
 
     update_task_code(project, self.request.id)
 
@@ -307,8 +307,6 @@ def back_preparing_documents(self, project_id: int):
             )
 
     logger.info("Success preparing Documents")
-    project.step = "preprocessing"
-    project.save()
 
 
 @app.task(bind=True)
@@ -323,6 +321,8 @@ def back_preprocess_documents(self, project_id: int):
     """
 
     project = Project.objects.get(id=project_id)
+    project.step = "preprocessing"
+    project.save()
 
     update_task_code(project, self.request.id)
 
@@ -370,8 +370,7 @@ def back_preprocess_documents(self, project_id: int):
             logger.error(f"Adding preprocessed Document failed. Doc ID: {pk}")
             logger.error(e)
             continue
-    project.step = "clustering"
-    project.save()
+
     logger.info("Success preprocessing Documents")
 
 
@@ -574,6 +573,7 @@ def launch_update_process(
             ),
             back_preparing_documents.si(new_project.id),
             back_preprocess_documents.si(new_project.id),
+            back_get_early_results.si(new_project.id),
             back_clustering_documents.si(new_project.id),
             back_plotting_documents.si(new_project.id),
         )
