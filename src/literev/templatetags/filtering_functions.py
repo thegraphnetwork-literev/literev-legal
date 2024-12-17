@@ -22,7 +22,6 @@ UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 
 @register.filter
 def has_early_results(project: Project) -> bool:
-    print(project.step)
     return project.step in ["clustering", "plotting"]
 
 
