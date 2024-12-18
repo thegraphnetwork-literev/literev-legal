@@ -302,12 +302,10 @@ def apply_filters(
         filter_results = _combine_filter_results(filter_dict)
 
         if filter_type == "filter-exclude":
-            # Union logic for exclude filters
             document_set |= (
                 set.union(*filter_results) if filter_results else set()
             )
         else:
-            # Intersection logic for union filters
             non_empty_sets = [result for result in filter_results if result]
             intersection_set = (
                 set.intersection(*non_empty_sets) if non_empty_sets else set()

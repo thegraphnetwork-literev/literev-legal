@@ -16,13 +16,6 @@ from django.urls import reverse
 from django.views.generic import TemplateView
 
 from literev.forms import HistoricalForm, SearchForm
-from literev.libs.context_manager import (
-    handle_filters_submission,
-    load_plot_data,
-    projectpage_load_final_results,
-    prepare_update_context,
-    validate_project_access,
-)
 from literev.libs.historical_functions import (
     filter_and_sort_projects,
     sort_all_projects,
@@ -30,6 +23,13 @@ from literev.libs.historical_functions import (
 from literev.libs.nlp import nlp_topic_description
 from literev.libs.pipeline import (
     running_restart,
+)
+from literev.libs.project_workflows import (
+    handle_filters_submission,
+    load_plot_data,
+    prepare_update_context,
+    projectpage_load_final_results,
+    validate_project_access,
 )
 from literev.libs.select_functions import (
     create_refinement,
@@ -222,6 +222,7 @@ def search_evaluate(
         context["total_documents"] = total_documents
 
     return context
+
 
 @login_required(login_url="/accounts/login/")
 def search(request: HttpRequest) -> HttpResponse:
