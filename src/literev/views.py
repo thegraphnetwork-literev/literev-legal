@@ -26,7 +26,6 @@ from literev.libs.pipeline import (
 )
 from literev.libs.project_workflows import (
     handle_filters_submission,
-    load_plot_data,
     prepare_update_context,
     projectpage_load_final_results,
     validate_project_access,
@@ -422,7 +421,6 @@ def projectpage(
                 )
             )
 
-    context.update(load_plot_data(project.pk))
     context.update(projectpage_load_final_results(user, project))
     return render(request, "projectpage.html", context)
 

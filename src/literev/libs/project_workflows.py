@@ -276,12 +276,10 @@ def projectpage_load_final_results(user, project: Project) -> dict[str, Any]:
         .order_by("order")
     )
     grouped_clusters = get_grouped_clusters(project)
-    topics, palette = get_color_map(list(cluster_list))
     refinements = ProjectRefinement.objects.filter(owner=user, project=project)
 
-    return {
+    context_data = {
         "project": project,
-        "list_number_topic10": format_grouped_clusters(grouped_clusters),
         "standard_list": extract_refined_list(project, "standards"),
         "descriptors_list": extract_refined_list(project, "descriptors"),
         "no_decision_list": extract_refined_list(project, "decision_type"),
@@ -296,7 +294,22 @@ def projectpage_load_final_results(user, project: Project) -> dict[str, Any]:
             "SANS OBJECT",
             "NO RESULT",
         ],
-        "list_topics": list(cluster_list),
-        "topic_colors": dict(zip(topics, palette)),
         "refinements": refinements,
     }
+
+    if project.is_finish:
+        topics, palette = get_color_map(list(cluster_list))
+        plot_data = load_plot_data(project.pk)
+        context_data.update(
+            {
+                "list_topics": list(cluster_list),
+                "topic_colors": dict(zip(topics, palette)),
+                "list_number_topic10": format_grouped_clusters(
+                    grouped_clusters
+                ),
+                "div_plot": plot_data["div_plot"],
+                "script_plot": plot_data["script_plot"],
+            }
+        )
+
+    return context_data
