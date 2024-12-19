@@ -194,16 +194,15 @@ class RefinementFilterTests(TestCase):
     def test_combination_all_fields(self):
         """Test combining all fields in union and exclude filters."""
         filters = {
-            "filter-union-0": {
-                "Topic": ["notification"],
-                "Norm": ["LPA.46"],
-                "Result": ["IRRECEVABLE"],
-            },
+            "filter-union-0": {"Topic": ["notification"]},
             "filter-exclude-0": {
                 "descriptors": ["PRINCIPE DE LA BONNE FOI"],
-                "year_range": ["2012"],
+                "No_decis": ["ATA/1261/2018"],
+                "Result": ["PARTIELMNT ADMIS"],
+                "Norm": ["RPAC.46A"],
+                "year_range": ["2020"],
             },
         }
         result_docs = get_filtered_document(self.project, filters)
-        expected_docs = []
+        expected_docs = [self.doc2.id]
         self.assertEqual(result_docs, expected_docs)

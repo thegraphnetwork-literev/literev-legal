@@ -422,6 +422,7 @@ def projectpage(
             )
 
     context.update(projectpage_load_final_results(user, project))
+
     return render(request, "projectpage.html", context)
 
 

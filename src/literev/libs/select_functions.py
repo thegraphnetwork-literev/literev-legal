@@ -248,6 +248,7 @@ def get_filtered_document(
         )
 
     filtered_documents = union_documents - excluded_documents
+    logging.info(f"Filtered documents: {len(filtered_documents)}")
     return list(filtered_documents)
 
 
@@ -327,10 +328,10 @@ def get_documents_by_topic(project: Project, topics: list[str]) -> set[int]:
             ).values_list("document__pk", flat=True)
             result.update(cluster_elements)
         else:
-            prepared_topic = topic.split(": ")[-1]  # Safely get the last part
+            prepared_topic = topic.split(": ")[-1]
             cluster_elements = ClusterElement.objects.filter(
                 cluster__project=project,
-                cluster__topic__icontains=prepared_topic,  # Match by substring
+                cluster__topic__icontains=prepared_topic,
             ).values_list("document__pk", flat=True)
             result.update(cluster_elements)
 
