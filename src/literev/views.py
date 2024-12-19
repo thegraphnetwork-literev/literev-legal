@@ -583,9 +583,10 @@ def tableselect(
                 int(table_id) for table_id in request.POST.getlist("check_row")
             ]
 
-        check_list_yes = request.POST.getlist("yes_row")
-        check_list_no = request.POST.getlist("no_row")
-        check_list_maybe = request.POST.getlist("maybe_row")
+        check_list_yes = [int(table_id) for table_id in request.POST.getlist("yes_row",[])]
+        check_list_no = [int(table_id) for table_id in request.POST.getlist("no_row",[])]
+        check_list_maybe = [int(table_id) for table_id in request.POST.getlist("maybe_row",[])]
+        
         print(check_list_yes)
         print(check_list_no)
         print(len(check_list_maybe))
@@ -656,8 +657,11 @@ def tableselect(
                 update_checked_document_page(
                     user=actual_user,
                     project=project,
-                    list_id=check_list,
-                    tablechoice_page=sorted_page_table_choice,
+                    check_list_yes=check_list_yes,
+                    check_list_no=check_list_no,
+                    check_list_maybe=check_list_maybe,
+                    #list_id=check_list,
+                    #tablechoice_page=sorted_page_table_choice,
                 )
 
                 update_check_list_iteration(actual_user, project, iteration_id)
@@ -699,8 +703,11 @@ def tableselect(
             update_checked_document_page(
                 user=actual_user,
                 project=project,
-                list_id=check_list,
-                tablechoice_page=sorted_page_table_choice,
+                check_list_yes=check_list_yes,
+                check_list_no=check_list_no,
+                check_list_maybe=check_list_maybe,
+                #list_id=check_list,
+                #tablechoice_page=sorted_page_table_choice,
             )
 
             return download_finalcsv(project=project)
@@ -710,8 +717,11 @@ def tableselect(
             update_checked_document_page(
                 user=actual_user,
                 project=project,
-                list_id=check_list,
-                tablechoice_page=sorted_page_table_choice,
+                check_list_yes=check_list_yes,
+                check_list_no=check_list_no,
+                check_list_maybe=check_list_maybe,
+                #list_id=check_list,
+                #tablechoice_page=sorted_page_table_choice,
             )
             return redirect(
                 reverse(
@@ -730,8 +740,11 @@ def tableselect(
             update_checked_document_page(
                 user=actual_user,
                 project=project,
-                list_id=check_list,
-                tablechoice_page=sorted_page_table_choice,
+                check_list_yes=check_list_yes,
+                check_list_no=check_list_no,
+                check_list_maybe=check_list_maybe,
+                #list_id=check_list,
+                #tablechoice_page=sorted_page_table_choice,
             )
 
             return redirect(
@@ -751,8 +764,11 @@ def tableselect(
             update_checked_document_page(
                 user=actual_user,
                 project=project,
-                list_id=check_list,
-                tablechoice_page=sorted_page_table_choice,
+                #list_id=check_list,
+                check_list_yes=check_list_yes,
+                check_list_no=check_list_no,
+                check_list_maybe=check_list_maybe,
+                #tablechoice_page=sorted_page_table_choice,
             )
             return redirect(
                 reverse(
