@@ -303,59 +303,53 @@
               <div class="row">
                 {% for tablechoice in tablechoice_list %}
                   <div class="col-2 mb-2 d-grid justify-content-center">
-                    <div class="checkbox-group">
+                    <div class="checkbox-group fs-3 gap-3">
+
                       <div class="form-check">
-                        <input class="form-check-input"
+                        <input class="form-check-input btn-check"
                                type="checkbox"
                                id="yes-{{ tablechoice.id }}"
                                name="yes_row"
-                               value="{{ tablechoice.id }}" />
-                        <label class="form-check-label"
+                               value="{{ tablechoice.id }}"
+                               autocomplete="off"
+                               {% if tablechoice.is_check == True %}
+                                 checked
+                               {% endif %} />
+                        <label class="form-check-label btn btn-outline-success"
                                for="yes-{{ tablechoice.id }}">
-                          Yes
+                          <i class="fa-solid fa-check"></i>
                         </label>
                       </div>
                       <div class="form-check">
-                        <input class="form-check-input"
+                        <input class="form-check-input btn-check"
                                type="checkbox"
                                id="maybe-{{ tablechoice.id }}"
                                name="maybe_row"
                                value="{{ tablechoice.id }}"
-                               checked />
-                        <label class="form-check-label"
+                               {% if tablechoice.is_check == None %}
+                                 checked
+                               {% endif %} />
+                        <label class="form-check-label btn btn-outline-warning"
                                for="maybe-{{ tablechoice.id }}">
-                          Maybe
+                          <i class="fa-solid fa-question"></i>
                         </label>
                       </div>
                       <div class="form-check">
-                        <input class="form-check-input"
+                        <input class="form-check-input btn-check"
                                type="checkbox"
                                id="no-{{ tablechoice.id }}"
                                name="no_row"
-                               value="{{ tablechoice.id }}" />
-                        <label class="form-check-label"
+                               value="{{ tablechoice.id }}"
+                               {% if tablechoice.is_check == False %}
+                                 checked
+                               {% endif %} />
+                        <label class="form-check-label btn btn-outline-danger"
                                for="no-{{ tablechoice.id }}">
-                          No
+                          <i class="fa-solid fa-xmark"></i>
                         </label>
                       </div>
                     </div>
 
-                    {% if tablechoice.is_check %}
-                      <input style="width: 30px;
-                                    height: 30px"
-                             type='checkbox'
-                             id="{{ tablechoice.id }}"
-                             name='check_row'
-                             value="{{ tablechoice.id }}"
-                             checked />
-                    {% else %}
-                      <input style="width: 30px;
-                                    height: 30px"
-                             type='checkbox'
-                             id="{{ tablechoice.id }}"
-                             name='check_row'
-                             value="{{ tablechoice.id }}" />
-                    {% endif %}
                   </div>
                   <div class="col-10">
                     <div class="d-flex
@@ -394,9 +388,9 @@
                     </div>
                   </div>
                   {% if hdbscan_scores %}
-                    <div class="col-1">
+                    <div class="col-2">
                     </div>
-                    <div class="col-12 text-center fs-5 mb-3">
+                    <div class="col-10 text-center fs-5 mb-3">
                       <span class="badge text-dark"
                             style="background-color: {{ tablechoice.color }}80"> {{ tablechoice.topic }}</span>
                       <span class="badge bg-light text-dark"> Topic score : {{ tablechoice.hdbscan_score | floatformat:"1" }} %</span>
@@ -441,12 +435,10 @@
                   <div class="col">
                     Documents checked: <span class="article-counter-bottom fw-bold">{{ number_Article_chosen }}</span>
                   </div>
-                  <div class="col">
+                  <!-- <div class="col">
                     Check/Uncheck all
-                    <input class="form-check-input ms-3"
-                           type="checkbox"
-                           onclick="toggle(this)" />
-                  </div>
+                    <input class="form-check-input ms-3" type="checkbox" onclick="toggle(this)" />
+                  </div> -->
                 </div>
               </div>
             </div>

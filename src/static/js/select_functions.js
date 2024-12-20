@@ -1,74 +1,19 @@
-let id_article_shown = '0';
-
-function escapeHtml(unsafe)
-{
-    return unsafe
-         .replace(/&/g, "&amp;")
-         .replace(/</g, "&lt;")
-         .replace(/>/g, "&gt;")
-         .replace(/"/g, "&quot;")
-         .replace(/'/g, "&#039;");
- }
-
-// show the article when click on cluster
-function article_show(article_id)
-{
-    document.getElementById("article_details").style.visibility = 'visible';
-    // hide the previous article
-    if(id_article_shown != '0')
-    {
-        document.getElementById(id_article_shown).style.visibility='hidden';
-    }
-    // display the article
-    document.getElementById(article_id).style.visibility='visible';
-    id_article_shown = article_id
-    // make the scroll to top
-    document.getElementById("article_details").scrollTop = 0;
-}
-
-
-function light(element)
-{
-    element.style.filter= "brightness(4000000)";
-    element.style.width ="20px"
-    element.style.height ="20px"
-    element.style.zIndex = "1";
-}
-
-function dark(element)
-{
-    element.style.width ="10px"
-    element.style.height ="15px"
-    element.style.filter= "brightness(1)"
-    element.style.zIndex = "0";
-}
-
-function light_cluster(topic)
-{
-    var graphic = document.getElementById("cluster_display")
-    var points = graphic.getElementsByClassName(topic)
-    for (let i = 0; i< points.length;i++)
-    {
-        light(points[i])
-    }
-
-}
-
-function dark_cluster(topic)
-{
-    let graphic = document.getElementById("cluster_display")
-    let points = graphic.getElementsByClassName("topic_"+topic)
-    for (let i = 0; i< points.length;i++)
-    {
-        dark(points[i])
-    }
-
-}
-
-
-
 
 //check, uncheck all
+
+// TODO: Create a function to turn maybe to yes
+
+// TODO: Create a function to turn maybe to no
+
+function maybe2Yes() {
+    const checkboxesYes = document.getElementsByName("yes_row");
+    const checkboxesNo = document.getElementsByName("no_row");
+    const checkboxesMaybe = document.getElementsByName("maybe_row");
+
+
+}
+
+// TODO: Create a function to turn maybe to yes
 function toggle(source) {
    /*
 +   * Toggle the checkboxes based on the state of the source checkbox.

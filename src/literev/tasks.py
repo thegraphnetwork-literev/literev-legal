@@ -265,52 +265,6 @@ def back_get_early_results(self, project_id: int):
 
 
 @app.task(bind=True)
-def back_get_early_results(self, project_id: int):
-    """
-    Generates early reduction of dimensionality and create early 2d map in
-    cluster and cluster elements objects
-    """
-    project = Project.objects.get(id=project_id)
-    update_task_code(project, self.request.id)
-
-    documents = (
-        Document.objects.filter(project=project)
-        .exclude(preprocessed_document__isnull=True)
-        .exclude(preprocessed_document="")
-    )
-
-    pp_documents = [
-        pp_doc
-        for pp_doc in documents.values_list("preprocessed_document", flat=True)
-    ]
-
-    list_doc_ids = [
-        id_doc for id_doc in documents.values_list("id", flat=True)
-    ]
-
-    cluster = Cluster.objects.create(
-        project=project, topic="Cluster from early results"
-    )
-
-    tfidfVectorizer = TfidfVectorizer()
-    tf_idf = tfidfVectorizer.fit_transform(pp_documents)
-
-    embedding_2d_array = pacmap_default(tf_idf)
-
-    embedding_df = pd.DataFrame(embedding_2d_array)
-
-    for i, doc_id in enumerate(list_doc_ids):
-        ClusterElement.objects.create(
-            document_id=doc_id,
-            cluster=cluster,
-            pos_x=embedding_df[0][i],
-            pos_y=embedding_df[1][i],
-        )
-
-    logger.info("Success preparing early results")
-
-
-@app.task(bind=True)
 def back_preparing_documents(self, project_id: int):
     """
     Prepares documents for n-gram extraction by processing raw document text.

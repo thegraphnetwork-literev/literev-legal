@@ -326,7 +326,7 @@ def create_iteration(
 
     no_display = [
         tc.document.id for tc in table_choice.filter(to_display=False)
-    ]
+    ]  # it coulb be valid to use as well is_check=False
 
     new_neighbors_ids = [
         tc.document.id for tc in table_choice.filter(is_initial=False)
@@ -348,7 +348,7 @@ def create_iteration(
         result_documents_ids=result_documents_ids,
     )
 
-                               
+
 def get_json_iterations_render(
     refinement_id: int,
     active_iteration_id: int,
@@ -466,19 +466,18 @@ def get_iteration(
 
     if not iteration:
         return
- 
+
     all_documents_ids = iteration.result_documents_ids
     no_display_ids = iteration.excluded_documents_ids
     no_initial_ids = iteration.new_neighbors_ids
     checked_ids = iteration.checked_documents_ids
     # maybe_ids = list(set(all_documents_ids) - set(checked_ids) - set(no_display_ids))
 
-
     TableChoice.objects.filter(user=user, project=project).delete()
     # create tablechoice with different documents id
 
     batch_size = 1000
- 
+
     for document_id_list in divide_in_chunks(all_documents_ids, batch_size):
         table_choice_objs = []
 
@@ -499,7 +498,7 @@ def get_iteration(
     TableChoice.objects.filter(document_id__in=no_display_ids).update(
         to_display=False
     )
-    
+
     # set no initial documents
     TableChoice.objects.filter(document_id__in=no_initial_ids).update(
         is_initial=False
@@ -594,19 +593,24 @@ def update_neighbour_table_choice(
         project=project,
     )
 
-    for row in table_choice.filter(is_check=True): # check if is needed to add filter  to_display=True
+    for row in table_choice.filter(is_check=True):
         neighbours = neighbour_document(row.document, project)
-        # add these document. We check if the document is already in a row
+
         for document in neighbours:
+            # Check if the document id is in the excluded set
             if document.id in excluded_set:
                 continue
+
+            # check if a tablechoice with the documente has been created before
             if table_choice.filter(document=document).first():
                 continue
+
             TableChoice.objects.create(
                 user=user,
                 project=project,
                 document=document,
                 is_initial=False,
+                # is_check=None,
             )
 
 
@@ -645,36 +649,29 @@ def reset_table_choice(
 def update_document_to_display_table_choice(
     user: User,
     project: Project,
-    check_list_no: list[int],
 ) -> bool:
     """
-    The function take a list of id object of TableChoice row and user.
-    All row who is not in list_id,
-    the boolean 'to_display' will be put to False. The function take
-    user id by security. We check if all id
-    in 'list_id' is owned by user because, the list of id come from
-    the front-end by the user
+    Sets `to_display=False` to all no checked (no selected) documents.
     """
 
-    # update the boolean 'to_display' if the document is in the
-    # list or is checked, put to True
     table_choice = TableChoice.objects.filter(user=user, project=project)
 
     if not table_choice.count():
         return
 
-    table_choice.filter(id__in=check_list_no).update(to_display=False)
+    table_choice.filter(is_check=False).update(to_display=False)
 
 
 def update_checked_document_page(
     user: User,
     project: Project,
-    #list_id: list[int],
     check_list_yes: list[int],
     check_list_no: list[int],
     check_list_maybe: list[int],
-    #tablechoice_page: list[TableChoice],
 ) -> None:
+    """
+    Updates tablechoice according to checked lists
+    """
     all_table_ids = check_list_yes + check_list_no + check_list_maybe
 
     table_choice = TableChoice.objects.filter(
@@ -686,9 +683,7 @@ def update_checked_document_page(
 
     table_choice.filter(id__in=check_list_yes).update(is_check=True)
     table_choice.filter(id__in=check_list_no).update(is_check=False)
-    table_choice.filter(id__in=check_list_maybe).update(is_check=False) # Check if it is needed set to_display=False
-    
-    #table_choice.exclude(id__in=list_id).update(is_check=False)
+    table_choice.filter(id__in=check_list_maybe).update(is_check=None)
 
 
 def update_document_is_check_table_choice(
@@ -724,10 +719,6 @@ def back_process_iterate(
     user: User,
     project: Project,
     refinement_id: int,
-    #check_list: list[int],
-    check_list_yes: list[int],
-    check_list_no: list[int],
-    check_list_maybe: list[int],
     parent_iteration_id: int,
 ) -> None:
     """
@@ -742,9 +733,7 @@ def back_process_iterate(
         search query, status and related data.
     refinement_id : int
         Refinement object id which is related with the iterations.
-    check_list : list[int]
-        A list of table_choices ids that will be used for
-        filtering
+
     Notes
     -----
     This function modifies the project.step status to
@@ -752,14 +741,13 @@ def back_process_iterate(
     process is happening.
     At the end of the process removes that status.
     """
-    #TODO: update this step to not crush with clustering , plotting step
+    # TODO: update this step to not crush with clustering , plotting step
     project.step = "processing_filters"
     project.save()
 
     update_document_to_display_table_choice(
         user=user,
         project=project,
-        check_list_no=check_list_no,
     )
 
     if parent_iteration_id == -1:
@@ -789,7 +777,7 @@ def back_process_iterate(
 
     # update exluded documents id set
     table_choices_not_selected = TableChoice.objects.filter(
-        user=user, project=project, to_display=False
+        user=user, project=project, is_check=False
     )
     excluded_document_ids_set = set(parent_iteration.excluded_documents_ids)
 
@@ -848,10 +836,6 @@ def iterate_check_list(
     user: User,
     project: Project,
     refinement_id: int,
-    #check_list: list[int],
-    check_list_yes: list[int],
-    check_list_no: list[int],
-    check_list_maybe: list[int],
     active_iteration_id: int,
 ) -> None:
     """
@@ -864,18 +848,16 @@ def iterate_check_list(
     project : project object Model database
         The project object model where is used to store
         search query, status and related data.
-    check_list : list[int]
-        A list of table_choices ids that will be used for
-        filtering
     """
-    # Check if the project has another step in progress,
+
+    # TODO:  Check if the project has another step in progress,
     # if there is any this do nothing
     if project.step not in ["", "clustering", "plotting"]:
         return
 
     filter_thread_dict[project.id] = Thread(
         target=back_process_iterate,
-        args=[user, project, refinement_id, check_list_yes,check_list_no, check_list_maybe, active_iteration_id],
+        args=[user, project, refinement_id, active_iteration_id],
         daemon=True,
     )
 
