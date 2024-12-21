@@ -326,7 +326,7 @@ def create_iteration(
 
     no_display = [
         tc.document.id for tc in table_choice.filter(to_display=False)
-    ]  # it coulb be valid to use as well is_check=False
+    ]  # it could be valid to use as well `is_check=False`
 
     new_neighbors_ids = [
         tc.document.id for tc in table_choice.filter(is_initial=False)
@@ -471,11 +471,10 @@ def get_iteration(
     no_display_ids = iteration.excluded_documents_ids
     no_initial_ids = iteration.new_neighbors_ids
     checked_ids = iteration.checked_documents_ids
-    # maybe_ids = list(set(all_documents_ids) - set(checked_ids) - set(no_display_ids))
 
     TableChoice.objects.filter(user=user, project=project).delete()
-    # create tablechoice with different documents id
 
+    # create tablechoice with different documents id
     batch_size = 1000
 
     for document_id_list in divide_in_chunks(all_documents_ids, batch_size):
@@ -492,7 +491,7 @@ def get_iteration(
 
         TableChoice.objects.bulk_create(table_choice_objs)
 
-    # There is no need to set maybe documents selection becuase is created by default
+    # There is no need to set maybe documents selection because is created by default
 
     # set excluded ids
     TableChoice.objects.filter(document_id__in=no_display_ids).update(
@@ -610,7 +609,6 @@ def update_neighbour_table_choice(
                 project=project,
                 document=document,
                 is_initial=False,
-                # is_check=None,
             )
 
 
