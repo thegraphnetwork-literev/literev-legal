@@ -509,7 +509,11 @@ def tableselect(
         return redirect(reverse("search"))
     context["project"] = project
     # enable processing message if needed
-    if project.step == "processing_filters":
+    # To check if it is running iteration process (for unfinished and finished projects)
+    # here is using project.step_number instead of project.step field
+    # project.step is could be being used in clustering step or plotting step
+    # as flag. The number 50 is just a selected number for iteration process
+    if project.step_number == 50:
         context["processing_filters"] = True
         return render(request, "tableselect.html", context)
 

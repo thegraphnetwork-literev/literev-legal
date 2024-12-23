@@ -1,40 +1,77 @@
+// Code for checking all checkboxes
 
-//check, uncheck all
+function countYesChecked() {
+  const checkboxesYes = document.getElementsByName("yes_row");
+  let counter = 0;
+  checkboxesYes.forEach((checkbox) => {
+    if (checkbox.checked == true) {
+      counter = counter + 1
+    }
+  })
 
-// TODO: Create a function to turn maybe to yes
-
-// TODO: Create a function to turn maybe to no
-
-function maybe2Yes() {
-    const checkboxesYes = document.getElementsByName("yes_row");
-    const checkboxesNo = document.getElementsByName("no_row");
-    const checkboxesMaybe = document.getElementsByName("maybe_row");
-
-
+  return counter
 }
 
-// TODO: Create a function to turn maybe to yes
-function toggle(source) {
-   /*
-+   * Toggle the checkboxes based on the state of the source checkbox.
-+   * Update the counter based on the number of checkboxes toggled.
-+   */
+function all2Yes() {
+  const checkboxesYes = document.getElementsByName("yes_row");
+  const checkboxesNo = document.getElementsByName("no_row");
+  const checkboxesMaybe = document.getElementsByName("maybe_row");
 
-    const checkboxes = document.getElementsByName('check_row');
-    let addValue = -1;
-    if(source.checked){
-        addValue = 1
-    }
-    let c = 0;
-    for(var i=0, n=checkboxes.length;i<n;i++) {
-      if (!(checkboxes[i].checked == source.checked)){
-        checkboxes[i].checked = source.checked;
-        c = c + addValue;
-      }
-    }
-    let counter = document.querySelector(".article-counter");
-    let counterBottom = document.querySelector(".article-counter-bottom");
-    let p = parseInt(counter.textContent);
-    counter.textContent = p + c;
-    counterBottom.textContent = p + c;
-  }
+  actualCheckedYes = countYesChecked();
+
+  checkboxesYes.forEach((checkbox) =>{
+    checkbox.checked = true;
+  })
+  checkboxesNo.forEach((checkbox) =>{
+    checkbox.checked = false;
+  })
+  checkboxesMaybe.forEach((checkbox) =>{
+    checkbox.checked = false;
+  })
+
+  new_total_checked = countYesChecked();
+
+  let counter = document.querySelector(".article-counter");
+  let counterBottom = document.querySelector(".article-counter-bottom");
+  let previousValue = parseInt(counter.textContent);
+  counter.textContent = previousValue - actualCheckedYes + new_total_checked;
+  counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
+}
+
+function all2Maybe() {
+  const checkboxesYes = document.getElementsByName("yes_row");
+  const checkboxesNo = document.getElementsByName("no_row");
+  const checkboxesMaybe = document.getElementsByName("maybe_row");
+
+  actualCheckedYes = countYesChecked();
+
+  checkboxesYes.forEach((checkbox) =>{
+    checkbox.checked = false;
+  })
+  checkboxesNo.forEach((checkbox) =>{
+    checkbox.checked = false;
+  })
+  checkboxesMaybe.forEach((checkbox) =>{
+    checkbox.checked = true;
+  })
+
+  new_total_checked = countYesChecked();
+
+  let counter = document.querySelector(".article-counter");
+  let counterBottom = document.querySelector(".article-counter-bottom");
+  let previousValue = parseInt(counter.textContent);
+  counter.textContent = previousValue - actualCheckedYes + new_total_checked;
+  counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
+}
+
+all2YesButtons = document.querySelectorAll(".all-yes-button");
+
+all2YesButtons.forEach((button) => {
+  button.addEventListener("click", all2Yes)
+})
+
+all2MaybeButtons = document.querySelectorAll(".all-maybe-button");
+
+all2MaybeButtons.forEach((button) => {
+  button.addEventListener("click", all2Maybe)
+})

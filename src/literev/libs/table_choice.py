@@ -174,6 +174,7 @@ def render_table_choice(
             "result": tablechoice_e.document.result,
             "standards": tablechoice_e.document.standards,
             "sample_document": rendered_sample,
+            "is_initial": tablechoice_e.is_initial,
         }
 
         if has_hdbscan_scores:
@@ -740,7 +741,7 @@ def back_process_iterate(
     At the end of the process removes that status.
     """
     # TODO: update this step to not crush with clustering , plotting step
-    project.step = "processing_filters"
+    project.step_number = 50
     project.save()
 
     update_document_to_display_table_choice(
@@ -795,7 +796,7 @@ def back_process_iterate(
         parent_iteration=parent_iteration,
     )
 
-    project.step = ""
+    project.step_number = 0
     project.save()
 
     del filter_thread_dict[project.id]
