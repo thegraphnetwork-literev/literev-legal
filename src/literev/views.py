@@ -490,7 +490,7 @@ def tableselect(
     refinement_id: int,
     iteration_id: int = -1,
     num: int = 1,
-    order_by: str = "decision_date",
+    order_by: str = "",
 ) -> HttpResponse:
     context: dict[str, Any] = {}
     context["iterations_limit_exceeded"] = False
@@ -498,12 +498,39 @@ def tableselect(
     context["has_es_scores"] = False
 
     actual_user = request.user
-
-    # Fetch the project ensuring access control for non-admin projects
     project = Project.objects.filter(
         Q(id=project_id)
         & (Q(user=actual_user) | Q(id__in=get_shared_projects_ids()))
     ).first()
+
+    # Pagination: calculate the correct slice of documents
+    current_page = max(1, num)
+
+    tablechoice = TableChoice.objects.filter(user=actual_user, project=project)
+    tablechoice_to_display = tablechoice.filter(to_display=True)
+    total_documents = tablechoice_to_display.count()
+
+    first_document = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE
+    last_document = min(
+        current_page * settings.NUMBER_ARTICLE_BY_PAGE, total_documents
+    )
+
+    sorted_table_choice = sort_table_choice(
+        project, tablechoice_to_display, order_by
+    )
+
+    sorted_page_table_choice = sorted_table_choice[
+        first_document:last_document
+    ]
+
+    tablechoice_list, has_hdbscan_scores, has_es_scores = render_table_choice(
+        project, sorted_page_table_choice
+    )
+
+    context["hdbscan_scores"] = has_hdbscan_scores
+    context["has_es_scores"] = has_es_scores
+
+    order_by = "es_score" if context.get("has_es_scores") else "-decision_date"
 
     if not project:
         return redirect(reverse("search"))
@@ -533,7 +560,7 @@ def tableselect(
                         "refinement_id": refinement_id,
                         "iteration_id": iteration_id,
                         "num": 1,
-                        "order_by": "decision_date",
+                        "order_by": order_by,
                     },
                 )
             )
@@ -543,11 +570,6 @@ def tableselect(
 
     # validate page number
     # Handle pagination: Ensure current page is valid and falls within the allowed range
-    current_page = max(1, num)
-
-    tablechoice = TableChoice.objects.filter(user=actual_user, project=project)
-    tablechoice_to_display = tablechoice.filter(to_display=True)
-    total_documents = tablechoice_to_display.count()
 
     total_pages = max(
         1,
@@ -559,20 +581,6 @@ def tableselect(
         current_page = total_pages
 
     context["sort_by"] = order_by
-
-    # Pagination: calculate the correct slice of documents
-    first_document = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE
-    last_document = min(
-        current_page * settings.NUMBER_ARTICLE_BY_PAGE, total_documents
-    )
-
-    sorted_table_choice = sort_table_choice(
-        project, tablechoice_to_display, order_by
-    )
-
-    sorted_page_table_choice = sorted_table_choice[
-        first_document:last_document
-    ]
 
     # Handle POST request for action buttons (iterate, reset, finish, navigation)
     if request.method == "POST":
@@ -606,7 +614,7 @@ def tableselect(
                             "refinement_id": refinement_id,
                             "iteration_id": int(dest_iteration_id),
                             "num": 1,
-                            "order_by": "decision_date",
+                            "order_by": order_by,
                         },
                     )
                 )
@@ -635,7 +643,7 @@ def tableselect(
                                 "refinement_id": refinement_id,
                                 "iteration_id": parent_id,
                                 "num": 1,
-                                "order_by": "decision_date",
+                                "order_by": order_by,
                             },
                         )
                     )
@@ -770,13 +778,6 @@ def tableselect(
                     },
                 )
             )
-
-    tablechoice_list, has_hdbscan_scores, has_es_scores = render_table_choice(
-        project, sorted_page_table_choice
-    )
-
-    context["hdbscan_scores"] = has_hdbscan_scores
-    context["has_es_scores"] = has_es_scores
 
     # Disable sorting by similar keywords
     # WORKAROUND to enable check why is taking long time

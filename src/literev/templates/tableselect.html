@@ -249,18 +249,7 @@
                             id="update_order_by"
                             class="form-select"
                             aria-label="Select order">
-                      <option value="decision_date"
-                              {% if sort_by == "decision_date" %}
-                                selected
-                              {% endif %}>
-                        Decision Date (Ascending)
-                      </option>
-                      <option value="-decision_date"
-                              {% if sort_by == "-decision_date" %}
-                                selected
-                              {% endif %}>
-                        Decision Date (Descending)
-                      </option>
+
                       {% if has_es_scores %}
                         <option value="es_score"
                                 {% if sort_by == "es_score" %}
@@ -269,6 +258,19 @@
                           Query relevance score
                         </option>
                       {% endif %}
+                      <option value="-decision_date"
+                              {% if sort_by == "-decision_date" %}
+                                selected
+                              {% endif %}>
+                        Decision Date (Ascending)
+                      </option>
+                      <option value="decision_date"
+                              {% if sort_by == "decision_date" %}
+                                selected
+                              {% endif %}>
+                        Decision Date (Descending)
+                      </option>
+
                       <!-- Disable sorting by similar keywords -->
                       <!-- {% for keyword in keywords %}
                       <option value="{{ keyword }}" {% if sort_by == keyword %} selected {% endif %}>
