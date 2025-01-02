@@ -74,7 +74,7 @@ groups:
             default: ""
         env-file: ./.env
         run: |
-          COVERAGE_FLAG=${{ "--cov-append" if not args.clean-cov else "" }}
+          COVERAGE_FLAG=${{ "--cov-append" if not args.clean_cov else "" }}
           CMD="pytest --cov=. $COVERAGE_FLAG ${{ args.app or args.module }} \
             --ds=${{ args.settings or env.DJANGO_SETTINGS_MODULE }} ${{ args.params }}"
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
