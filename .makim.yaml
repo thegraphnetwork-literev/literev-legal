@@ -35,7 +35,7 @@ groups:
 
       coverage-report:
         help: Generate coverage report
-        env-file: ./containers/literev/.env
+        env-file: ./.env
         env:
           POSTGRES_HOST: localhost
         run: |
