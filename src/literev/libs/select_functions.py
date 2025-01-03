@@ -153,22 +153,18 @@ def download_finalcsv(project: Project) -> HttpResponse:
 
 def add_tooltips_topic(text: str, topic_dict: dict[str, str]) -> str:
     """
-    Highlights word in words_to_highlight wrapping it with an html tag with style_class.
+    Adds html tooltips tags for rendering filters
 
     Parameters
     ----------
     text : str
-        Text where the words will be highlighted
-    words_to_highlight : list[str]
-        list of word to be highlighted.
-    style_class : str
-        style class to be assined to the word,
-        this class should exist in the css file.
-
+        Initial text to be formatted.
+    topic_dict: dict[str, str]
+        Has topic+number as a keys and topic keywords as values
     Returns
     -------
-    test : str
-        A text containing highlighted words with html tags.
+    text : str
+        A text containing topic words with tooltips html tags.
     """
     for word in topic_dict.keys():
         # Regular expression pattern to match the whole word in a case-insensitive manner
@@ -185,11 +181,24 @@ def add_tooltips_topic(text: str, topic_dict: dict[str, str]) -> str:
     return text
 
 
-def get_render_filter_list(
+def get_rendered_filters(
     filters: dict[str, str],
-) -> tuple[str, str, dict[str, str]]:
-    print("---------------- input filters")
-    print(filters)
+) -> tuple[str, str]:
+    """
+    Returns a formatted filter for refinements.
+
+    Parameters
+    ----------
+    filters : str
+        raw filters
+
+    Returns
+    -------
+    union_filters_str : str
+        Formatted union set filters.
+    excluded_filter_str : str
+        Formatted excluded set filter.
+    """
     union_filters_str = ""
     excluded_filter_str = ""
     tooltip_dict = {}

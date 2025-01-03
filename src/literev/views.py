@@ -34,7 +34,7 @@ from literev.libs.select_functions import (
     create_refinement,
     download_finalcsv,
     get_filters,
-    get_render_filter_list,
+    get_rendered_filters,
     remove_refinement,
 )
 from literev.libs.table_choice import (
@@ -812,7 +812,7 @@ def tableselect(
         try:
             raw_filter = json.loads(_refinement.filters)
             if raw_filter and not isinstance(raw_filter, str):
-                union_sets_str, excluded_set_str = get_render_filter_list(
+                union_sets_str, excluded_set_str = get_rendered_filters(
                     raw_filter
                 )
         except Exception as e:
