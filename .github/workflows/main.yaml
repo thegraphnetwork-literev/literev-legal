@@ -263,7 +263,7 @@ jobs:
 
     - name: Create volumes
       run: |
-        mkdir -p ${DOCKER_VOLUME_CONTAINER_PATH}
+        mkdir -p ${CONTAINER_VOLUME_DATA_DIR}
         mkdir -p ${POSTGRES_HOST_BACKUP}
 
     - name: Clean-up and Setup
