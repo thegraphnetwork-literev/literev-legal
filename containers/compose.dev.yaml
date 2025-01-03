@@ -8,9 +8,6 @@ services:
     volumes:
       - ../src/:/opt/services/literev/src/
 
-  literev-postgres:
-    user: root
-
   literev-celery:
     environment:
       DEBUG: 1
