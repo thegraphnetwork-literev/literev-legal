@@ -38,16 +38,10 @@ groups:
         env-file: ./.env
         env:
           POSTGRES_HOST: localhost
+          REDIS_HOST: localhost
+          SUGAR_ENV: test
         run: |
-          CMD="coverage report -m --skip-empty"
-
-          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose exec --service literev --cmd "$CMD"
-          else
-            cd src/
-            export POSTGRES_HOST=localhost
-            $CMD
-          fi
+          coverage report -m --skip-empty
 
       unit:
         help: Run tests
