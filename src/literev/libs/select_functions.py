@@ -211,8 +211,16 @@ def get_rendered_filters(
             for k, v in filter_content.items():
                 for val in v:
                     if k == "Topic":
-                        set_item = "Topic " + val.split(": ")[0]
-                        tooltip_dict[set_item] = val.split(": ")[1]
+                        set_item = (
+                            "Topic " + val.split(": ")[0]
+                            if val != "unclassified papers"
+                            else val
+                        )
+                        tooltip_dict[set_item] = (
+                            val.split(": ")[1]
+                            if val != "unclassified papers"
+                            else val
+                        )
                     else:
                         set_item = k + ": " + val
                     set_items.append(set_item)
@@ -227,8 +235,16 @@ def get_rendered_filters(
             for k, v in filter_content.items():
                 for val in v:
                     if k == "Topic":
-                        set_item = "Topic " + val.split(": ")[0]
-                        tooltip_dict[set_item] = val.split(": ")[1]
+                        set_item = (
+                            "Topic " + val.split(": ")[0]
+                            if val != "unclassified papers"
+                            else val
+                        )
+                        tooltip_dict[set_item] = (
+                            val.split(": ")[1]
+                            if val != "unclassified papers"
+                            else val
+                        )
                     else:
                         set_item = k + ": " + val
                     set_items.append(set_item)
@@ -237,8 +253,8 @@ def get_rendered_filters(
             excluded_filter_str += ")"
 
         union_filters_str = "<b> OR </b>".join(union_filter_list)
-        union_filters_str = add_tooltips_topic(union_filters_str, tooltip_dict)
 
+        union_filters_str = add_tooltips_topic(union_filters_str, tooltip_dict)
         excluded_filter_str = add_tooltips_topic(
             excluded_filter_str, tooltip_dict
         )
