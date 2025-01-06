@@ -483,6 +483,15 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
         )
 
 
+def handle_has_es_scores(project: Project) -> dict[str, Any]:
+    context: dict[str, Any] = {}
+    context["has_es_scores"] = False
+    if project.es_scores.exists():
+        context["has_es_scores"] = True
+        context["sort_by"] = "-es_score"
+    return "-es_score"
+
+
 @login_required(login_url="/accounts/login/")
 def tableselect(
     request: HttpRequest,
@@ -490,7 +499,7 @@ def tableselect(
     refinement_id: int,
     iteration_id: int = -1,
     num: int = 1,
-    order_by: str = "",
+    order_by: str = "decision_date",
 ) -> HttpResponse:
     context: dict[str, Any] = {}
     context["iterations_limit_exceeded"] = False
@@ -498,18 +507,43 @@ def tableselect(
     context["has_es_scores"] = False
 
     actual_user = request.user
+
+    # Fetch the project ensuring access control for non-admin projects
     project = Project.objects.filter(
         Q(id=project_id)
         & (Q(user=actual_user) | Q(id__in=get_shared_projects_ids()))
     ).first()
 
-    # Pagination: calculate the correct slice of documents
+    if not project:
+        return redirect(reverse("search"))
+    context["project"] = project
+    # enable processing message if needed
+    # To check if it is running iteration process (for unfinished and finished projects)
+    # here is using project.step_number instead of project.step field
+    # project.step is could be being used in clustering step or plotting step
+    # as flag. The number 50 is just a selected number for iteration process
+    if project.step_number == 50:
+        context["processing_filters"] = True
+        return render(request, "tableselect.html", context)
+
+    # validate page number
+    # Handle pagination: Ensure current page is valid and falls within the allowed range
     current_page = max(1, num)
 
     tablechoice = TableChoice.objects.filter(user=actual_user, project=project)
     tablechoice_to_display = tablechoice.filter(to_display=True)
     total_documents = tablechoice_to_display.count()
 
+    total_pages = max(
+        1,
+        (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
+        // settings.NUMBER_ARTICLE_BY_PAGE,
+    )
+
+    if current_page > total_pages:
+        current_page = total_pages
+
+    # Pagination: calculate the correct slice of documents
     first_document = (current_page - 1) * settings.NUMBER_ARTICLE_BY_PAGE
     last_document = min(
         current_page * settings.NUMBER_ARTICLE_BY_PAGE, total_documents
@@ -530,19 +564,9 @@ def tableselect(
     context["hdbscan_scores"] = has_hdbscan_scores
     context["has_es_scores"] = has_es_scores
 
-    order_by = "es_score" if context.get("has_es_scores") else "-decision_date"
-
-    if not project:
-        return redirect(reverse("search"))
-    context["project"] = project
-    # enable processing message if needed
-    # To check if it is running iteration process (for unfinished and finished projects)
-    # here is using project.step_number instead of project.step field
-    # project.step is could be being used in clustering step or plotting step
-    # as flag. The number 50 is just a selected number for iteration process
-    if project.step_number == 50:
-        context["processing_filters"] = True
-        return render(request, "tableselect.html", context)
+    if has_es_scores:
+        order_by = "-es_score"
+        context["sort_by"] = "-es_score"
 
     # get iteration_id if not given
     if iteration_id == -1:
@@ -567,20 +591,6 @@ def tableselect(
 
     if iteration_id == -1:
         return redirect(reverse("search"))
-
-    # validate page number
-    # Handle pagination: Ensure current page is valid and falls within the allowed range
-
-    total_pages = max(
-        1,
-        (total_documents + settings.NUMBER_ARTICLE_BY_PAGE - 1)
-        // settings.NUMBER_ARTICLE_BY_PAGE,
-    )
-
-    if current_page > total_pages:
-        current_page = total_pages
-
-    context["sort_by"] = order_by
 
     # Handle POST request for action buttons (iterate, reset, finish, navigation)
     if request.method == "POST":
