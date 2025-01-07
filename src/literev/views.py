@@ -481,12 +481,33 @@ def tableselect(
     num: int = 1,
     order_by: str = "decision_date",
 ) -> HttpResponse:
+    """
+    Handles table selection for a given project, refinement, and iteration.
+
+    Parameters
+    ----------
+    request : HttpRequest
+        The HTTP request object.
+    project_id : int
+        The project ID.
+    refinement_id : int
+        The refinement ID.
+    iteration_id : int, optional
+        The iteration ID (default is -1 for latest iteration).
+    num : int, optional
+        Page number for pagination (default is 1).
+    order_by : str, optional
+        Sorting criteria (default is "decision_date").
+    """
     project = Project.objects.filter(
         Q(id=project_id)
         & (Q(user=request.user) | Q(id__in=get_shared_projects_ids()))
     ).first()
 
     if not project:
+        logging.warning(
+            f"Project not found or unauthorized access: {project_id}"
+        )
         return redirect(reverse("search"))
 
     if project.step_number == 50:
@@ -502,7 +523,6 @@ def tableselect(
 
     context = handler.get_context()
 
-    # Handle iteration retrieval if not provided
     if iteration_id == -1:
         iteration_redirect = handler.get_iteration_redirect()
         if iteration_redirect:
@@ -514,7 +534,6 @@ def tableselect(
             return response
 
     refinement = ProjectRefinement.objects.filter(id=refinement_id).first()
-
     if refinement:
         try:
             raw_filter = json.loads(refinement.filters)
@@ -523,7 +542,10 @@ def tableselect(
                     get_rendered_filters(raw_filter)
                 )
         except Exception as e:
-            logging.warning(f"Error processing refinement filters: {e}")
+            logging.error(f"Error processing refinement filters: {e}")
+            context["error_message"] = (
+                "An error occurred while processing filters. Please try again later."
+            )
 
     context.update(
         {
