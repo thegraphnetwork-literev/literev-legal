@@ -493,7 +493,7 @@ def tableselect(
     refinement_id : int
         The refinement ID.
     iteration_id : int, optional
-        The iteration ID (default is -1 for latest iteration).
+        The iteration ID (default is -1 for the latest iteration).
     num : int, optional
         Page number for pagination (default is 1).
     order_by : str, optional
@@ -533,6 +533,7 @@ def tableselect(
         if response:
             return response
 
+    # Process refinement filters
     refinement = ProjectRefinement.objects.filter(id=refinement_id).first()
     if refinement:
         try:
@@ -547,11 +548,13 @@ def tableselect(
                 "An error occurred while processing filters. Please try again later."
             )
 
+    # Add project details to the context
     context.update(
         {
             "project_id": project_id,
             "iteration_id": iteration_id,
             "project": project,
+            "sort_by": order_by,
         }
     )
     return render(request, "tableselect.html", context)
