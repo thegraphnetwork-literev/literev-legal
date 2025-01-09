@@ -43,41 +43,12 @@ dependencies = [
   "langchain>=0.3.6",
   "django-filter>=24.3",
 ]
-dev = [
-  "pytest>=8.3.3",
-  "jupyterlab>=4.1.4",
-  "pytest-cov>=5",
-  "pytest-django>=4.9.0",
-  "pre-commit>=3.0.0",
-  "bandit>=1.7.5",
-  "compose-go>=2.23.0",
-  "containers-sugar[tui] (>=1.16.1,<1.2)",
-  "django-stubs<4.2.5",
-  "django-stubs-ext<4.2.5",
-  "django-debug-toolbar>=4.1.0",
-  "django-extensions>=3.2.3",
-  "djlint>=1.32.1",
-  "ipython>=8.14.0",
-  "jupyter>=1",
-  "makim==1.20.0",
-  "mccabe>=0.7.0",
-  "mypy>=1.8", # issue: https://github.com/typeddjango/django-stubs/issues/1802
-  "notebook>=6.5.4",
-  "pdbpp>=0.10.3",
-  "ruff>=0.1.5",
-  "vulture>=2.7",
-  "django-coverage-plugin>=3.1",
-]
 
 [tool.poetry]
-name = "literev"
-version = "0.11.0"  # semantic-release
-description = ""
-authors = ["Aziza <FatmaAziza.Merzouki@unige.ch>", "Erol <Erol.Orel@unige.ch>"]
 packages = [
     { include = "literev/*.py", from = "src" },
 ]
-# package-mode = false
+#package-mode = false
 
 [[tool.poetry.source]]
 name = "pytorch-cpu"
@@ -92,6 +63,31 @@ torch = [
 torchvision = [
   {version = ">=0.20.0", source="pytorch-cpu"},
 ]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3.3"
+jupyterlab = "^4.1.4"
+pytest-cov = ">=5"
+pytest-django = "^4.9.0"
+pre-commit = ">=3.0.0"
+bandit = ">=1.7.5"
+compose-go = ">=2.23.0"
+containers-sugar = {version = "1.16.1", extras = ["tui"]}
+django-stubs = "<4.2.5"
+django-stubs-ext = "<4.2.5"
+django-debug-toolbar = ">=4.1.0"
+django-extensions = ">=3.2.3"
+djlint = ">=1.32.1"
+ipython = ">=8.14.0"
+jupyter = ">=1"
+makim = "1.20.0"
+mccabe = ">=0.7.0"
+mypy = ">=1.8" # issue: https://github.com/typeddjango/django-stubs/issues/1802
+notebook = ">=6.5.4"
+pdbpp = ">=0.10.3"
+ruff = ">=0.1.5"
+vulture = ">=2.7"
+django-coverage-plugin = ">=3.1"
 
 
 [tool.pytest.ini_options]
