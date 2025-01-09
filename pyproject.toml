@@ -70,10 +70,14 @@ dev = [
 ]
 
 [tool.poetry]
+name = "literev"
+version = "0.11.0"  # semantic-release
+description = ""
+authors = ["Aziza <FatmaAziza.Merzouki@unige.ch>", "Erol <Erol.Orel@unige.ch>"]
 packages = [
     { include = "literev/*.py", from = "src" },
 ]
-package-mode = false
+# package-mode = false
 
 [[tool.poetry.source]]
 name = "pytorch-cpu"
