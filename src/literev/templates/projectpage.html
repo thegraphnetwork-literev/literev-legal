@@ -632,9 +632,11 @@
                   <option value="Result">
                     Result
                   </option>
-                  <option value="chamber">
-                    Chamber
-                  </option>
+                  {% if is_civil_court %}
+                    <option value="chamber">
+                      Chamber
+                    </option>
+                  {% endif %}
                 </select>
               </div>
             </div>
@@ -655,7 +657,7 @@
                 <input id="chamber-filter"
                        class="form-control"
                        list="datalistChamber"
-                       placeholder="Chamber" />
+                       placeholder="Court Division" />
                 <datalist id="datalistChamber">
                   {% for chamber in chambers_list %}
                     <option value="{{ chamber }}">
