@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.generic import TemplateView
 
 from literev.forms import HistoricalForm, SearchForm
+from literev.libs.data_files import get_es_scores
 from literev.libs.historical_functions import (
     filter_and_sort_projects,
     sort_all_projects,
@@ -37,6 +38,8 @@ from literev.libs.select_functions import (
 )
 from literev.libs.table_choice import (
     create_iteration,
+    get_iteration,
+    remove_iteration_get_parent,
     update_new_table_choice,
 )
 from literev.libs.tableselect_workflows import TableSelectHandler
@@ -479,7 +482,7 @@ def tableselect(
     refinement_id: int,
     iteration_id: int = -1,
     num: int = 1,
-    order_by: str = "decision_date",
+    order_by: str = "es_score",
 ) -> HttpResponse:
     """
     Handles table selection for a given project, refinement, and iteration.
@@ -517,6 +520,20 @@ def tableselect(
             {"processing_filters": True, "project": project},
         )
 
+    if order_by == "es_scores" and not get_es_scores(project):
+        return redirect(
+            reverse(
+                "tableselect",
+                kwargs={
+                    "project_id": project_id,
+                    "refinement_id": refinement_id,
+                    "iteration_id": iteration_id,
+                    "num": 1,
+                    "order_by": "-decision_date",
+                },
+            )
+        )
+
     handler = TableSelectHandler(
         request, project_id, refinement_id, iteration_id, num, order_by
     )
@@ -529,7 +546,61 @@ def tableselect(
             return iteration_redirect
 
     if request.method == "POST":
+        # check for get and remove iterations
+        if request.POST.get("get-iteration") is not None:
+            dest_iteration_id = request.POST.get("get-iteration")
+
+            if dest_iteration_id is not None:
+                get_iteration(
+                    request.user,
+                    project,
+                    refinement_id,
+                    int(dest_iteration_id),
+                )
+                # add a redirect tableselect
+                return redirect(
+                    reverse(
+                        "tableselect",
+                        kwargs={
+                            "project_id": project_id,
+                            "refinement_id": refinement_id,
+                            "iteration_id": int(dest_iteration_id),
+                            "num": 1,
+                            "order_by": "es_scores",
+                        },
+                    )
+                )
+
+        if request.POST.get("remove-iteration") is not None:
+            removed_iteration_id = request.POST.get("remove-iteration")
+
+            if removed_iteration_id is not None:
+                parent_id = remove_iteration_get_parent(
+                    request.user,
+                    project,
+                    refinement_id,
+                    int(removed_iteration_id),
+                )
+
+                if parent_id and iteration_id == int(removed_iteration_id):
+                    get_iteration(
+                        request.user, project, refinement_id, parent_id
+                    )
+
+                    return redirect(
+                        reverse(
+                            "tableselect",
+                            kwargs={
+                                "project_id": project_id,
+                                "refinement_id": refinement_id,
+                                "iteration_id": parent_id,
+                                "num": 1,
+                                "order_by": "es_scores",
+                            },
+                        )
+                    )
         response = handler.handle_post_actions()
+
         if response:
             return response
 
