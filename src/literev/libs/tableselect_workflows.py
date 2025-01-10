@@ -13,6 +13,7 @@ from literev.libs.table_choice import (
     get_iteration,
     get_json_iterations_render,
     iterate_check_list,
+    remove_iteration_get_parent,
     render_table_choice,
     reset_table_choice,
     sort_table_choice,
@@ -216,6 +217,65 @@ class TableSelectHandler:
 
     def handle_post_actions(self) -> Optional[HttpResponse]:
         """Handle POST actions based on the 'submit' value."""
+
+        # Check for get-iteration and remove iteration
+        if self.request.POST.get("get-iteration") is not None:
+            dest_iteration_id = self.request.POST.get("get-iteration")
+
+            if dest_iteration_id is not None:
+                get_iteration(
+                    self.request.user,
+                    self.project,
+                    self.refinement_id,
+                    int(dest_iteration_id),
+                )
+                return redirect(
+                    reverse(
+                        "tableselect",
+                        kwargs={
+                            "project_id": self.project_id,
+                            "refinement_id": self.refinement_id,
+                            "iteration_id": int(dest_iteration_id),
+                            "num": 1,
+                            "order_by": self.order_by,
+                        },
+                    )
+                )
+
+        if self.request.POST.get("remove-iteration") is not None:
+            removed_iteration_id = self.request.POST.get("remove-iteration")
+
+            if removed_iteration_id is not None:
+                parent_id = remove_iteration_get_parent(
+                    self.request.user,
+                    self.project,
+                    self.refinement_id,
+                    int(removed_iteration_id),
+                )
+
+                if parent_id and self.iteration_id == int(
+                    removed_iteration_id
+                ):
+                    get_iteration(
+                        self.request.user,
+                        self.project,
+                        self.refinement_id,
+                        parent_id,
+                    )
+
+                    return redirect(
+                        reverse(
+                            "tableselect",
+                            kwargs={
+                                "project_id": self.project_id,
+                                "refinement_id": self.refinement_id,
+                                "iteration_id": parent_id,
+                                "num": 1,
+                                "order_by": self.order_by,
+                            },
+                        )
+                    )
+
         submit = self.request.POST.get("submit")
         check_list_yes = [
             int(id) for id in self.request.POST.getlist("yes_row", [])
