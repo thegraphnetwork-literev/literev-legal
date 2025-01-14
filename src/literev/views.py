@@ -70,21 +70,6 @@ class HomePageView(TemplateView):
 def search_search(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
-    """
-    Handles the search functionality and initiates project creation based on the selected indices.
-
-    Parameters
-    ----------
-    request : HttpRequest
-        The request object containing form data.
-    context : dict[str, Any]
-        The context dictionary to be passed to the template.
-
-    Returns
-    -------
-    dict[str, Any]
-        The updated context dictionary.
-    """
     search_form = SearchForm(request.POST)
     context["search_form"] = search_form
 
@@ -95,6 +80,10 @@ def search_search(
     if search_form.is_valid():
         project_name = search_form.cleaned_data["project_name"]
         query = search_form.cleaned_data["query"]
+        natural_language_query = search_form.cleaned_data[
+            "natural_language_query"
+        ]  # Retrieve selected search type
+
         range_begin_date = search_form.cleaned_data["range_begin_date"]
         range_end_date = search_form.cleaned_data["range_end_date"]
 
@@ -113,10 +102,11 @@ def search_search(
         new_data = {
             "project_name": project_name,
             "query": query,
+            "natural_language_query": natural_language_query,  # Store search type in session
             "range_begin_date": range_begin_date.strftime("%Y/%m/%d"),
             "range_end_date": range_end_date.strftime("%Y/%m/%d"),
             "total_documents": total_documents,
-            "selected_indices": selected_indices,  # Store selected indices in session
+            "selected_indices": selected_indices,
         }
 
         logging.info(
@@ -124,6 +114,7 @@ def search_search(
         )
         context.update(new_data)
         request.session.update(new_data)
+        print(context)
 
     return context
 

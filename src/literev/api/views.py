@@ -20,6 +20,36 @@ from literev.models import Project, ProjectDocumentRAG, ProjectRAG, TableChoice
 from literev.tasks import get_shared_projects_ids, task_rag_result_table
 
 
+class ConvertToBooleanQueryAPIView(APIView):
+    """
+    Convert natural language queries to boolean queries.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, natural_lenguage: str) -> Response:
+        """
+        Handles GET requests to translate a natural language query
+        into a boolean query.
+
+        Parameters
+        ----------
+        request : Request
+            The HTTP request object.
+        natural_lenguage : str
+            The natural language query string to convert.
+
+        Returns
+        -------
+        Response
+            A JSON response containing the translated boolean query.
+        """
+        # Simulated translation logic (replace with actual implementation)
+        boolean_translated_query = {"query": f"Processed: {natural_lenguage}"}
+
+        return Response(boolean_translated_query, status=status.HTTP_200_OK)
+
+
 class ProjectRAGbyProjectIdAPIView(APIView):
     """Handle ProjectRAG by Project ID."""
 

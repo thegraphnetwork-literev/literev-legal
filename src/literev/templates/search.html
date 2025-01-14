@@ -239,10 +239,32 @@
 
                   <!-- Query Inputs -->
                   <div class="row text-center mb-3">
+
+                    <!-- Natural Language Query -->
+                    <div class="col-12 input-group mb-3">
+                      <span class="input-group-text d-none d-lg-block">Natural Language:</span>
+                      {{ search_form.natural_language_query }}
+                    </div>
+                    <div class="col-12 mb-3 text-center">
+                      <button type="button"
+                              class="btn btn-outline-secondary"
+                              id="translate-button">
+                        Translate
+                      </button>
+                    </div>
+
+                    <!-- Boolean Query -->
+                    <div class="col-12 input-group mb-3">
+                      <span class="input-group-text d-none d-lg-block">Boolean Query:</span>
+                      {{ search_form.boolean_query }}
+                    </div>
+
+                    <!-- Query -->
                     <div class="col-12 input-group mb-3">
                       <span class="input-group-text d-none d-lg-block">Search Terms:</span>
                       {{ search_form.query }}
                     </div>
+
                     <div class="col-12 col-sm-6 mb-2">
                       <div class="input-group">
                         <span class="input-group-text">Decision Date From:</span>
@@ -332,6 +354,40 @@
 {% endblock content %}
 
 {% block jscode %}
+
+  <script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const translateButton = document.getElementById("translate-button");
+    const naturalLanguageQueryInput = document.querySelector("input[name='natural_language_query']");
+    const booleanQueryInput = document.querySelector("input[name='boolean_query']");
+
+    translateButton.addEventListener("click", async function (event) {
+      event.preventDefault();
+      if (!naturalLanguageQueryInput.value.trim()) {
+        alert("Please enter a natural language query to translate.");
+        return;
+      }
+
+      translateButton.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Translating...`;
+      translateButton.disabled = true;
+
+      try {
+        const response = await axios.get(`/api/nl-to-bool-query/${encodeURIComponent(naturalLanguageQueryInput.value)}/`);
+        if (response.status === 200 && response.data.query) {
+          booleanQueryInput.value = response.data.query;
+        } else {
+          alert("Error translating the natural language query.");
+        }
+      } catch (error) {
+        alert("Failed to connect to the translation service.");
+      } finally {
+        translateButton.innerHTML = "Translate";
+        translateButton.disabled = false;
+      }
+    });
+  });
+  </script>
+
   <script>
 document.addEventListener("DOMContentLoaded", function() {
   // Select necessary DOM elements
