@@ -70,10 +70,26 @@ class HomePageView(TemplateView):
 def search_search(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
+    """
+    Evaluate the search form and update the context with the total number of
+    documents and selected indices. If the search form is valid, the function
+    will also update the session with the new data.
+
+    Parameters
+    ----------
+    request : HttpRequest
+        The request object.
+    context : dict[str, Any]
+        The context dictionary.
+
+    Returns
+    -------
+    dict[str, Any]
+        The updated context.
+    """
     search_form = SearchForm(request.POST)
     context["search_form"] = search_form
 
-    # Capture the selected indices from the POST request
     selected_indices = request.POST.get("selected_indices", "").split(",")
     context["selected_indices"] = selected_indices
 
@@ -82,12 +98,11 @@ def search_search(
         query = search_form.cleaned_data["query"]
         natural_language_query = search_form.cleaned_data[
             "natural_language_query"
-        ]  # Retrieve selected search type
+        ]
 
         range_begin_date = search_form.cleaned_data["range_begin_date"]
         range_end_date = search_form.cleaned_data["range_end_date"]
 
-        # Calculate total documents for each selected index
         total_documents = sum(
             get_number_documents(
                 index_name, query, range_begin_date, range_end_date
@@ -95,14 +110,12 @@ def search_search(
             for index_name in selected_indices
         )
 
-        # Enable the continue message box if criteria are met
         context["continue_message_box"] = True
 
-        # Update context and session with the new data
         new_data = {
             "project_name": project_name,
             "query": query,
-            "natural_language_query": natural_language_query,  # Store search type in session
+            "natural_language_query": natural_language_query,
             "range_begin_date": range_begin_date.strftime("%Y/%m/%d"),
             "range_end_date": range_end_date.strftime("%Y/%m/%d"),
             "total_documents": total_documents,
@@ -114,7 +127,6 @@ def search_search(
         )
         context.update(new_data)
         request.session.update(new_data)
-        print(context)
 
     return context
 

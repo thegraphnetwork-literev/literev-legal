@@ -36,17 +36,6 @@ class SearchForm(forms.Form):
     )
     # creation date is automatically given when the Research Object is created
     # and corresponds to the current date
-    boolean_query = forms.CharField(
-        max_length=4096,  # 2**12
-        widget=forms.TextInput(
-            attrs={
-                "class": "fs-5 form-control ",
-                "placeholder": "Boolean query",
-            }
-        ),
-        label="",
-        required=True,
-    )
 
     query = forms.CharField(
         max_length=4096,  # 2**12

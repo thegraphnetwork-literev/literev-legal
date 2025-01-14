@@ -255,12 +255,6 @@
 
                     <!-- Boolean Query -->
                     <div class="col-12 input-group mb-3">
-                      <span class="input-group-text d-none d-lg-block">Boolean Query:</span>
-                      {{ search_form.boolean_query }}
-                    </div>
-
-                    <!-- Query -->
-                    <div class="col-12 input-group mb-3">
                       <span class="input-group-text d-none d-lg-block">Search Terms:</span>
                       {{ search_form.query }}
                     </div>
@@ -359,7 +353,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     const translateButton = document.getElementById("translate-button");
     const naturalLanguageQueryInput = document.querySelector("input[name='natural_language_query']");
-    const booleanQueryInput = document.querySelector("input[name='boolean_query']");
+    const booleanQueryInput = document.querySelector("input[name='query']");
 
     translateButton.addEventListener("click", async function (event) {
       event.preventDefault();
