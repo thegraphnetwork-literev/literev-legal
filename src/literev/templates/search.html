@@ -63,52 +63,61 @@
                       <i class="bi bi-database me-2"></i> Select Source
                     </h6>
                   </div>
-
+                  <!-- Radio Inputs for Jurisprudence Sources -->
                   <div class="form-check ps-sm-5 text-start">
-                    <input class="form-check-input"
-                           type="radio"
-                           name="index_names"
-                           value="administrative_court"
-                           id="adminCourtRadio"
-                           {% if search_form.data.index_names == "administrative_court" %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="adminCourtRadio">
-                      Administrative Court
-                    </label>
-                  </div>
-
-                  <div class="form-check ps-sm-5 text-start">
-                    <input class="form-check-input"
-                           type="radio"
-                           name="index_names"
-                           value="civil_court"
-                           id="civilCourtRadio"
-                           {% if search_form.data.index_names == "civil_court" %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="civilCourtRadio">
-                      Civil Court
-                    </label>
-                  </div>
-
-                  <div class="form-check ps-sm-5 text-start">
-                    <input class="form-check-input"
-                           type="radio"
-                           name="index_names"
-                           value="penal_court"
-                           id="penalCourtRadio"
-                           {% if search_form.data.index_names == "penal_court" %}
-                             checked
-                           {% endif %} />
-                    <label class="form-check-label"
-                           for="penalCourtRadio">
-                      Penal Court
-                    </label>
+                    <div class="form-check">
+                      <input class="form-check-input index-radio"
+                             type="radio"
+                             name="index_names"
+                             value="administrative_court"
+                             id="adminCourtRadio"
+                             {% if "administrative_court" in selected_indices %}
+                               checked
+                             {% endif %}
+                             required />
+                      <label class="form-check-label"
+                             for="adminCourtRadio">
+                        Administrative Court
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input index-radio"
+                             type="radio"
+                             name="index_names"
+                             value="civil_court"
+                             id="civilCourtRadio"
+                             {% if "civil_court" in selected_indices %}
+                               checked
+                             {% endif %}
+                             required />
+                      <label class="form-check-label"
+                             for="civilCourtRadio">
+                        Civil Court
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input index-radio"
+                             type="radio"
+                             name="index_names"
+                             value="penal_court"
+                             id="penalCourtRadio"
+                             {% if "penal_court" in selected_indices %}
+                               checked
+                             {% endif %}
+                             required />
+                      <label class="form-check-label"
+                             for="penalCourtRadio">
+                        Penal Court
+                      </label>
+                    </div>
                   </div>
                 </div>
+
+                <!-- Hidden Field to Store Selected Index -->
+                <input type="hidden"
+                       name="selected_indices"
+                       id="selectedIndicesField"
+                       value="" />
 
                 <!-- Natural Language Query -->
                 <div class="row mt-3 justify-content-center">

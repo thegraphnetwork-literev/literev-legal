@@ -23,6 +23,13 @@ class SearchForm(forms.Form):
         required=True,
     )
 
+    selected_indices = forms.CharField(
+        max_length=4096,  # 2**12
+        widget=forms.HiddenInput(),
+        label="",
+        required=True,
+    )
+
     natural_language_query = forms.CharField(
         max_length=4096,  # 2**12
         widget=forms.TextInput(
@@ -70,6 +77,12 @@ class SearchForm(forms.Form):
 
         if not data:
             raise ValidationError("Form is empty.")
+
+        if not data.get("selected_indices"):
+            self.add_error(
+                "selected_indices",
+                "The 'Select Source' field is required and cannot be empty. Please ensure a valid selection is made.",
+            )
 
         if not data.get("range_begin_date"):
             self.add_error(
