@@ -1,6 +1,8 @@
 # ref: https://github.com/mamba-org/micromamba-docker/blob/main/Dockerfile
 
-FROM condaforge/mambaforge:23.11.0-0
+ARG ENV=prod
+
+FROM ghcr.io/thegraphnetwork-literev/literev-legal-deps:${ENV}
 
 LABEL maintainer="Ivan Ogasawara <ivan.ogasawara@gmail.com>"
 LABEL org.opencontainers.image.title="LiteRev"
@@ -24,24 +26,7 @@ ENV TZ=Etc/UTC
 ARG UID
 ARG GID
 
-RUN apt-get update -y \
-  && apt-get install -y \
-    apt-utils \
-    build-essential \
-    curl \
-    tini \
-    nginx \
-    snapd \
-    sudo \
-    tzdata \
-    gcc-multilib \
-    g++-multilib \
-    openssl \
-  && rm -rf /var/lib/apt/lists/* \
-    /var/cache/apt/archives \
-    /tmp/*
-
-RUN addgroup --gid ${GID} literev \
+RUN addgroup --gid ${GID} \
   && useradd --uid ${UID} --gid ${GID} -ms /bin/bash literev \
   && mkdir -p /opt/services/literev /opt/data/literev \
   && chmod -R a+rwx /opt/conda /opt/services \
@@ -55,26 +40,13 @@ USER literev
 WORKDIR /opt/services/literev
 
 COPY --chown=literev:literev ./conda/ /tmp/conda
-# COPY --chown=literev:literev ./.github/workflows/.condarc /home/literev/.condarc
 
 ARG HTTP_PROXY
 ARG HTTPS_PROXY
 
-RUN mamba env create -n $ENV_NAME --file /tmp/conda/base.yaml \
-  && mamba env update -n $ENV_NAME --file /tmp/conda/service-linux-extra.yaml \
-  && conda clean --all \
-  && find /opt/conda/ -type f,l -name '*.pyc' -delete \
-  && find /opt/conda/ -type f,l -name '*.js.map' -delete \
-  && rm -rf /opt/conda/pkgs /tmp/*
-
-ENV CONDA_PREFIX /opt/conda/envs/$ENV_NAME
-ENV PATH ${CONDA_PREFIX}/bin:$PATH
-
 # install dependencies
 COPY --chown=literev:literev pyproject.toml poetry.lock /opt/services/literev/
 COPY --chown=literev:literev containers/literev/scripts/install-deps.sh /tmp/install-deps.sh
-
-ARG ENV=prod
 
 RUN /tmp/install-deps.sh
 

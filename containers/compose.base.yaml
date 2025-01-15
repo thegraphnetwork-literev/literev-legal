@@ -27,7 +27,6 @@ services:
         - HTTPS_PROXY=${https_proxy}
     user: "literev:literev"
 
-
   literev:
     extends: literev-base
     hostname: literev
