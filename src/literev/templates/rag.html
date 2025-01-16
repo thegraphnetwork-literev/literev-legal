@@ -69,32 +69,131 @@
     <span class="ms-3 fs-4 text-secondary">Asking to LiteRev RAG ...</span>
   </div>
 
-  <div class="container pb-5 px-4"
-       id="resultsQuestion"
-       style="display: none">
-    <div class="fs-5 row"
-         style="overflow:auto">
-      <strong>Question:</strong>
-      <span id="questionText"></span>
-    </div>
+  <div class="container pb-5 px-5">
+    <!-- ✅ Separate Section for Answers -->
+    {% if selected_rag %}
+      <div class="container pb-3 px-3 mt-1">
+        <h3 class="fw-mb-5 px-3">
+          <span class="text-muted">{{ selected_rag.query }}</span>
+        </h3>
+        <hr />
+        {% if document_rags %}
+          <div class="container">
+            {% for doc_rag in document_rags %}
+              <div class="project-search-metadata col-12">
+                <div class="d-flex justify-content-between mb-2">
+                  <h3>
+                    <span class="badge text-bg-dark">
+                      <a class="text-white"
+                         href="{{ doc_rag.document.url_document }}"
+                         target="_blank">
+                        {{ doc_rag.document.procedure_type }}
+                      </a>
+                    </span>
+                  </h3>
+                </div>
+                <div class="ms-auto mt-3 text-start mb-3">
+                  <div>
+                    <b>{{ doc_rag.document.decision_type }}</b>, du {{ doc_rag.document.decision_date }}
+                    <b>Result:</b> {{ doc_rag.document.result }}
+                  </div>
+                </div>
+              </div>
+
+              {% if doc_rag.document.standards %}
+                <div class="mb-2">
+                  <b>Normes:</b> {{ doc_rag.document.standards }}
+                </div>
+              {% endif %}
+
+              <div class="mb-2">
+                <b>Answer:</b> {{ doc_rag.answer }}
+              </div>
+
+              {% if doc_rag.citation %}
+                <div class="mb-5 ms-auto">
+                  <div>
+                    <b>Highlighted in document:</b> {{ doc_rag.citation }}
+                  </div>
+                </div>
+              {% endif %}
+
+              <div class="row mb-2">
+                <hr />
+              </div>
+
+            {% empty %}
+              <p class="text-muted">
+                No answers available for this query.
+              </p>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted">
+            No answers available for this query.
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <!-- ✅ Table: Displays All Queries -->
+    <h2 class="text-center mb-4">
+      Asked Questions
+    </h2>
+
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th scope="col">
+            #
+          </th>
+          <th scope="col">
+            Query
+          </th>
+          <th scope="col">
+            Created At
+          </th>
+          <th scope="col">
+            Status
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rag in project_rags %}
+          <tr>
+            <th scope="row">
+              {{ forloop.counter }}
+            </th>
+            <td>
+              <a href="?selected_rag={{ rag.id }}"
+                 class="text-decoration-none fw-bold">
+                {{ rag.query }}
+              </a>
+            </td>
+            <td>
+              {{ rag.created_at|date:"Y-m-d H:i:s" }}
+            </td>
+            <td>
+              {% if rag.status == "completed" %}
+                <span class="badge bg-success">Completed</span>
+              {% else %}
+                <span class="badge bg-warning">In Progress</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4"
+                class="text-center text-muted">
+              No RAG entries found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
   </div>
 
-  <div class="container pb-5 px-4"
-       id="resultsContainer"
-       style="display: none">
-    <div class="fs-5 row"
-         style="overflow:auto">
-      <div class="col-12">
-        <div>
-          <div class="row">
-            <hr />
-          </div>
-          <div id="ragAnswers">
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 {% endblock content %}
 
 {% block jscode %}
@@ -104,10 +203,6 @@
       // Show the loading spinner and hide results
       document.getElementById("loadingSpinner").style.display = "block";
       document.getElementById("loadingSpinner").style.visibility = "visible";
-      document.getElementById("resultsContainer").style.display = "none";
-      document.getElementById("resultsContainer").style.visibility = "hidden";
-      document.getElementById("resultsQuestion").style.display = "none";
-      document.getElementById("resultsQuestion").style.visibility = "hidden";
       document.getElementById("ask-button").disabled = true;
     }
 
@@ -115,10 +210,6 @@
     function show_table() {
       document.getElementById("loadingSpinner").style.display = "none";
       document.getElementById("loadingSpinner").style.visibility = "hidden";
-      document.getElementById("resultsContainer").style.display = "block";
-      document.getElementById("resultsContainer").style.visibility = "visible";
-      document.getElementById("resultsQuestion").style.display = "block";
-      document.getElementById("resultsQuestion").style.visibility = "visible";
       {% if number_documents > 0 %}
       document.getElementById("ask-button").disabled = false;
       {% endif %}
@@ -131,7 +222,6 @@
       const ragStatus = getResponse.data.status;
 
       if (ragStatus === "completed") {
-        document.getElementById("questionText").innerHTML = getResponse.data.query;
         const documentsResponse = await axios.get(
           "{% url 'projectdocumentsrag-list' %}",
           { params: { project_rag: getResponse.data.id } }
@@ -175,8 +265,6 @@
     });
 
     function renderResults(ragData) {
-  const answersContainer = document.getElementById("ragAnswers");
-  answersContainer.innerHTML = "";
 
   // Sort ragData by decision_date (most recent first) and specific answers at the end
   ragData.sort((a, b) => {
@@ -260,7 +348,6 @@
       documentRow += documentAns + documentCitation + documentDivisor;
     }
 
-    answersContainer.insertAdjacentHTML("beforeend", documentRow);
   });
 
   show_table();

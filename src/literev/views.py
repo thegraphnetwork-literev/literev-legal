@@ -48,6 +48,7 @@ from literev.models import (
     Cluster,
     Document,
     Project,
+    ProjectDocumentRAG,
     ProjectRAG,
     ProjectRefinement,
     TableChoice,
@@ -114,12 +115,12 @@ def search_search(
 
         new_data = {
             "project_name": project_name,
-            "selected_indices": selected_indices,
             "query": query,
             "natural_language_query": natural_language_query,
             "range_begin_date": range_begin_date.strftime("%Y/%m/%d"),
             "range_end_date": range_end_date.strftime("%Y/%m/%d"),
             "total_documents": total_documents,
+            "selected_indices": selected_indices,
         }
 
         logging.info(
@@ -661,16 +662,15 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
     return render(request, "historicalpage.html", context)
 
 
-@login_required(login_url="/accounts/login/")
-def rag(
-    request: HttpRequest,
-    project_id: int,
-) -> HttpResponse:
-    context: dict[str, Any] = dict(
-        project_id=project_id,
-    )
+from django.shortcuts import get_object_or_404
 
-    project = Project.objects.filter(id=project_id).first()
+
+@login_required(login_url="/accounts/login/")
+def rag(request: HttpRequest, project_id: int) -> HttpResponse:
+    project = get_object_or_404(Project, id=project_id)
+
+    # Get all RAG records for this project
+    project_rags = ProjectRAG.objects.filter(project=project)
 
     if not project:
         return redirect(reverse("search"))
@@ -683,11 +683,25 @@ def rag(
 
     documents_ids = list(table_choice.values_list("document_id", flat=True))
 
-    project_rag = ProjectRAG.objects.filter(project=project).last()
+    selected_rag_id = request.GET.get("selected_rag")
+    selected_rag = None
+    document_rags = None
+    if selected_rag_id:
+        selected_rag = project_rags.filter(id=selected_rag_id).first()
+        if selected_rag:
+            document_rags = ProjectDocumentRAG.objects.filter(
+                project_rag=selected_rag
+            )
 
-    context["project_rag_id"] = project_rag.id if project_rag else None
-    context["documents_ids"] = documents_ids
-    context["number_documents"] = len(documents_ids)
+    context = {
+        "project": project,
+        "project_rags": project_rags,
+        "selected_rag": selected_rag,
+        "document_rags": document_rags,  # ✅ Pass related documents to template
+        "project_id": project_id,
+        "documents_ids": documents_ids,
+        "number_documents": len(documents_ids),
+    }
 
     return render(request, "rag.html", context)
 
