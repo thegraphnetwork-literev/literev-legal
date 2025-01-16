@@ -3,12 +3,20 @@ channels:
   - nodefaults
   - conda-forge
 dependencies:
-  - python 3.10.*
-  - poetry 2.0.0
   - gunicorn 21.*
+  - python 3.10
+  - compilers
+  - nodejs >=18
+  - yarn
+  - poetry >=2
+  - libxcrypt # fix issue with annoy
+  - pip
   - pip:
-    - makim==1.10.0
+    - makim==1.20.0
+    - jsbeautifier==1.15.1
+    - compose-go<2.31.0
+    - annoy==1.17.3 # issue with pep517
     # fix issues with distlib
     - paginate
+    - blis==1.1.0 # issue with pep517
     # fix issues with distlib
-    - jsbeautifier==1.15.1

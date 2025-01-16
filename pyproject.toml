@@ -7,7 +7,7 @@ name = "literev"
 version = "0.11.0"  # semantic-release
 description = "scientific tool"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.11"
 authors = [
   {name = "Aziza", email = "FatmaAziza.Merzouki@unige.ch"},
   {name = "Erol", email = "Erol.Orel@unige.ch"},
@@ -43,26 +43,15 @@ dependencies = [
   "langchain>=0.3.6",
   "django-filter>=24.3",
   "jsbeautifier (==1.15.1)",
+  "blis (==1.1.0)",
+  "torch @ https://download.pytorch.org/whl/cpu/torch-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl#sha256=50fcff9f5b9c5102f9f8f5cb3d12bd4d9f1266650e4b8c14f50a5ec589e1eea5",
+  "torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.0-cp310-cp310-linux_aarch64.whl#sha256=e084f50ecbdbe7a9cc2fc51ea0367ae35fde46e84a964bf4046cb1c7feb7e3e6",
+  # "tcmlib @ https://files.pythonhosted.org/packages/4d/6e/e9544e6ddb3640e92d9937689e9e33018503ddbc069eeb2e6a7581870591/tcmlib-1.2.0-py2.py3-none-manylinux_2_28_x86_64.whl",
 ]
 
 [tool.poetry]
 packages = [
-    { include = "literev/*.py", from = "src" },
-]
-#package-mode = false
-
-[[tool.poetry.source]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-priority = "supplemental"
-
-[tool.poetry.dependencies]
-python = ">=3.10,<3.11.dev0"
-torch = [
-  {version = ">=2.5.0", source="pytorch-cpu"},
-]
-torchvision = [
-  {version = ">=0.20.0", source="pytorch-cpu"},
+  { include = "literev/*.py", from = "src" },
 ]
 
 [tool.poetry.group.dev.dependencies]
