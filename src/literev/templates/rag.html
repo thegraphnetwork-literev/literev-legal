@@ -20,13 +20,10 @@
             <i class="fa-regular fa-search me-3"></i>
             Ask the documents
           </h1>
-          <div class="mb-3">
-            <button type="button"
-                    class="btn btn-primary"
-                    onclick="window.history.back();">
-              <i class="bi bi-arrow-left"></i> Back
-            </button>
-          </div>
+          <a href="{% url 'tableselect' project_id=project.id refinement_id=refinement_id iteration_id=iteration_id num=1 order_by='es_score' %}"
+             class="btn btn-primary">
+            <i class="bi bi-arrow-left"></i> Back To Select New Documents
+          </a>
 
           <form class="row"
                 id="ragForm"
@@ -51,7 +48,7 @@
             </div>
           </form>
           <div class="text-center mb-2">
-            <b>Number of selected documents: </b> {{ number_documents }}
+            <b>Number of selected documents:</b> <span id="documentCount">{{ number_documents }}</span>
           </div>
         </div>
       </div>
@@ -148,7 +145,7 @@
             Query
           </th>
           <th scope="col">
-            Documents
+            Documents Retrieved
           </th>
           <th scope="col">
             Created At
@@ -164,17 +161,16 @@
                 {{ rag.query }}
               </a>
             </td>
-            <td class="text-center text-muted">
-              <span class="text-center text-dark">{{ rag.total_documents }}</span>
+            <td>
+              <span class="text-dark">{{ rag.num_documents }}</span>
             </td>
-
-            <td class="text-center text-dark">
-              <span class="text-center text-dark">{{ rag.created_at|date:"Y-m-d H:i:s" }}</span>
+            <td>
+              {{ rag.created_at|date:"Y-m-d H:i:s" }}
             </td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4"
+            <td colspan="3"
                 class="text-center text-muted">
               No RAG entries found.
             </td>
@@ -190,163 +186,162 @@
 {% block jscode %}
   {{ documents_ids|json_script:"documents_ids" }}
   <script>
-    function show_loading() {
-      // Show the loading spinner and hide results
-      document.getElementById("loadingSpinner").style.display = "block";
-      document.getElementById("loadingSpinner").style.visibility = "visible";
-      document.getElementById("ask-button").disabled = true;
-    }
+document.addEventListener("DOMContentLoaded", function () {
+    setupEventListeners();
+    checkStatus();
+});
 
-
-    function show_table() {
-      document.getElementById("loadingSpinner").style.display = "none";
-      document.getElementById("loadingSpinner").style.visibility = "hidden";
-      {% if number_documents > 0 %}
-      document.getElementById("ask-button").disabled = false;
-      {% endif %}
-    }
-
-    const checkStatus = async () => {
-      const getResponse = await axios.get(
-        "{% url 'projectrag-by-project' project_id=project_id %}"
-      );
-      const ragStatus = getResponse.data.status;
-
-      if (ragStatus === "completed") {
-        const documentsResponse = await axios.get(
-          "{% url 'projectdocumentsrag-list' %}",
-          { params: { project_rag: getResponse.data.id } }
-        );
-        renderResults(documentsResponse.data);
-        return;
-      }
-
-      if (ragStatus === null) {
-        /* if there is no request/question yet */
-        {% if number_documents > 0 %}
-        document.getElementById("ask-button").disabled = false;
-        {% endif %}
-      } else if (ragStatus === "in-progress") {
-        show_loading();
-      }
-
-      setTimeout(checkStatus, 1000);
-    };
-
-    document.getElementById("ragForm").addEventListener("submit", async function(event) {
-      event.preventDefault();
-      show_loading();
-
-      const query = document.getElementById("queryInput").value;
-      const csrftoken = document.getElementsByName("csrfmiddlewaretoken")[0].value;
-      const projectId = {{ project_id }};
-      const scriptTag = document.getElementById("documents_ids");
-      const documentIds = JSON.parse(scriptTag.textContent);
-
-      try {
-        await axios.post(
-          "{% url 'projectrag-by-project' project_id=project_id %}",
-          { project_id: projectId, query: query, documents_ids: documentIds },
-          { headers: { "X-CSRFToken": csrftoken }}
-        );
-        checkStatus();
-      } catch (error) {
-        console.error("An error occurred:", error);
-      }
-    });
-
-    function renderResults(ragData) {
-
-  // Sort ragData by decision_date (most recent first) and specific answers at the end
-  ragData.sort((a, b) => {
-    const priorityAnswers = [
-      "No content available.",
-      "Error generating response.",
-      "Réponse non disponible.",
-    ];
-
-    const aPriority = priorityAnswers.includes(a.answer) ? 1 : 0;
-    const bPriority = priorityAnswers.includes(b.answer) ? 1 : 0;
-
-    if (aPriority !== bPriority) {
-      return aPriority - bPriority; // Push priority answers to the end
-    }
-
-    // If both have the same priority, sort by decision_date (most recent first)
-    const aDate = new Date(a.document.decision_date);
-    const bDate = new Date(b.document.decision_date);
-
-    return bDate - aDate; // Descending order
-  });
-
-  // Render the sorted results
-  ragData.forEach((documentRag) => {
-    let documentHeader = `
-      <div class="project-search-metadata col-12">
-          <div class="d-flex justify-content-between mb-2">
-              <h3>
-                  <span class="badge text-bg-dark">
-                      <a class="text-white" href="${documentRag.document.url_document}" target="_blank">${documentRag.document.procedure_type}</a>
-                  </span>
-              </h3>
-          </div>
-          <div class="ms-auto mt-3 text-start mb-3">
-              <div>
-                  <b>${documentRag.document.decision_type}</b>, du ${documentRag.document.decision_date}
-                  <b>Result:</b> ${documentRag.document.result}
-              </div>
-          </div>
-      </div>
-    `;
-
-    let documentStandards = `
-      <div class="mb-2">
-        <b>Normes:</b> ${documentRag.document.standards}
-      </div>
-    `;
-    let documentAns = `
-    <div class="mb-2">
-          <b>Answer: </b>
-          ${documentRag.answer}
-    </div>
-    `;
-    let documentCitation = `
-      <div class="mb-5 ms-auto">
-          <div>
-              <b>Highlighted in document: </b>
-              ${documentRag.citation}
-          </div>
-      </div>
-    `;
-    const documentDivisor = `
-       <div class="row mb-2">
-          <hr />
-      </div>
-    `;
-    let documentRow = documentHeader;
-
-    if (documentRag.document.standards != "") {
-      documentRow += documentStandards;
-    }
-
-    if (
-      documentRag.answer === "No content available." ||
-      documentRag.answer === "Error generating response." ||
-      documentRag.answer === "Réponse non disponible."
-    ) {
-      documentRow += documentAns + documentDivisor;
-    } else {
-      documentRow += documentAns + documentCitation + documentDivisor;
-    }
-
-  });
-
-  show_table();
+/** ✅ Show the loading spinner only when necessary */
+function showLoading() {
+    document.getElementById("loadingSpinner").style.display = "flex";
+    document.getElementById("ask-button").disabled = true;
 }
 
-  document.addEventListener("DOMContentLoaded", function() {
-    checkStatus();
-  });
+/** ✅ Hide the loading spinner */
+function hideLoading() {
+    document.getElementById("loadingSpinner").style.display = "none";
+}
+
+/** ✅ Enable/Disable the Ask button based on input */
+function toggleAskButton() {
+    const input = document.getElementById("queryInput");
+    const button = document.getElementById("ask-button");
+    button.disabled = !input.value.trim();
+}
+
+/** ✅ Update the number of selected documents dynamically */
+function updateSelectedDocumentsCount(count) {
+    document.getElementById("documentCount").textContent = count;
+}
+
+/** ✅ Handle form submission for a new query */
+async function submitQuery(event) {
+    event.preventDefault();
+    showLoading();
+
+    const query = document.getElementById("queryInput").value;
+    const csrftoken = document.getElementsByName("csrfmiddlewaretoken")[0].value;
+
+    // ✅ Get updated document IDs dynamically
+    const scriptTag = document.getElementById("documents_ids");
+    const documentIds = JSON.parse(scriptTag.textContent);
+
+    try {
+        await axios.post(
+            "{% url 'projectrag-by-project' project_id=project_id %}",
+            { project_id: {{ project_id }}, query: query, documents_ids: documentIds },
+            { headers: { "X-CSRFToken": csrftoken }}
+        );
+
+        // ✅ Ensure document count updates after submission
+        updateSelectedDocumentsCount(documentIds.length);
+        window.location.reload();
+    } catch (error) {
+        console.error("Error submitting query:", error);
+    } finally {
+        hideLoading();
+    }
+}
+
+/** ✅ Attach event listeners */
+function setupEventListeners() {
+    document.getElementById("queryInput").addEventListener("input", toggleAskButton);
+    document.getElementById("ragForm").addEventListener("submit", submitQuery);
+
+    // ✅ Update document count dynamically when selecting a previous query
+    document.querySelectorAll("a[href^='?selected_rag']").forEach(link => {
+        link.addEventListener("click", function () {
+            const docCount = this.closest("tr").querySelector("td.text-muted span").textContent;
+            updateSelectedDocumentsCount(docCount);
+        });
+    });
+}
+
+/** ✅ Check if there is an ongoing RAG process */
+async function checkStatus() {
+    try {
+        const response = await axios.get("{% url 'projectrag-by-project' project_id=project_id %}");
+        const ragStatus = response.data.status;
+
+        if (ragStatus === "completed") {
+            const documentsResponse = await axios.get(
+                "{% url 'projectdocumentsrag-list' %}",
+                { params: { project_rag: response.data.id } }
+            );
+            renderResults(documentsResponse.data);
+            return;
+        }
+
+        if (!ragStatus) {
+            document.getElementById("ask-button").disabled = false;
+        } else if (ragStatus === "in-progress") {
+            showLoading();
+            setTimeout(checkStatus, 2000);  // 🔹 Poll every 2 seconds instead of 1
+        }
+
+    } catch (error) {
+        console.error("Error checking status:", error);
+    }
+}
+
+/** ✅ Render RAG results */
+function renderResults(ragData) {
+    const answersContainer = document.getElementById("ragAnswers");
+    answersContainer.innerHTML = "";
+
+    // ✅ Sort results: most recent first, errors at the end
+    ragData.sort((a, b) => {
+        const priorityAnswers = ["No content available.", "Error generating response.", "Réponse non disponible."];
+        const aPriority = priorityAnswers.includes(a.answer) ? 1 : 0;
+        const bPriority = priorityAnswers.includes(b.answer) ? 1 : 0;
+
+        if (aPriority !== bPriority) return aPriority - bPriority;
+        return new Date(b.document.decision_date) - new Date(a.document.decision_date);
+    });
+
+    // ✅ Render each document answer
+    ragData.forEach((documentRag) => {
+        let content = `
+          <div class="project-search-metadata col-12">
+              <div class="d-flex justify-content-between mb-2">
+                  <h3>
+                      <span class="badge text-bg-dark">
+                          <a class="text-white" href="${documentRag.document.url_document}" target="_blank">
+                              ${documentRag.document.procedure_type}
+                          </a>
+                      </span>
+                  </h3>
+              </div>
+              <div class="ms-auto mt-3 text-start mb-3">
+                  <div>
+                      <b>${documentRag.document.decision_type}</b>, ${documentRag.document.decision_date}
+                      <b>Result:</b> ${documentRag.document.result}
+                  </div>
+              </div>
+        `;
+
+        if (documentRag.document.standards) {
+            content += `<div class="mb-2"><b>Normes:</b> ${documentRag.document.standards}</div>`;
+        }
+
+        content += `<div class="mb-2"><b>Answer:</b> ${documentRag.answer}</div>`;
+
+        if (documentRag.citation) {
+            content += `
+              <div class="mb-5 ms-auto">
+                  <div>
+                      <b>Highlighted in document: </b>${documentRag.citation}
+                  </div>
+              </div>
+            `;
+        }
+
+        content += `<div class="row mb-2"><hr /></div>`;
+        answersContainer.insertAdjacentHTML("beforeend", content);
+    });
+
+    hideLoading();
+}
 
   </script>
 {% endblock jscode %}

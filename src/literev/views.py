@@ -5,7 +5,7 @@ import json
 import logging
 
 from http import HTTPStatus
-from typing import Any, Optional, cast
+from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
@@ -51,6 +51,7 @@ from literev.models import (
     ProjectDocumentRAG,
     ProjectRAG,
     ProjectRefinement,
+    RefinementIteration,
     TableChoice,
     User,
 )
@@ -665,50 +666,67 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
 @login_required(login_url="/accounts/login/")
 def rag(request: HttpRequest, project_id: int) -> HttpResponse:
     """
-    Handles the retrieval and display of RAG (Retrieval-Augmented Generation) queries
-    for a given project, allowing users to select specific queries and view corresponding answers.
-
+    View to display the RAG (Retrieve and Generate) history and answers for a project.
     """
 
-    project: Project = get_object_or_404(Project, id=project_id)
+    project = get_object_or_404(Project, id=project_id)
 
-    project_rags: list[ProjectRAG] = list(
+    project_rags = (
         ProjectRAG.objects.filter(project=project)
-        .annotate(total_documents=Count("documents"))
+        .annotate(num_documents=Count("documents"))
         .order_by("-created_at")
     )
 
+    last_refinement = (
+        ProjectRefinement.objects.filter(project=project)
+        .order_by("-id")
+        .first()
+    )
+    last_iteration = (
+        RefinementIteration.objects.filter(refinement=last_refinement)
+        .order_by("-id")
+        .first()
+        if last_refinement
+        else None
+    )
+
+    refinement_id = last_refinement.id if last_refinement else 0
+    iteration_id = last_iteration.id if last_iteration else 0
+
     table_choice = TableChoice.objects.filter(
         project=project,
-        user=request.user,
+        user=cast(User, request.user),
         is_check=True,
     )
-    documents_ids: list[int] = list(
-        table_choice.values_list("document_id", flat=True)
-    )
 
-    selected_rag: Optional[ProjectRAG] = None
-    document_rags: Optional[list[ProjectDocumentRAG]] = None
+    documents_ids = list(table_choice.values_list("document_id", flat=True))
+    number_documents = len(documents_ids)
 
-    selected_rag_id: Optional[str] = request.GET.get("selected_rag")
+    selected_rag_id = request.GET.get("selected_rag")
+    selected_rag = None
+    document_rags = None
+
     if selected_rag_id:
-        selected_rag = next(
-            (rag for rag in project_rags if rag.id == int(selected_rag_id)),
-            None,
-        )
+        selected_rag = project_rags.filter(id=selected_rag_id).first()
         if selected_rag:
-            document_rags = list(
-                ProjectDocumentRAG.objects.filter(project_rag=selected_rag)
+            document_rags = ProjectDocumentRAG.objects.filter(
+                project_rag=selected_rag
             )
+            documents_ids = list(
+                document_rags.values_list("document_id", flat=True)
+            )
+            number_documents = len(documents_ids)
 
-    context: dict[str, Any] = {
+    context = {
         "project": project,
         "project_rags": project_rags,
         "selected_rag": selected_rag,
         "document_rags": document_rags,
         "project_id": project_id,
         "documents_ids": documents_ids,
-        "number_documents": len(documents_ids),
+        "number_documents": number_documents,
+        "refinement_id": refinement_id,
+        "iteration_id": iteration_id,
     }
 
     return render(request, "rag.html", context)
