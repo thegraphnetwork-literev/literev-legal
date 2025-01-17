@@ -5,12 +5,12 @@ import json
 import logging
 
 from http import HTTPStatus
-from typing import Any, cast
+from typing import Any, Optional, cast
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import TemplateView
 
@@ -662,42 +662,48 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
     return render(request, "historicalpage.html", context)
 
 
-from django.shortcuts import get_object_or_404
-
-
 @login_required(login_url="/accounts/login/")
 def rag(request: HttpRequest, project_id: int) -> HttpResponse:
-    project = get_object_or_404(Project, id=project_id)
+    """
+    Handles the retrieval and display of RAG (Retrieval-Augmented Generation) queries
+    for a given project, allowing users to select specific queries and view corresponding answers.
 
-    # Get all RAG records for this project
-    project_rags = ProjectRAG.objects.filter(project=project)
+    """
 
-    if not project:
-        return redirect(reverse("search"))
+    project: Project = get_object_or_404(Project, id=project_id)
+
+    project_rags: list[ProjectRAG] = list(
+        ProjectRAG.objects.filter(project=project)
+    )
 
     table_choice = TableChoice.objects.filter(
         project=project,
-        user=cast(User, request.user),
+        user=request.user,
         is_check=True,
     )
+    documents_ids: list[int] = list(
+        table_choice.values_list("document_id", flat=True)
+    )
 
-    documents_ids = list(table_choice.values_list("document_id", flat=True))
+    selected_rag: Optional[ProjectRAG] = None
+    document_rags: Optional[list[ProjectDocumentRAG]] = None
 
-    selected_rag_id = request.GET.get("selected_rag")
-    selected_rag = None
-    document_rags = None
+    selected_rag_id: Optional[str] = request.GET.get("selected_rag")
     if selected_rag_id:
-        selected_rag = project_rags.filter(id=selected_rag_id).first()
+        selected_rag = next(
+            (rag for rag in project_rags if rag.id == int(selected_rag_id)),
+            None,
+        )
         if selected_rag:
-            document_rags = ProjectDocumentRAG.objects.filter(
-                project_rag=selected_rag
+            document_rags = list(
+                ProjectDocumentRAG.objects.filter(project_rag=selected_rag)
             )
 
-    context = {
+    context: dict[str, Any] = {
         "project": project,
         "project_rags": project_rags,
         "selected_rag": selected_rag,
-        "document_rags": document_rags,  # ✅ Pass related documents to template
+        "document_rags": document_rags,
         "project_id": project_id,
         "documents_ids": documents_ids,
         "number_documents": len(documents_ids),
