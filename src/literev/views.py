@@ -8,7 +8,7 @@ from http import HTTPStatus
 from typing import Any, Optional, cast
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -674,6 +674,8 @@ def rag(request: HttpRequest, project_id: int) -> HttpResponse:
 
     project_rags: list[ProjectRAG] = list(
         ProjectRAG.objects.filter(project=project)
+        .annotate(total_documents=Count("documents"))
+        .order_by("-created_at")
     )
 
     table_choice = TableChoice.objects.filter(

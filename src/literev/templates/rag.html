@@ -70,11 +70,11 @@
   </div>
 
   <div class="container pb-5 px-5">
-    <!-- ✅ Separate Section for Answers -->
+    <!-- ✅ RAG Answers -->
     {% if selected_rag %}
       <div class="container pb-3 px-3 mt-1">
         <h3 class="fw-mb-5 px-3">
-          <span class="text-muted">{{ selected_rag.query }}</span>
+          <span class="text-dark">{{ selected_rag.query }}</span>
         </h3>
         <hr />
         {% if document_rags %}
@@ -137,48 +137,39 @@
     {% endif %}
 
     <!-- ✅ Table: Displays All Queries -->
-    <h2 class="text-center mb-4">
+    <h3 class="text-center mb-4">
       Asked Questions
-    </h2>
+    </h3>
 
     <table class="table table-hover">
       <thead>
         <tr>
           <th scope="col">
-            #
-          </th>
-          <th scope="col">
             Query
           </th>
           <th scope="col">
-            Created At
+            Documents
           </th>
           <th scope="col">
-            Status
+            Created At
           </th>
         </tr>
       </thead>
       <tbody>
         {% for rag in project_rags %}
           <tr>
-            <th scope="row">
-              {{ forloop.counter }}
-            </th>
             <td>
               <a href="?selected_rag={{ rag.id }}"
                  class="text-decoration-none fw-bold">
                 {{ rag.query }}
               </a>
             </td>
-            <td>
-              {{ rag.created_at|date:"Y-m-d H:i:s" }}
+            <td class="text-center text-muted">
+              <span class="text-center text-dark">{{ rag.total_documents }}</span>
             </td>
-            <td>
-              {% if rag.status == "completed" %}
-                <span class="badge bg-success">Completed</span>
-              {% else %}
-                <span class="badge bg-warning">In Progress</span>
-              {% endif %}
+
+            <td class="text-center text-dark">
+              <span class="text-center text-dark">{{ rag.created_at|date:"Y-m-d H:i:s" }}</span>
             </td>
           </tr>
         {% empty %}
