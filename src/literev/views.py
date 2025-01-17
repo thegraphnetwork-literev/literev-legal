@@ -50,6 +50,7 @@ from literev.models import (
     Project,
     ProjectRAG,
     ProjectRefinement,
+    RefinementIteration,
     TableChoice,
     User,
 )
@@ -695,12 +696,32 @@ def rag(
         .order_by("-created_at")
     )
 
-    context["project_rag_id"] = project_rag.id if project_rag else None
-    context["documents_ids"] = documents_ids
-    context["number_documents"] = len(documents_ids)
-    context["project_rags"] = project_rags
+    last_refinement = (
+        ProjectRefinement.objects.filter(project=project)
+        .order_by("-id")
+        .first()
+    )
+    last_iteration = (
+        RefinementIteration.objects.filter(refinement=last_refinement)
+        .order_by("-id")
+        .first()
+        if last_refinement
+        else None
+    )
 
-    # print(""
+    refinement_id = last_refinement.id if last_refinement else 0
+    iteration_id = last_iteration.id if last_iteration else 0
+
+    context = {
+        "project": project,
+        "project_rags": project_rags,
+        "project_rag_id": project_rag.id if project_rag else None,
+        "project_id": project_id,
+        "number_documents": len(documents_ids),
+        "refinement_id": refinement_id,
+        "iteration_id": iteration_id,
+    }
+
     return render(request, "rag.html", context)
 
 

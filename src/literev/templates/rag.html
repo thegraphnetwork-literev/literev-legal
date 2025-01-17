@@ -20,13 +20,10 @@
             <i class="fa-regular fa-search me-3"></i>
             Ask the documents
           </h1>
-          <div class="mb-3">
-            <button type="button"
-                    class="btn btn-primary"
-                    onclick="window.history.back();">
-              <i class="bi bi-arrow-left"></i> Back
-            </button>
-          </div>
+          <a href="{% url 'tableselect' project_id=project.id refinement_id=refinement_id iteration_id=iteration_id num=1 order_by='es_score' %}"
+             class="btn btn-primary">
+            <i class="bi bi-arrow-left"></i> Back To Select New Documents
+          </a>
 
           <form class="row"
                 id="ragForm"
@@ -52,9 +49,6 @@
           </form>
           <div class="text-center mb-2">
             <b>Number of selected documents: </b> {{ number_documents }}
-            <h1>
-              {{ project_rag_id }}
-            </h1>
           </div>
         </div>
       </div>
@@ -98,7 +92,8 @@
       </div>
     </div>
 
-    <h3 class="text-center mb-4">
+    <h3 class="text-center"
+        style="padding-top: 55px">
       Asked Questions
     </h3>
     <table class="table table-hover">
