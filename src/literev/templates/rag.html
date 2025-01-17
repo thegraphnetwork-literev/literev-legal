@@ -191,15 +191,19 @@ document.addEventListener("DOMContentLoaded", function () {
     checkStatus();
 });
 
-/** ✅ Show the loading spinner only when necessary */
+/** ✅ Show the loading spinner */
 function showLoading() {
-    document.getElementById("loadingSpinner").style.display = "flex";
+    const loadingSpinner = document.getElementById("loadingSpinner");
+    loadingSpinner.style.display = "flex";
+    loadingSpinner.style.visibility = "visible";
     document.getElementById("ask-button").disabled = true;
 }
 
 /** ✅ Hide the loading spinner */
 function hideLoading() {
-    document.getElementById("loadingSpinner").style.display = "none";
+    const loadingSpinner = document.getElementById("loadingSpinner");
+    loadingSpinner.style.display = "none";
+    loadingSpinner.style.visibility = "hidden";
 }
 
 /** ✅ Enable/Disable the Ask button based on input */
@@ -221,13 +225,11 @@ async function submitQuery(event) {
 
     const query = document.getElementById("queryInput").value;
     const csrftoken = document.getElementsByName("csrfmiddlewaretoken")[0].value;
-
-    // ✅ Get updated document IDs dynamically
     const scriptTag = document.getElementById("documents_ids");
     const documentIds = JSON.parse(scriptTag.textContent);
 
     try {
-        await axios.post(
+        const response = await axios.post(
             "{% url 'projectrag-by-project' project_id=project_id %}",
             { project_id: {{ project_id }}, query: query, documents_ids: documentIds },
             { headers: { "X-CSRFToken": csrftoken }}
@@ -235,10 +237,12 @@ async function submitQuery(event) {
 
         // ✅ Ensure document count updates after submission
         updateSelectedDocumentsCount(documentIds.length);
-        window.location.reload();
+
+        // ✅ Wait for the RAG process to complete before refreshing the page
+        await checkStatus(true);
+
     } catch (error) {
         console.error("Error submitting query:", error);
-    } finally {
         hideLoading();
     }
 }
@@ -247,40 +251,34 @@ async function submitQuery(event) {
 function setupEventListeners() {
     document.getElementById("queryInput").addEventListener("input", toggleAskButton);
     document.getElementById("ragForm").addEventListener("submit", submitQuery);
-
-    // ✅ Update document count dynamically when selecting a previous query
-    document.querySelectorAll("a[href^='?selected_rag']").forEach(link => {
-        link.addEventListener("click", function () {
-            const docCount = this.closest("tr").querySelector("td.text-muted span").textContent;
-            updateSelectedDocumentsCount(docCount);
-        });
-    });
 }
 
-/** ✅ Check if there is an ongoing RAG process */
-async function checkStatus() {
+/** ✅ Check if there is an ongoing RAG process and refresh when it's done */
+async function checkStatus(waitForCompletion = false) {
     try {
         const response = await axios.get("{% url 'projectrag-by-project' project_id=project_id %}");
         const ragStatus = response.data.status;
 
         if (ragStatus === "completed") {
-            const documentsResponse = await axios.get(
-                "{% url 'projectdocumentsrag-list' %}",
-                { params: { project_rag: response.data.id } }
-            );
-            renderResults(documentsResponse.data);
+            hideLoading();
+            if (waitForCompletion) {
+                // ✅ Refresh the page only when checking after submission
+                window.location.reload();
+            }
             return;
         }
 
         if (!ragStatus) {
             document.getElementById("ask-button").disabled = false;
+            hideLoading();
         } else if (ragStatus === "in-progress") {
             showLoading();
-            setTimeout(checkStatus, 2000);  // 🔹 Poll every 2 seconds instead of 1
+            setTimeout(() => checkStatus(waitForCompletion), 2000);  // 🔹 Poll every 2 seconds
         }
 
     } catch (error) {
         console.error("Error checking status:", error);
+        hideLoading();
     }
 }
 
