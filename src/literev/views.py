@@ -8,7 +8,7 @@ from http import HTTPStatus
 from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -665,6 +665,7 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
 def rag(
     request: HttpRequest,
     project_id: int,
+    rag_id: int = 0,
 ) -> HttpResponse:
     context: dict[str, Any] = dict(
         project_id=project_id,
@@ -683,12 +684,23 @@ def rag(
 
     documents_ids = list(table_choice.values_list("document_id", flat=True))
 
-    project_rag = ProjectRAG.objects.filter(project=project).last()
+    if rag_id:
+        project_rag = ProjectRAG.objects.get(project=project, id=rag_id)
+    else:
+        project_rag = ProjectRAG.objects.filter(project=project).last()
+
+    project_rags = (
+        ProjectRAG.objects.filter(project=project)
+        .annotate(num_documents=Count("documents"))
+        .order_by("-created_at")
+    )
 
     context["project_rag_id"] = project_rag.id if project_rag else None
     context["documents_ids"] = documents_ids
     context["number_documents"] = len(documents_ids)
+    context["project_rags"] = project_rags
 
+    # print(""
     return render(request, "rag.html", context)
 
 

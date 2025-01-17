@@ -52,6 +52,9 @@
           </form>
           <div class="text-center mb-2">
             <b>Number of selected documents: </b> {{ number_documents }}
+            <h1>
+              {{ project_rag_id }}
+            </h1>
           </div>
         </div>
       </div>
@@ -94,7 +97,52 @@
         </div>
       </div>
     </div>
+
+    <h3 class="text-center mb-4">
+      Asked Questions
+    </h3>
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th scope="col">
+            Query
+          </th>
+          <th scope="col">
+            Documents Retrieved
+          </th>
+          <th scope="col">
+            Created At
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rag in project_rags %}
+          <tr>
+            <td>
+              <a href="{% url 'project-rag-id-page' project_id=project_id rag_id=rag.id %}"
+                 class="text-decoration-none fw-bold">
+                {{ rag.query }}
+              </a>
+            </td>
+            <td>
+              <span class="text-dark">{{ rag.num_documents }}</span>
+            </td>
+            <td>
+              {{ rag.created_at|date:"Y-m-d H:i:s" }}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="3"
+                class="text-center text-muted">
+              No RAG entries found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
+
 {% endblock content %}
 
 {% block jscode %}
@@ -126,7 +174,7 @@
 
     const checkStatus = async () => {
       const getResponse = await axios.get(
-        "{% url 'projectrag-by-project' project_id=project_id %}"
+        "{% url 'projectrag-by-project-rag-id' project_id=project_id rag_id=project_rag_id %}"
       );
       const ragStatus = getResponse.data.status;
 
