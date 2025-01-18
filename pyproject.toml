@@ -46,10 +46,12 @@ dependencies = [
   "fr-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl",
   "fr-core-news-md @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl",
   "fr-core-news-lg @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_lg-3.8.0/fr_core_news_lg-3.8.0-py3-none-any.whl",
-  "torch @ https://download.pytorch.org/whl/cpu/torch-2.5.0%2Bcpu-cp310-cp310-linux_x86_64.whl#sha256=7458180f01525424f8015dcb6051b8233fcf65966697b66f7b732c8a9aa0384f ; platform_machine == 'x86_64'",
-  "torch @ https://download.pytorch.org/whl/cpu/torch-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl#sha256=50fcff9f5b9c5102f9f8f5cb3d12bd4d9f1266650e4b8c14f50a5ec589e1eea5 ; platform_machine == 'aarch64'",
-  "torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.0%2Bcpu-cp310-cp310-linux_x86_64.whl#sha256=9b3b6749f9835f599014256706262b29c6e2b7f5be4d6cd071242385c43a3b51 ; platform_machine == 'x86_64'",
-  "torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.0-cp310-cp310-linux_aarch64.whl#sha256=e084f50ecbdbe7a9cc2fc51ea0367ae35fde46e84a964bf4046cb1c7feb7e3e6 ; platform_machine == 'aarch64'",
+  "torch >=2.5.1",
+  "torchvision >=0.20.0",
+  # "torch @ https://download.pytorch.org/whl/cpu/torch-2.5.0%2Bcpu-cp310-cp310-linux_x86_64.whl#sha256=7458180f01525424f8015dcb6051b8233fcf65966697b66f7b732c8a9aa0384f ; platform_machine == 'x86_64'",
+  # "torch @ https://download.pytorch.org/whl/cpu/torch-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl#sha256=50fcff9f5b9c5102f9f8f5cb3d12bd4d9f1266650e4b8c14f50a5ec589e1eea5 ; platform_machine == 'aarch64'",
+  # "torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.0%2Bcpu-cp310-cp310-linux_x86_64.whl#sha256=9b3b6749f9835f599014256706262b29c6e2b7f5be4d6cd071242385c43a3b51 ; platform_machine == 'x86_64'",
+  # "torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.0-cp310-cp310-linux_aarch64.whl#sha256=e084f50ecbdbe7a9cc2fc51ea0367ae35fde46e84a964bf4046cb1c7feb7e3e6 ; platform_machine == 'aarch64'",
 ]
 
 [tool.poetry]
@@ -58,10 +60,21 @@ packages = [
 ]
 #package-mode = false
 
+[[tool.poetry.source]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "supplemental"
+
 [tool.poetry.dependencies]
 python = ">=3.10,<3.11"
 blis = "<1.2"
 numpy = "<2"
+torch = [
+  {version = ">=2.5.0", source="pytorch-cpu"},
+]
+torchvision = [
+  {version = ">=0.20.0", source="pytorch-cpu"},
+]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.3"
