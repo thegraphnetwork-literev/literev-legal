@@ -92,12 +92,6 @@ services:
       - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
     networks:
       - literev
-    deploy:
-      resources:
-        limits:
-          cpus: ${DOCKER_CPU_LIMIT}
-        reservations:
-          cpus: ${DOCKER_CPU_RESERVATION}
 
   literev-redis:
     image: redis:7-alpine
