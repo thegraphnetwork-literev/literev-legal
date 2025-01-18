@@ -19,7 +19,7 @@ services:
       DEBUG: 1
       PGDATA: /var/lib/postgresql/data
     volumes:
-      - pgdata_volume:/var/lib/postgresql/data
+      - pgdata_volume:/var/lib/postgresql/data:wq
 
 volumes:
   container_data_dir:
