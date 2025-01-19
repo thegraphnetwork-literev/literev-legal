@@ -116,7 +116,6 @@ class PDFRAG:
                     augmented=augmented,
                     generation=generation,
                 )
-
                 result = rag.prompt(self.project_rag.query)
 
                 citation: list[str] = rag.logs.get("augmented", {}).get(
