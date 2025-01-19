@@ -101,7 +101,6 @@ jobs:
         export DOCKER_PROJECT_NAME=$RANDOM
         export HOST_UID=${HOST_UID}
         export HOST_GID=${HOST_GID}
-        cd /home/runner/work/literev-legal/literev-legal/
         envsubst < .env.tpl > .env
 
     - name: Check if poetry.lock is updated
