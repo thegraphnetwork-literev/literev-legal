@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   literev-base:
     # TODO(#113): Consider refactoring the Dockerfile to avoid creating directories

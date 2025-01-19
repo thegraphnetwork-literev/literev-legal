@@ -5,19 +5,44 @@ from __future__ import annotations
 import logging
 import traceback as tb
 
+from functools import wraps
+from pathlib import Path
+from typing import Callable, cast
+
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from rago import Rago
 from rago.augmented import SpaCyAug
+from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.models import Document, ProjectDocumentRAG, ProjectRAG
 
+TMP_DIR = Path("/tmp") / "rago"
+
+RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
+AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
+GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
+
 # from workflow.libs.pdf import PDFHandler
 # TODO:update for contenttext instead fo pdf document
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
+
+
+@wraps
+def ret_cache(func: Callable[str, list[str]]) -> Callable[str, list[str]]:
+    cache = CacheFile(target_dir=RET_CACHE)
+
+    def wrapper(text: str) -> list[str]:
+        cached = cache.load(text)
+        if cached is not None:
+            return cast(list[str], cached)
+        result = func(text)
+        cache.save(text, result)
+
+    return wrapper
 
 
 class PDFRAG:
@@ -29,6 +54,7 @@ class PDFRAG:
         self.document_ids = document_ids
         # self.pdf_handler = PDFHandler()
 
+    @ret_cache
     def split_text_into_chunks(self, text: str) -> list[str]:
         """Split text into smaller chunks for processing."""
         text_splitter = RecursiveCharacterTextSplitter(
@@ -73,13 +99,16 @@ class PDFRAG:
                     )
                     continue
 
-                augmented = SpaCyAug(top_k=5, model_name="fr_core_news_lg")
+                augmented = SpaCyAug(
+                    top_k=5, model_name="fr_core_news_lg", cache=AUG_CACHE
+                )
 
                 generation = OpenAIGen(
                     api_key=settings.OPENAI_API_KEY,
                     model_name="gpt-4o-mini",
                     prompt_template=template_prompt,
                     temperature=0,
+                    cache=GEN_CACHE,
                 )
 
                 rag = Rago(
