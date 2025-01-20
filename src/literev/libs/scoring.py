@@ -123,11 +123,11 @@ def sort_documents_by_es_score(
             reverse=True,
         )
 
-        return sorted_list
+        return sorted_list[:10]
 
     logging.warning(f"There is no es scores for project : {project.id}")
 
-    return list(documents)
+    return list(documents[:10])
 
 
 def sort_by_es_score(
