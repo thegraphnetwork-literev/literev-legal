@@ -85,6 +85,11 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Install Operating System dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install gettext-base
+
     - uses: conda-incubator/setup-miniconda@v3
       with:
         miniconda-version: "latest"
@@ -191,6 +196,11 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Install Operating System dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install gettext-base
+
     - uses: conda-incubator/setup-miniconda@v3
       with:
         miniconda-version: "latest"
@@ -237,6 +247,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+
+    - name: Install Operating System dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install gettext-base
 
     - uses: conda-incubator/setup-miniconda@v3
       with:
