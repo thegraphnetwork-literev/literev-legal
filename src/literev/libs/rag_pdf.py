@@ -51,10 +51,10 @@ class PDFRAG:
 
     template_prompt = (
         "Based on the given context, answer to this question: `{query}`. "
-        "Don't give answer if no information available, "
-        "otherwise, give only one sentence in french with the most relevant "
-        "information. Also, extract the chunk (200 words max) in which "
-        "you found the answer. Context: {context}"
+        "If no information is available in the context, "
+        "return `Réponse non disponible`, "
+        "otherwise, give your answer in only one sentence in french with "
+        "the most relevant information. Context: `{context}`"
     )
 
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:

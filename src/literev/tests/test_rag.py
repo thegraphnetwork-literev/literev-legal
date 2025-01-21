@@ -29,12 +29,6 @@ def project_rag(project) -> ProjectRAG:
     return project_rag
 
 
-def test_rag(project_rag: ProjectRAG, document_real: Document) -> None:
-    docs_rag = PDFRAG(project_rag.id, [document_real.id])
-    docs_rag.run()
-    assert docs_rag.project_rag.documents.first().answer
-
-
 @pytest.fixture
 def doc2_txt() -> str:
     txt_path = Path(__file__).parent / "data" / "doc2_raw_document_text.txt"
@@ -46,18 +40,24 @@ def doc2_txt() -> str:
 def doc2_txt_chunks(doc2_txt) -> list[str]:
     """Split text into smaller chunks for processing."""
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=2000, chunk_overlap=200
+        chunk_size=1000, chunk_overlap=200
     )
     return text_splitter.split_text(doc2_txt)
+
+
+def test_rag(project_rag: ProjectRAG, document_real: Document) -> None:
+    docs_rag = PDFRAG(project_rag.id, [document_real.id])
+    docs_rag.run()
+    assert docs_rag.project_rag.documents.first().answer
 
 
 def test_rago_text(doc2_txt) -> None:
     template_prompt = (
         "Based on the given context, answer to this question: `{query}`. "
-        "Don't give answer if no information available, "
-        "otherwise, give only one sentence in french with the most relevant "
-        "information. Also, extract the chunk (200 words max) in which "
-        "you found the answer. Context: {context}"
+        "If no information is available in the context, "
+        "return `Réponse non disponible`, "
+        "otherwise, give your answer in only one sentence in french with "
+        "the most relevant information. Context: `{context}`"
     )
     query = (
         "quel est le montant du minimum vital en France dans le cadre d'un "
@@ -77,7 +77,7 @@ def test_rago_text(doc2_txt) -> None:
 def test_rago_chunks(doc2_txt_chunks) -> None:
     query = (
         "quel est le montant du minimum vital en France dans le cadre d'un "
-        "divorce avec enfants"
+        "divorce avec enfants?"
     )
     augmented = rago.augmented.SpaCyAug(top_k=5, model_name="fr_core_news_lg")
 
