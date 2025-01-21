@@ -96,3 +96,16 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
     )
     result = rag.prompt(query)
     assert "réponse non disponible" not in result.lower()
+
+
+def test_rag_aug_variation(
+    project_rag: ProjectRAG, document_real: Document
+) -> None:
+    results = {}
+
+    questions = []
+
+    for q_id, question in enumerate(questions):
+        results[q_id] = question
+        docs_rag = PDFRAG(project_rag.id, [document_real.id])
+        docs_rag.run()
