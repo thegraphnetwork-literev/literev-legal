@@ -1,18 +1,6 @@
 """Tests for RAG."""
 
 from __future__ import annotations
-<<<<<<< HEAD
-
-from pathlib import Path
-from typing import Any
-
-import pytest
-import rago
-
-from django.conf import settings
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-=======
->>>>>>> a5d3e62 (imp: Improve RAG output)
 
 from pathlib import Path
 from typing import Any
