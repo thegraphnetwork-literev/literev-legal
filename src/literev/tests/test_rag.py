@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import rago
@@ -64,14 +65,22 @@ def test_rago_text(doc2_txt) -> None:
         "divorce avec enfants?"
     )
 
+    api_params = {
+        "top_p": 0.0,
+        "frequency_penalty": 0.0,
+        "presence_penalty": 0.0,
+    }
+
     generation = rago.generation.OpenAIGen(
         api_key=settings.OPENAI_API_KEY,
         model_name="gpt-4o-mini",
         prompt_template=template_prompt,
         temperature=0,
+        output_max_length=16384,
+        api_params=api_params,
     )
     result = generation.generate(query, context=[doc2_txt])
-    assert result not in [None, ""]
+    assert result not in [None, "", "Réponse non disponible"]
 
 
 def test_rago_chunks(doc2_txt_chunks) -> None:
@@ -86,7 +95,7 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
         model_name="gpt-4o-mini",
         prompt_template=PDFRAG.template_prompt,
         temperature=0,
-        output_max_length=12800,
+        output_max_length=16384,
     )
 
     rag = rago.Rago(
@@ -98,14 +107,67 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
     assert "réponse non disponible" not in result.lower()
 
 
-def test_rag_aug_variation(
-    project_rag: ProjectRAG, document_real: Document
-) -> None:
+def test_rag_aug_variation(doc2_txt_chunks) -> None:
     results = {}
 
-    questions = []
+    questions = [
+        "minimum vital en France",
+        "minimum vital en France?",
+        "a combien se monte le",
+        "Minimum vital en France?",
+        "a combien se monte le minimum vital en France dans le cas d'un divorce?",
+        "a combien se monte le minimum vital en France dans le cas d'un divorce avec enfant?",
+        "montant minimum vital france divorce enfant",
+    ]
 
     for q_id, question in enumerate(questions):
-        results[q_id] = question
-        docs_rag = PDFRAG(project_rag.id, [document_real.id])
-        docs_rag.run()
+        results[q_id] = {"question": question}
+
+        ret_logs: dict[str, Any] = {}
+        aug_logs: dict[str, Any] = {}
+        gen_logs: dict[str, Any] = {}
+
+        augmented = rago.augmented.SpaCyAug(
+            top_k=10,
+            model_name="fr_core_news_lg",
+            logs=aug_logs,
+        )
+
+        # augmented = rago.augmented.OpenAIAug(
+        #     api_key=settings.OPENAI_API_KEY,
+        #     top_k=10,
+        #     model_name="text-embedding-ada-002",
+        #     logs=aug_logs,
+        # )
+
+        # 'max_tokens is too large: 100000.
+        # This model supports at most 16384 completion tokens,
+        # whereas you provided 100000.',
+        # 'type': 'invalid_request_error',
+        # 'param': 'max_tokens', 'code': None}}
+        generation = rago.generation.OpenAIGen(
+            api_key=settings.OPENAI_API_KEY,
+            model_name="gpt-4o-mini",
+            prompt_template=PDFRAG.template_prompt,
+            temperature=0,
+            output_max_length=16384,
+            api_params={
+                "top_p": 0.0,
+                "frequency_penalty": 0.0,
+                "presence_penalty": 0.0,
+            },
+            logs=gen_logs,
+        )
+
+        rag = rago.Rago(
+            retrieval=rago.retrieval.StringRet(doc2_txt_chunks, logs=ret_logs),
+            augmented=augmented,
+            generation=generation,
+        )
+        result = rag.prompt(question)
+
+        results[q_id]["answer"] = result
+        results[q_id]["aug_log"] = rag.logs["augmented"]
+    import joblib
+
+    joblib.dump(results, "/tmp/test_list.pkl")
