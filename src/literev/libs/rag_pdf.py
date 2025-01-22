@@ -155,7 +155,7 @@ class PDFRAG:
                     answer=answer,
                 )
 
-                if "réponse non disponible" not in answer:
+                if "réponse non disponible" not in answer.lower():
                     counter += 1
 
                 if max_doc_ans and counter >= max_doc_ans:
