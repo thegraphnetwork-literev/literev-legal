@@ -73,7 +73,7 @@ groups:
           COVERAGE_FLAG="${COVERAGE_FLAG} --cov-report term-missing"
           COVERAGE_FLAG="${COVERAGE_FLAG} --no-cov-on-fail"
 
-          pytest -rP --cov=. $COVERAGE_FLAG \
+          pytest --cov=. $COVERAGE_FLAG \
             --ds=config.settings.test ${{ args.params }} ${{ args.path }}
 
   django:

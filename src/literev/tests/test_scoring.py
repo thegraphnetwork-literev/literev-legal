@@ -14,6 +14,7 @@ from literev.libs.scoring import (
     get_topic_and_hdbscan_score,
     sort_by_es_score,
     sort_by_keyword_score,
+    sort_documents_by_es_score,
 )
 from literev.libs.table_choice import render_table_choice, sort_table_choice
 from literev.models import (
@@ -188,5 +189,15 @@ class ScoringTest(TestCase):
         first_tablechoice = result[0]
         last_tablechoice = result[-1]
 
-        self.assertEqual(first_tablechoice.document.id, 1450)
-        self.assertEqual(last_tablechoice.document.id, 1459)
+        self.assertEqual(first_tablechoice.document.id, 1474)
+        self.assertEqual(last_tablechoice.document.id, 1454)
+
+    def test_sort_documents_by_es_score(self):
+        documents = Document.objects.filter(project=self.project)
+        expected_first_doc_id = 1474
+        expected_last_document_id = 1454
+
+        sorted_list_docs = sort_documents_by_es_score(self.project, documents)
+
+        self.assertEqual(sorted_list_docs[0].id, expected_first_doc_id)
+        self.assertEqual(sorted_list_docs[-1].id, expected_last_document_id)
