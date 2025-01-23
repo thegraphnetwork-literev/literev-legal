@@ -29,22 +29,23 @@ function all2Yes() {
     checkbox.checked = false;
   })
 
-  new_total_checked = countYesChecked();
+  let new_total_checked = countYesChecked();
 
   let counter = document.querySelector(".article-counter");
   let counterBottom = document.querySelector(".article-counter-bottom");
   let previousValue = parseInt(counter.textContent);
   counter.textContent = previousValue - actualCheckedYes + new_total_checked;
   counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
-  initialCheckedYes = countYesChecked();
+  let initialCheckedYes = countYesChecked();
 }
+
 
 function all2Maybe() {
   const checkboxesYes = document.getElementsByName("yes_row");
   const checkboxesNo = document.getElementsByName("no_row");
   const checkboxesMaybe = document.getElementsByName("maybe_row");
 
-  actualCheckedYes = countYesChecked();
+  let actualCheckedYes = countYesChecked();
 
   checkboxesYes.forEach((checkbox) =>{
     checkbox.checked = false;
@@ -56,7 +57,7 @@ function all2Maybe() {
     checkbox.checked = true;
   })
 
-  new_total_checked = countYesChecked();
+  let new_total_checked = countYesChecked();
 
   let counter = document.querySelector(".article-counter");
   let counterBottom = document.querySelector(".article-counter-bottom");
@@ -64,7 +65,7 @@ function all2Maybe() {
   counter.textContent = previousValue - actualCheckedYes + new_total_checked;
   counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
 
-  initialCheckedYes = countYesChecked();
+  let initialCheckedYes = countYesChecked();
 }
 
 all2YesButtons = document.querySelectorAll(".all-yes-button");

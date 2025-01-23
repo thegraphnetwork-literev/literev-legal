@@ -496,13 +496,15 @@
 {% endblock content %}
 
 {% block jscode %}
+
+  <script src="{% static 'js/checkbox_selection.js' %}"></script>
+  <script src="{% static 'js/table_sort.js' %}"></script>
+
   <script>
     let initialCheckedYes = 0;
-  </script>
-  <script src="{% static 'js/select_functions.js' %}"></script>
-  <script src="{% static 'js/checkbox_counter.js' %}"></script>
-  {% if not processing_filters %}
-    <script>
+
+    {% if not processing_filters %}
+
     async function updateFormDataAndOpenPageRAG() {
       let yesDocuments = [];
       let noDocuments = [];
@@ -512,22 +514,22 @@
         const documentId = parseInt(checkbox.value, 10);
         if (checkbox.checked == true) {
           yesDocuments.push(documentId);
-          }
         }
+      }
       );
       document.querySelectorAll('input[name="no_row"]').forEach((checkbox) => {
         const documentId = parseInt(checkbox.value, 10);
         if (checkbox.checked == true) {
           noDocuments.push(documentId);
-          }
         }
+      }
       );
       document.querySelectorAll('input[name="maybe_row"]').forEach((checkbox) => {
         const documentId = parseInt(checkbox.value, 10);
         if (checkbox.checked == true) {
           maybeDocuments.push(documentId);
-          }
         }
+      }
       );
 
       const data = {
@@ -539,20 +541,20 @@
       const endpointUrl = "{% url 'update-table-choice' project_id=project_id page=current_page iteration_id=iteration_id %}";
 
       try {
-          const response = await axios.put(endpointUrl, data, {
-              headers: {
-                  "X-CSRFToken": "{{ csrf_token }}",
-                  "Content-Type": "application/json",
-              },
-          });
+        const response = await axios.put(endpointUrl, data, {
+          headers: {
+            "X-CSRFToken": "{{ csrf_token }}",
+            "Content-Type": "application/json",
+          },
+        });
 
-          if (response.status === 200 || response.status === 204) {
-              openPageRAG();
-          } else {
-              console.error("Failed to update data before redirecting to RAG page.");
-          }
+        if (response.status === 200 || response.status === 204) {
+          openPageRAG();
+        } else {
+          console.error("Failed to update data before redirecting to RAG page.");
+        }
       } catch (error) {
-          console.error("Error updating table choice:", error.response || error.message);
+        console.error("Error updating table choice:", error.response || error.message);
       }
     }
 
@@ -560,47 +562,23 @@
       const url = "{% url 'project-rag-page' project_id=project_id %}";
       window.location.href = url;
     }
-    </script>
-  {% endif %}
-  {% if processing_filters %}
-    <script>
-    setTimeout(function(){
-        location.reload();
+
+    {% endif %}
+    {% if processing_filters %}
+
+    setTimeout(function () {
+      location.reload();
     }, 1300);
-    </script>
-  {% endif %}
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-        if (performance.navigation.type === performance.navigation.TYPE_BACK_FORWARD) {
-          window.location.reload();
-        }
-        const selectOrderBy = document.getElementById('update_order_by');
-        const applyOrderButton = document.getElementById('apply_order_button');
 
-        // Update dropdown value dynamically based on `sort_by`
-        const currentSortBy = "{{ sort_by|default:'' }}";
-        if (selectOrderBy) {
-            [...selectOrderBy.options].forEach(option => {
-                if (option.value === currentSortBy) {
-                    option.selected = true;
-                }
-            });
-        }
-        // Handle dropdown change
-        selectOrderBy.addEventListener('change', () => {
-            console.log('Order selected:', selectOrderBy.value);
-            applyOrderButton.click();
-        });
-    });
-  </script>
+    {% endif %}
 
-  <script>
+
     // To handle unique selection in 'yes', 'maybe', 'no' options
     initialCheckedYes = countYesChecked();
 
     const checkInputs = document.querySelectorAll(".form-check-input");
     checkInputs.forEach((checkbox) => {
-      checkbox.addEventListener("click", (e) =>{
+      checkbox.addEventListener("click", (e) => {
 
         targetCodeId = e.target.getAttribute('id');
         // get child
@@ -610,14 +588,14 @@
         const childsElements = parent.querySelectorAll(".form-check-input")
         childsElements.forEach((checkbox) => {
 
-          if(isTargetChecked){
-            if(targetCodeId!=checkbox.getAttribute('id')){
-              checkbox.checked=false;
+          if (isTargetChecked) {
+            if (targetCodeId != checkbox.getAttribute('id')) {
+              checkbox.checked = false;
             }
           }
           else {
-            if(targetCodeId==checkbox.getAttribute('id')){
-              checkbox.checked=true;
+            if (targetCodeId == checkbox.getAttribute('id')) {
+              checkbox.checked = true;
             }
           }
         })
@@ -633,10 +611,7 @@
         initialCheckedYes = new_total_checked
       })
     })
+
   </script>
-  <script>
-    // Enable tooltips
-    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
-  </script>
+
 {% endblock jscode %}
