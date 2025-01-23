@@ -119,6 +119,7 @@ class PDFRAG:
                     continue
 
                 augmented = OpenAIAug(
+                    api_key=settings.OPENAI_API_KEY,
                     top_k=5,
                     model_name="text-embedding-ada-002",
                     cache=AUG_CACHE,
