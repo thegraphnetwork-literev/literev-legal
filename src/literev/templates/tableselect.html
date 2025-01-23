@@ -501,7 +501,6 @@
   <script src="{% static 'js/table_sort.js' %}"></script>
 
   <script>
-    let initialCheckedYes = 0;
 
     {% if not processing_filters %}
 
@@ -571,46 +570,6 @@
     }, 1300);
 
     {% endif %}
-
-
-    // To handle unique selection in 'yes', 'maybe', 'no' options
-    initialCheckedYes = countYesChecked();
-
-    const checkInputs = document.querySelectorAll(".form-check-input");
-    checkInputs.forEach((checkbox) => {
-      checkbox.addEventListener("click", (e) => {
-
-        targetCodeId = e.target.getAttribute('id');
-        // get child
-        const parent = e.target.parentElement.parentElement
-        isTargetChecked = e.target.checked;
-
-        const childsElements = parent.querySelectorAll(".form-check-input")
-        childsElements.forEach((checkbox) => {
-
-          if (isTargetChecked) {
-            if (targetCodeId != checkbox.getAttribute('id')) {
-              checkbox.checked = false;
-            }
-          }
-          else {
-            if (targetCodeId == checkbox.getAttribute('id')) {
-              checkbox.checked = true;
-            }
-          }
-        })
-        let new_total_checked = countYesChecked();
-
-        let counter = document.querySelector(".article-counter");
-        let counterBottom = document.querySelector(".article-counter-bottom");
-        let previousValue = parseInt(counter.textContent);
-        counter.textContent = previousValue - initialCheckedYes + new_total_checked;
-        counterBottom.textContent = previousValue - initialCheckedYes + new_total_checked;
-
-        // storing the value of actual checked docs
-        initialCheckedYes = new_total_checked
-      })
-    })
 
   </script>
 

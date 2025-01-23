@@ -1,4 +1,5 @@
 // Code for checking all checkboxes
+let initialCheckedYes = 0;
 
 function countYesChecked() {
   const checkboxesYes = document.getElementsByName("yes_row");
@@ -19,13 +20,13 @@ function all2Yes() {
 
   let actualCheckedYes = countYesChecked();
 
-  checkboxesYes.forEach((checkbox) =>{
+  checkboxesYes.forEach((checkbox) => {
     checkbox.checked = true;
   })
-  checkboxesNo.forEach((checkbox) =>{
+  checkboxesNo.forEach((checkbox) => {
     checkbox.checked = false;
   })
-  checkboxesMaybe.forEach((checkbox) =>{
+  checkboxesMaybe.forEach((checkbox) => {
     checkbox.checked = false;
   })
 
@@ -36,7 +37,7 @@ function all2Yes() {
   let previousValue = parseInt(counter.textContent);
   counter.textContent = previousValue - actualCheckedYes + new_total_checked;
   counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
-  let initialCheckedYes = countYesChecked();
+  initialCheckedYes = countYesChecked();
 }
 
 
@@ -47,13 +48,13 @@ function all2Maybe() {
 
   let actualCheckedYes = countYesChecked();
 
-  checkboxesYes.forEach((checkbox) =>{
+  checkboxesYes.forEach((checkbox) => {
     checkbox.checked = false;
   })
-  checkboxesNo.forEach((checkbox) =>{
+  checkboxesNo.forEach((checkbox) => {
     checkbox.checked = false;
   })
-  checkboxesMaybe.forEach((checkbox) =>{
+  checkboxesMaybe.forEach((checkbox) => {
     checkbox.checked = true;
   })
 
@@ -65,7 +66,7 @@ function all2Maybe() {
   counter.textContent = previousValue - actualCheckedYes + new_total_checked;
   counterBottom.textContent = previousValue - actualCheckedYes + new_total_checked;
 
-  let initialCheckedYes = countYesChecked();
+  initialCheckedYes = countYesChecked();
 }
 
 all2YesButtons = document.querySelectorAll(".all-yes-button");
@@ -78,4 +79,44 @@ all2MaybeButtons = document.querySelectorAll(".all-maybe-button");
 
 all2MaybeButtons.forEach((button) => {
   button.addEventListener("click", all2Maybe)
+})
+
+
+// To handle unique selection in 'yes', 'maybe', 'no' options
+initialCheckedYes = countYesChecked();
+
+const checkInputs = document.querySelectorAll(".form-check-input");
+checkInputs.forEach((checkbox) => {
+  checkbox.addEventListener("click", (e) => {
+
+    targetCodeId = e.target.getAttribute('id');
+    // get child
+    const parent = e.target.parentElement.parentElement
+    isTargetChecked = e.target.checked;
+
+    const childsElements = parent.querySelectorAll(".form-check-input")
+    childsElements.forEach((checkbox) => {
+
+      if (isTargetChecked) {
+        if (targetCodeId != checkbox.getAttribute('id')) {
+          checkbox.checked = false;
+        }
+      }
+      else {
+        if (targetCodeId == checkbox.getAttribute('id')) {
+          checkbox.checked = true;
+        }
+      }
+    })
+    let new_total_checked = countYesChecked();
+
+    let counter = document.querySelector(".article-counter");
+    let counterBottom = document.querySelector(".article-counter-bottom");
+    let previousValue = parseInt(counter.textContent);
+    counter.textContent = previousValue - initialCheckedYes + new_total_checked;
+    counterBottom.textContent = previousValue - initialCheckedYes + new_total_checked;
+
+    // storing the value of actual checked docs
+    initialCheckedYes = new_total_checked
+  })
 })

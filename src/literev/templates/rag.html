@@ -228,6 +228,7 @@
           { params: { project_rag: getResponse.data.id } }
         );
         renderResults(documentsResponse.data);
+        console.log(documentsResponse.data);
         return;
       }
 
@@ -263,6 +264,7 @@
           url = "{% url 'project-rag-page' project_id=project_id %}";
           url  = url + getResponse.data.id;
           window.location = url;
+          console.log(getResponse.data);
         } catch (error) {
           console.error("An error occurred:", error);
         }
@@ -270,6 +272,7 @@
     }
 
     function renderResults(ragData) {
+      console.log(ragData);
       const answersContainer = document.getElementById("ragAnswers");
       answersContainer.innerHTML = "";
 
