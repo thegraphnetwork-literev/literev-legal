@@ -100,6 +100,7 @@ pdbpp = ">=0.10.3"
 ruff = ">=0.1.5"
 vulture = ">=2.7"
 django-coverage-plugin = ">=3.1"
+djangorestframework-stubs = "3.14.2"
 
 
 [tool.pytest.ini_options]
@@ -129,8 +130,9 @@ exclude_dirs = ["tests", "migrations"]
 targets = "src/"
 
 
+
 [tool.vulture]
-exclude = ["tests", "migrations"]
+exclude = ["tests", "migrations", "scripts"]
 ignore_decorators = []
 ignore_names = []
 make_whitelist = true
@@ -148,6 +150,7 @@ exclude = [
   "docs",
   "migrations",
   "urls.py",
+  "scripts",
 ]
 fix = true
 
@@ -172,15 +175,7 @@ lines-between-types = 1
 
 [tool.ruff.format]
 quote-style = "double"
-
-
-[tool.mypy]
-mypy_path = "src/"
-plugins = [
-	"mypy_django_plugin.main",
-	"mypy_drf_plugin.main",
-]
-python_version = "3.10"
+target-version = "py310"
 check_untyped_defs = true
 ignore_missing_imports = true
 warn_unused_ignores = true
@@ -189,17 +184,21 @@ warn_unused_configs = true
 
 [[tool.mypy.overrides]]
 ignore_errors = true
-ignore_missing_imports = true
 module = [
   "requests",
-  "*.migrations.*",
+	"*.migrations.*",
 ]
 
 
+[tool.mypy]
+mypy_path = "src/"
+plugins = [
+	"mypy_django_plugin.main",
+	"mypy_drf_plugin.main",
+]
+
 [tool.django-stubs]
 django_settings_module = "config.settings"
-strict_settings = false
-ignore_missing_model_attributes = true
 
 
 [tool.djlint]
