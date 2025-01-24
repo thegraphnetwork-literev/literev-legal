@@ -217,8 +217,6 @@ jobs:
         export DOCKER_PROJECT_NAME=$RANDOM
         export HOST_UID=${HOST_UID}
         export HOST_GID=${HOST_GID}
-        export USE_CONTAINER=True
-        cd /home/runner/work/literev-legal/literev-legal/
         envsubst < .env.tpl > .env
 
     - name: Install dependencies
@@ -269,7 +267,6 @@ jobs:
         export DOCKER_PROJECT_NAME=$RANDOM
         export HOST_UID=${HOST_UID}
         export HOST_GID=${HOST_GID}
-        cd /home/runner/work/literev-legal/literev-legal/
         envsubst < .env.tpl > .env
 
     - name: Install dependencies
