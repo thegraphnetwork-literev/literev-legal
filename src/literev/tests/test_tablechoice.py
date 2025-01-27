@@ -32,6 +32,9 @@ class HighligthKeywords(TestCase):
 
         self.assertEqual(expected, result)
 
+    def test_highlight_word_topic(self):
+        pass
+
 
 class TableSelectCheckButtons(TransactionTestCase):
     def setUp(self):
