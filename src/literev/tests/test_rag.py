@@ -62,10 +62,7 @@ def test_rago_text(doc2_txt) -> None:
         "otherwise, give your answer in only one sentence in french with "
         "the most relevant information. Context: `{context}`"
     )
-    query = (
-        "quel est le montant du minimum vital en France dans le cadre d'un "
-        "divorce avec enfants?"
-    )
+    query = "minimum vital en France"
 
     api_params = {
         "top_p": 0.0,
