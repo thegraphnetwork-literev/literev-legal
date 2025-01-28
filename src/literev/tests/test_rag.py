@@ -1,4 +1,4 @@
-"""Tests for RAG."""
+"""Tests for the RAG implementation."""
 
 from __future__ import annotations
 
