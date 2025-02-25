@@ -47,7 +47,7 @@ class RAGAnswer(BaseModel):
 
 @wraps
 def ret_cache(func: Callable[str, list[str]]) -> Callable[str, list[str]]:
-    cache = CacheFile(target_dir=RET_CACHE)
+    cache = RET_CACHE
 
     def wrapper(text: str) -> list[str]:
         cached = cache.load(text)
