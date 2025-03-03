@@ -55,24 +55,63 @@ class ConvertToBooleanQueryAPIView(APIView):
         Response
             A JSON response containing the translated boolean query.
         """
-        PROMPT_TEMPLATE = """
-        Translate the following question into a boolean query suitable for jurisprudence.
-        Adhere to the following rules:
-        - Ensure all key concepts and terms from the question are included in the query.
-        - Use "AND" to combine distinct concepts.
-        - Use "OR" to include synonyms or related terms for a concept.
-        - Use "NOT" to exclude terms, where negations such as "sans" should exclude the associated terms.
-        - "NOT" must directly precede the term it excludes, and avoid using "AND NOT".
-        - Wrap multi-word terms (composed words) in double quotes.
-        - Use parentheses to group terms where appropriate.
-        - Ensure the boolean query is valid and includes all relevant terms from the question, properly handling negations like "sans."
-        - Return only the boolean query, without any explanation or extra text.
+        # PROMPT_TEMPLATE = """
+        # Translate the following question into a boolean query suitable for jurisprudence.
+        # Adhere to the following rules:
+        # - Ensure all key concepts and terms from the question are included in the query.
+        # - Use "AND" to combine distinct concepts.
+        # - Use "OR" to include synonyms or related terms for a concept.
+        # - Use "NOT" to exclude terms, where negations such as "sans" should exclude the associated terms.
+        # - "NOT" must directly precede the term it excludes, and avoid using "AND NOT".
+        # - Wrap multi-word terms (composed words) in double quotes.
+        # - Use parentheses to group terms where appropriate.
+        # - Ensure the boolean query is valid and includes all relevant terms from the question, properly handling negations like "sans."
+        # - Return only the boolean query, without any explanation or extra text.
 
-        Question:
-        {context}
+        # Question:
+        # {context}
 
-        Boolean Query:
-        """
+        # Boolean Query:
+        # """
+
+        PROMPT_TEMPLATE = (
+            "Translate the following question into a Boolean query suitable for jurisprudence.\n"
+            "Strictly follow these rules to ensure accuracy, logical correctness, and reproducibility:\n"
+            "\n"
+            "**GENERAL RULES:**\n"
+            "- Do NOT remove, modify, reorder, or omit any terms unless necessary for logical correctness.\n"
+            '- Wrap multi-word phrases in double quotes (e.g., "breach of contract").\n'
+            "- NEVER wrap single-word terms in double quotes.\n"
+            "- Boolean operators MUST be UPPER CASE: AND, OR, NOT.\n"
+            "- Use `AND` to combine distinct legal concepts.\n"
+            "- Group synonyms with `OR`, wrapped in parentheses, even with only two terms.\n"
+            "- Do NOT use `AND` inside `OR` groups.\n"
+            "- Avoid extra or unnecessary parentheses.\n"
+            "- Maintain the original term order unless required for clarity.\n"
+            "- The SAME input MUST ALWAYS produce the SAME Boolean query.\n"
+            "\n"
+            "**NEGATIONS (`NOT`):**\n"
+            "- Apply `NOT` directly before each excluded term.\n"
+            '- Express negations like "sans", "excluding", or "without" using `NOT`.\n'
+            '- Multi-word exclusions MUST be in double quotes (e.g., NOT "employee misconduct").\n'
+            "- NEVER use `AND NOT`.\n"
+            "\n"
+            "**SYNONYMS (`OR`):**\n"
+            "- Group related terms inside parentheses with `OR`.\n"
+            '- Example: ("penalty clause" OR "liquidated damages") AND "contract breach".\n'
+            "\n"
+            "**LEGAL CONTEXT:**\n"
+            "- Preserve key legal expressions.\n"
+            '- Example: "without prior notice" becomes ("without prior notice" OR "no prior notice" OR "notice-free").\n'
+            "- Ensure precise, valid, and contextually accurate queries.\n"
+            "\n"
+            "Return only the Boolean query, with no extra text.\n"
+            "\n"
+            "Question:\n"
+            "{context}\n"
+            "\n"
+            "Boolean Query:\n"
+        )
 
         try:
             gen = OpenAIGen(
