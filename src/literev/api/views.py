@@ -70,48 +70,52 @@ class ConvertToBooleanQueryAPIView(APIView):
 
         # Question:
         # {context}
+        PROMPT_TEMPLATE = """
+        Translate the following question into a Boolean query suitable for jurisprudence.
+        Strictly follow these rules to ensure accuracy, logical correctness, and reproducibility:
 
-        # Boolean Query:
-        # """
+        **GENERAL RULES:**
+        - Do NOT remove, modify, reorder, or omit any terms unless necessary for logical correctness.
+        - Wrap multi-word phrases in double quotes (e.g., `"breach of contract"`).
+        - NEVER wrap single-word terms in double quotes.
+        - Boolean operators MUST be UPPER CASE: AND, OR, NOT.
+        - Use `AND` to combine distinct legal concepts.
+        - Group synonyms with `OR`, wrapped in parentheses, even with only two terms.
+        - Do NOT use `AND` inside `OR` groups.
+        - Avoid extra or unnecessary parentheses.
+        - Maintain the original term order unless required for clarity.
+        - The SAME input MUST ALWAYS produce the SAME Boolean query.
 
-        PROMPT_TEMPLATE = (
-            "Translate the following question into a Boolean query suitable for jurisprudence.\n"
-            "Strictly follow these rules to ensure accuracy, logical correctness, and reproducibility:\n"
-            "\n"
-            "**GENERAL RULES:**\n"
-            "- Do NOT remove, modify, reorder, or omit any terms unless necessary for logical correctness.\n"
-            '- Wrap multi-word phrases in double quotes (e.g., "breach of contract").\n'
-            "- NEVER wrap single-word terms in double quotes.\n"
-            "- Boolean operators MUST be UPPER CASE: AND, OR, NOT.\n"
-            "- Use `AND` to combine distinct legal concepts.\n"
-            "- Group synonyms with `OR`, wrapped in parentheses, even with only two terms.\n"
-            "- Do NOT use `AND` inside `OR` groups.\n"
-            "- Avoid extra or unnecessary parentheses.\n"
-            "- Maintain the original term order unless required for clarity.\n"
-            "- The SAME input MUST ALWAYS produce the SAME Boolean query.\n"
-            "\n"
-            "**NEGATIONS (`NOT`):**\n"
-            "- Apply `NOT` directly before each excluded term.\n"
-            '- Express negations like "sans", "excluding", or "without" using `NOT`.\n'
-            '- Multi-word exclusions MUST be in double quotes (e.g., NOT "employee misconduct").\n'
-            "- NEVER use `AND NOT`.\n"
-            "\n"
-            "**SYNONYMS (`OR`):**\n"
-            "- Group related terms inside parentheses with `OR`.\n"
-            '- Example: ("penalty clause" OR "liquidated damages") AND "contract breach".\n'
-            "\n"
-            "**LEGAL CONTEXT:**\n"
-            "- Preserve key legal expressions.\n"
-            '- Example: "without prior notice" becomes ("without prior notice" OR "no prior notice" OR "notice-free").\n'
-            "- Ensure precise, valid, and contextually accurate queries.\n"
-            "\n"
-            "Return only the Boolean query, with no extra text.\n"
-            "\n"
-            "Question:\n"
-            "{context}\n"
-            "\n"
-            "Boolean Query:\n"
-        )
+        **NEGATIONS (`NOT`):**
+        - Express negations like `sans`, `excluding`, or `without` using `NOT`.
+        - Multi-word exclusions MUST be in double quotes (e.g., `NOT "faute grave"`).
+        - Apply `NOT` INDIVIDUALLY to each excluded term.
+        - If the excluded terms form a multi-word phrase, they MUST remain enclosed in double quotes.
+
+        - Correct: `"rupture de contrat" AND "clause pénale" NOT "faute grave"`
+        - Incorrect: `("rupture de contrat" AND "clause pénale") NOT faute grave`
+
+        - NEVER use `AND NOT` in the Boolean query.
+
+        - Correct: `sanctions NOT "manquement professionnel"`
+        - Incorrect: `sanctions AND NOT "manquement professionnel"`
+
+        **SYNONYMS (`OR`):**
+        - Group related terms inside parentheses with `OR`.
+        - Example: `("clause pénale" OR "dommages-intérêts") AND "rupture de contrat"`.
+
+        **LEGAL CONTEXT:**
+        - Preserve key legal expressions.
+        - Example: `"sans préavis"` must be represented as `("sans préavis" OR "sans notification" OR "sans avertissement")`.
+        - Ensure precise, valid, and contextually accurate queries.
+
+        Return only the Boolean query, with no extra text.
+
+        Question:
+        {context}
+
+        Boolean Query:
+        """
 
         try:
             gen = OpenAIGen(
