@@ -1,4 +1,4 @@
-"""Test research API."""
+"""Test RAG API."""
 
 from __future__ import annotations
 
@@ -8,8 +8,6 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
-
-# from literev.models import CustomUser as User
 
 
 class TestBooleanQueryGeneration(APITestCase):
