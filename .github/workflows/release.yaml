@@ -20,15 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: mamba-org/setup-micromamba@v2
         with:
-          miniconda-version: "latest"
           environment-file: conda/release.yaml
-          channels: conda-forge,nodefaults
-          activate-environment: literev-release
-          auto-update-conda: true
-          conda-solver: libmamba
-
+          condarc-file: .github/workflows/.condarc
+          micromamba-binary-path: ${{ runner.temp }}/bin/micromamba
+          micromamba-root-path: ${{ runner.temp }}/micromamba
+          environment-name: literev-release
+          generate-run-shell: false
+          create-args: -v
+          init-shell: >-
+            bash
+          # cache-environment: true
+          post-cleanup: 'all'
 
       - name: Create file with environment variables
         run: touch .env
