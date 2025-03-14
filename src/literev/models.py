@@ -131,6 +131,7 @@ class ProjectRAG(models.Model):
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default="in-progress"
     )
+    summary_answer = models.TextField(null=True, blank=True)
 
     def __str__(self) -> str:
         return (

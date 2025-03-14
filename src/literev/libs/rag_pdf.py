@@ -63,6 +63,13 @@ def ret_cache(func: Callable[str, list[str]]) -> Callable[str, list[str]]:
 class PDFRAG:
     """Run RAG on documents."""
 
+    general_summary_prompt = (
+        "Based on the following answers extracted from the documents, "
+        "provide a concise summary in French. "
+        "If there is no relevant information, return `Résumé non disponible`. "
+        "Answers: `{context}`"
+    )
+
     template_prompt = (
         "Based on the given context, answer to this question: `{query}`. "
         "If no information is available in the context, "
@@ -182,3 +189,47 @@ class PDFRAG:
 
         self.project_rag.status = "completed"
         self.project_rag.save()
+
+        # TODO: Check if is needed execute when we have more documents
+        self.generate_general_summary()
+
+    def generate_general_summary(self) -> None:
+        """Generate and save a summary answer from the document answers."""
+        logger.info("Generating general summary answer for ProjectRAG...")
+
+        document_answers = (
+            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
+            .exclude(
+                answer__in=[
+                    "No content available.",
+                    "Error generating response.",
+                    "Réponse non disponible",
+                ]
+            )
+            .values_list("answer", flat=True)
+        )
+
+        if not document_answers:
+            summary_answer = "Résumé non disponible"
+        else:
+            combined_answers_text = " ".join(document_answers)
+
+            generation = OpenAIGen(
+                api_key=settings.OPENAI_API_KEY,
+                model_name="gpt-4o-mini",
+                prompt_template=self.general_summary_prompt,
+                temperature=0,
+                output_max_length=1024,
+                api_params={
+                    "top_p": 0.0,
+                    "frequency_penalty": 0.0,
+                    "presence_penalty": 0.0,
+                },
+            )
+
+            result = generation.prompt(context=combined_answers_text)
+            summary_answer = result.strip()
+
+        self.project_rag.summary_answer = summary_answer
+        self.project_rag.save()
+        logger.info(f"Summary answer saved: {summary_answer}")
