@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 import rago
@@ -170,3 +171,121 @@ def test_rag_aug_variation(doc2_txt_chunks) -> None:
 
         assert "réponse non disponible" not in result.answer.lower()
         assert result.highlight
+
+
+@pytest.mark.django_db
+@patch("literev.libs.rag_pdf.ProjectDocumentRAG.objects.filter")
+@patch("literev.libs.rag_pdf.OpenAIGen")
+def test_generate_general_summary_with_valid_answers(
+    mock_openai_gen, mock_doc_filter, project_rag
+):
+    """Test generating a general summary when valid answers exist."""
+
+    # Mock valid answers returned from ProjectDocumentRAG
+    mock_queryset = MagicMock()
+    mock_queryset.exclude.return_value.values_list.return_value = [
+        "Première réponse pertinente.",
+        "Deuxième réponse pertinente.",
+    ]
+    mock_doc_filter.return_value = mock_queryset
+
+    # Mock OpenAIGen generate method
+    mock_gen_instance = MagicMock()
+    mock_gen_instance.generate.return_value = (
+        "Résumé généré basé sur les réponses."
+    )
+    mock_openai_gen.return_value = mock_gen_instance
+
+    rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    rag_processor.project_rag = project_rag
+
+    rag_processor.generate_general_summary()
+
+    assert (
+        rag_processor.project_rag.summary_answer
+        == "Résumé généré basé sur les réponses."
+    )
+
+
+@pytest.mark.django_db
+@patch("literev.libs.rag_pdf.ProjectDocumentRAG.objects.filter")
+@patch("literev.libs.rag_pdf.OpenAIGen")
+def test_generate_general_summary_no_valid_answers(
+    mock_openai_gen, mock_doc_filter, project_rag
+):
+    """Test generating summary returns `Résumé non disponible` when no valid answers exist."""
+
+    # No valid answers
+    mock_queryset = MagicMock()
+    mock_queryset.exclude.return_value.values_list.return_value = []
+    mock_doc_filter.return_value = mock_queryset
+
+    rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    rag_processor.project_rag = project_rag
+
+    rag_processor.generate_general_summary()
+
+    assert rag_processor.project_rag.summary_answer == "Résumé non disponible"
+
+
+@pytest.mark.django_db
+@patch("literev.libs.rag_pdf.ProjectDocumentRAG.objects.filter")
+@patch("literev.libs.rag_pdf.OpenAIGen")
+def test_generate_general_summary_strips_whitespace(
+    mock_openai_gen, mock_doc_filter, project_rag
+):
+    """Test that the generated summary is stripped of whitespace."""
+
+    # Mock valid answers returned from ProjectDocumentRAG
+    mock_queryset = MagicMock()
+    mock_queryset.exclude.return_value.values_list.return_value = [
+        "Texte juridique."
+    ]
+    mock_doc_filter.return_value = mock_queryset
+
+    # Mock OpenAIGen generate method returns summary with extra spaces
+    mock_gen_instance = MagicMock()
+    mock_gen_instance.generate.return_value = "   Résumé avec des espaces.   "
+    mock_openai_gen.return_value = mock_gen_instance
+
+    rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    rag_processor.project_rag = project_rag
+
+    rag_processor.generate_general_summary()
+
+    assert (
+        rag_processor.project_rag.summary_answer == "Résumé avec des espaces."
+    )
+
+
+@pytest.mark.django_db
+@patch("literev.libs.rag_pdf.ProjectDocumentRAG.objects.filter")
+@patch("literev.libs.rag_pdf.OpenAIGen")
+def test_generate_general_summary_uses_correct_prompt_template(
+    mock_openai_gen, mock_doc_filter, project_rag
+):
+    """Test that the correct summary prompt template is used when generating."""
+
+    # Mock valid answers
+    mock_queryset = MagicMock()
+    mock_queryset.exclude.return_value.values_list.return_value = [
+        "Réponse juridique pertinente."
+    ]
+    mock_doc_filter.return_value = mock_queryset
+
+    # Capture the prompt_template argument when OpenAIGen is initialized
+    def mock_openai_gen_init(*args, **kwargs):
+        assert (
+            "Based on the following answers extracted from the documents"
+            in kwargs["prompt_template"]
+        )
+        mock_instance = MagicMock()
+        mock_instance.generate.return_value = "Résumé généré."
+        return mock_instance
+
+    mock_openai_gen.side_effect = mock_openai_gen_init
+
+    rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    rag_processor.project_rag = project_rag
+
+    rag_processor.generate_general_summary()

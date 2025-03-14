@@ -727,7 +727,7 @@ def rag(
     refinement_id = last_refinement.id if last_refinement else 0
     iteration_id = last_iteration.id if last_iteration else 0
 
-    # ✅ Handle POST delete action
+    # Handle POST delete action
     if request.method == "POST" and "remove-rag-id" in request.POST:
         rag_id = int(request.POST["remove-rag-id"])
         remove_rag_history(project, rag_id)
@@ -735,7 +735,7 @@ def rag(
             reverse("project-rag-page", kwargs={"project_id": project_id})
         )
 
-    # ✅ Get the selected rag for summary
+    # Get the selected rag for summary
     selected_rag = (
         ProjectRAG.objects.filter(id=rag_id, project=project).first()
         if rag_id
