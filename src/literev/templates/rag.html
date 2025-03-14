@@ -108,6 +108,20 @@
            style="overflow:auto">
         <div class="col-12">
           <div>
+            <div>
+              <h3>
+                Résumé
+              </h3>
+              {% if summary_answer %}
+                <div class="container mb-4 px-4">
+                  <div class="alert alert-info">
+                    <p>
+                      {{ summary_answer }}
+                    </p>
+                  </div>
+                </div>
+              {% endif %}
+            </div>
             <div class="row">
               <hr />
             </div>

@@ -63,10 +63,11 @@ def ret_cache(func: Callable[str, list[str]]) -> Callable[str, list[str]]:
 class PDFRAG:
     """Run RAG on documents."""
 
-    general_summary_prompt = (
+    summary_template_prompt = (
         "Based on the following answers extracted from the documents, "
-        "provide a concise summary in French. "
-        "If there is no relevant information, return `Résumé non disponible`. "
+        "write a concise and comprehensive summary in French as a single paragraph. "
+        "Focus on providing a clear and direct overview of the key findings or conclusions. "
+        "If there is no relevant information to summarize, return exactly `Résumé non disponible`. "
         "Answers: `{context}`"
     )
 
@@ -194,7 +195,6 @@ class PDFRAG:
         self.generate_general_summary()
 
     def generate_general_summary(self) -> None:
-        """Generate and save a summary answer from the document answers."""
         logger.info("Generating general summary answer for ProjectRAG...")
 
         document_answers = (
@@ -214,12 +214,12 @@ class PDFRAG:
         else:
             combined_answers_text = " ".join(document_answers)
 
-            generation = OpenAIGen(
+            summary_gen = OpenAIGen(
                 api_key=settings.OPENAI_API_KEY,
                 model_name="gpt-4o-mini",
-                prompt_template=self.general_summary_prompt,
+                prompt_template=self.summary_template_prompt,  # define this template!
                 temperature=0,
-                output_max_length=1024,
+                output_max_length=2048,
                 api_params={
                     "top_p": 0.0,
                     "frequency_penalty": 0.0,
@@ -227,9 +227,13 @@ class PDFRAG:
                 },
             )
 
-            result = generation.prompt(context=combined_answers_text)
+            result = summary_gen.generate(
+                query="", context=[combined_answers_text]
+            )
+
             summary_answer = result.strip()
 
         self.project_rag.summary_answer = summary_answer
+
         self.project_rag.save()
         logger.info(f"Summary answer saved: {summary_answer}")
