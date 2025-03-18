@@ -9,8 +9,12 @@ from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
-from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    JsonResponse,
+)
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import TemplateView
 
@@ -50,6 +54,7 @@ from literev.models import (
     Cluster,
     Document,
     Project,
+    ProjectDocumentRAG,
     ProjectRAG,
     ProjectRefinement,
     RefinementIteration,
@@ -681,29 +686,59 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
     return render(request, "historicalpage.html", context)
 
 
+def classify_answer(answer: str) -> str:
+    """
+    Simple heuristic classifier.
+    Returns one of: 'yes', 'no', 'possibly', or 'mixed'.
+    """
+    if not answer:
+        return "mixed"
+
+    answer_lower = answer.strip().lower()
+
+    if answer_lower.startswith("oui") or "autorisé" in answer_lower:
+        return "yes"
+
+    if answer_lower.startswith("non") or "refusé" in answer_lower:
+        return "no"
+
+    if (
+        "peut" in answer_lower
+        or "condition" in answer_lower
+        or "dépend" in answer_lower
+    ):
+        return "possibly"
+
+    return "mixed"
+
+
 @login_required(login_url="/accounts/login/")
 def rag(
-    request: HttpRequest,
-    project_id: int,
-    rag_id: int = 0,
+    request: HttpRequest, project_id: int, rag_id: int = 0
 ) -> HttpResponse:
-    context: dict[str, Any] = dict(
-        project_id=project_id,
-    )
-    context["natural_language_query"] = ""
+    user = cast(User, request.user)
 
     project = Project.objects.filter(id=project_id).first()
-
     if not project:
         return redirect(reverse("search"))
 
-    table_choice = TableChoice.objects.filter(
-        project=project,
-        user=cast(User, request.user),
-        is_check=True,
-    )
+    if request.method == "POST" and "remove-rag-id" in request.POST:
+        rag_to_remove_id = int(request.POST["remove-rag-id"])
+        remove_rag_history(project, rag_to_remove_id)
+        return redirect(
+            reverse("project-rag-page", kwargs={"project_id": project_id})
+        )
 
-    documents_ids = list(table_choice.values_list("document_id", flat=True))
+    project_rag = None
+    if rag_id:
+        project_rag = get_object_or_404(
+            ProjectRAG, project_id=project_id, id=rag_id
+        )
+
+    table_choices = TableChoice.objects.filter(
+        project=project, user=user, is_check=True
+    )
+    documents_ids = list(table_choices.values_list("document_id", flat=True))
 
     project_rags = (
         ProjectRAG.objects.filter(project=project)
@@ -727,39 +762,48 @@ def rag(
     refinement_id = last_refinement.id if last_refinement else 0
     iteration_id = last_iteration.id if last_iteration else 0
 
-    # Handle POST delete action
-    if request.method == "POST" and "remove-rag-id" in request.POST:
-        rag_id = int(request.POST["remove-rag-id"])
-        remove_rag_history(project, rag_id)
-        return redirect(
-            reverse("project-rag-page", kwargs={"project_id": project_id})
+    # --- Initialize classification defaults ---
+    counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+    percentages = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+
+    if project_rag:
+        document_rags = ProjectDocumentRAG.objects.filter(
+            project_rag=project_rag
         )
 
-    # Get the selected rag for summary
-    selected_rag = (
-        ProjectRAG.objects.filter(id=rag_id, project=project).first()
-        if rag_id
-        else None
-    )
+        for doc_rag in document_rags:
+            label = classify_answer(doc_rag.answer)
+            counts[label] += 1
 
-    context.update(
-        {
-            "project": project,
-            "project_rags": project_rags,
-            "project_rag_id": rag_id or 0,
-            "project_id": project_id,
-            "documents_ids": documents_ids,
-            "number_documents": len(documents_ids),
-            "refinement_id": refinement_id,
-            "iteration_id": iteration_id,
-            "summary_answer": selected_rag.summary_answer
-            if selected_rag
-            else "",
+        total = sum(counts.values()) or 1
+        percentages = {
+            "yes": round(counts["yes"] / total * 100, 2),
+            "no": round(counts["no"] / total * 100, 2),
+            "possibly": round(counts["possibly"] / total * 100, 2),
+            "mixed": round(counts["mixed"] / total * 100, 2),
         }
-    )
-
-    if project.natural_language_query:
-        context["natural_language_query"] = project.natural_language_query
+    context: dict[str, Any] = {
+        "project": project,
+        "project_rags": project_rags,
+        "project_rag": project_rag,
+        "project_rag_id": project_rag.id if project_rag else 0,
+        "project_id": project_id,
+        "documents_ids": documents_ids,
+        "number_documents": len(documents_ids),
+        "refinement_id": refinement_id,
+        "iteration_id": iteration_id,
+        "summary_answer": project_rag.summary_answer if project_rag else "",
+        "natural_language_query": project.natural_language_query or "",
+        "classification_total": sum(counts.values()),
+        "yes_count": counts["yes"],
+        "no_count": counts["no"],
+        "possibly_count": counts["possibly"],
+        "mixed_count": counts["mixed"],
+        "yes_percent": percentages["yes"],
+        "no_percent": percentages["no"],
+        "possibly_percent": percentages["possibly"],
+        "mixed_percent": percentages["mixed"],
+    }
 
     return render(request, "rag.html", context)
 

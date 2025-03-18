@@ -122,6 +122,72 @@
                 </div>
               {% endif %}
             </div>
+            <div>
+              <div class="container mb-2 px-2">
+                <div class="card shadow-sm rounded">
+                  <div class="card-body">
+                    <h5 class="card-title text-center mb-3">
+                      État des réponses analysées
+                    </h5>
+
+                    <!-- Progress Bar -->
+                    <div class="progress"
+                         style="height: 30px;
+                                border-radius: 8px;
+                                overflow: hidden">
+                      <div class="progress-bar"
+                           style="width: {{ yes_percent }}%;
+                                  background-color:rgba(76, 127, 175, 0.85);
+                                  color: #fff;
+                                  opacity: 0.85">
+                        Oui {{ yes_percent }}%
+                      </div>
+                      <div class="progress-bar"
+                           style="width: {{ no_percent }}%;
+                                  background-color:rgb(233, 94, 84);
+                                  color: #fff;
+                                  opacity: 0.85">
+                        Non {{ no_percent }}%
+                      </div>
+                      <div class="progress-bar"
+                           style="width: {{ possibly_percent }}%;
+                                  background-color:rgba(236, 163, 53, 0.85);
+                                  color: #fff;
+                                  opacity: 0.85">
+                        Peut-être {{ possibly_percent }}%
+                      </div>
+                      <div class="progress-bar"
+                           style="width: {{ mixed_percent }}%;
+                                  background-color:rgb(170, 76, 187);
+                                  color: #fff;
+                                  opacity: 0.85">
+                        Mixte {{ mixed_percent }}%
+                      </div>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="d-flex justify-content-around mt-3 text-center">
+                      <div>
+                        <span style="color: rgba(76, 127, 175, 0.85)"><strong>Oui:</strong></span>
+                        {{ yes_count }}
+                      </div>
+                      <div>
+                        <span style="color: rgb(233, 94, 84)"><strong>Non:</strong></span>
+                        {{ no_count }}
+                      </div>
+                      <div>
+                        <span style="color: rgba(236, 163, 53, 0.85)"><strong>Peut-être:</strong></span>
+                        {{ possibly_count }}
+                      </div>
+                      <div>
+                        <span style="color: rgb(170, 76, 187)"><strong>Mixte:</strong></span>
+                        {{ mixed_count }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="row">
               <hr />
             </div>
