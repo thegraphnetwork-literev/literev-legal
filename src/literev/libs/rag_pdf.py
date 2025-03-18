@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import logging
-import traceback as tb
 
 from functools import wraps
 from pathlib import Path
-from typing import Callable, cast
+from typing import Any, Callable, cast
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -61,7 +60,7 @@ def ret_cache(func: Callable[str, list[str]]) -> Callable[str, list[str]]:
 
 
 class PDFRAG:
-    """Run RAG on documents."""
+    """Run RAG on documents and generate summaries & statistics."""
 
     summary_template_prompt = (
         "Based on the following answers extracted from the documents, "
@@ -74,15 +73,25 @@ class PDFRAG:
     template_prompt = (
         "Based on the given context, answer to this question: `{query}`. "
         "If no information is available in the context, "
-        "return `Réponse non disponible`, "
-        "otherwise, give your answer in only one sentence in french with"
+        "return `Réponse non disponible`. "
+        "Otherwise, give your answer in only one sentence in French with "
         "the most relevant information. Context: `{context}`.\n"
         "Also return an extract of the context, approximately 5 sentences, "
-        "from where in the context the answer was generated as a highlight."
+        "from where the answer was generated as a highlight."
+    )
+
+    classification_template_prompt = (
+        "You are an expert legal assistant. Classify the following document answer "
+        "into one of these categories:\n\n"
+        "- 'yes': Clear confirmation or approval.\n"
+        "- 'no': Clear refusal or prohibition.\n"
+        "- 'possibly': Conditional approval, uncertainty, or subject to requirements.\n"
+        "- 'mixed': Contradictory elements, unclear decision, or no clear conclusion.\n\n"
+        "Respond ONLY with the category label in lowercase, nothing else.\n\n"
+        "Answer:\n\n{context}"
     )
 
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
-        """Initialize the processor with project RAG ID and document IDs."""
         self.project_rag = ProjectRAG.objects.get(id=project_rag_id)
         self.project_rag.status = "in-progress"
         self.project_rag.save()
@@ -90,114 +99,204 @@ class PDFRAG:
 
     @ret_cache
     def split_text_into_chunks(self, text: str) -> list[str]:
-        """Split text into smaller chunks for processing."""
-        text_splitter = RecursiveCharacterTextSplitter(
+        splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000, chunk_overlap=200
         )
-        return text_splitter.split_text(text)
+        return splitter.split_text(text)
 
     def run(self, max_doc_ans: int | None = None) -> None:
-        """Process a query with RAG on relevant chunks and store results in ProjectDocumentRAG."""
-        logger.info("Starting RAG processing for each document.")
+        logger.info("Starting RAG processing for documents.")
         self.status = "in-progress"
-
         documents = Document.objects.filter(id__in=self.document_ids)
 
-        counter = 0
         if max_doc_ans:
             documents = sort_documents_by_es_score(
                 self.project_rag.project, documents
             )
 
+        counter = 0
+
         for document in documents:
             try:
-                content = document.raw_document_text
-                chunks = self.split_text_into_chunks(content)
+                chunks = self.split_text_into_chunks(
+                    document.raw_document_text
+                )
 
                 if not chunks:
-                    logger.warning(
-                        f"No content chunks available for document: {document.id}"
-                    )
-                    ProjectDocumentRAG.objects.create(
-                        project_rag=self.project_rag,
-                        document=document,
-                        citation="No content available.",
-                        answer="No content available.",
+                    self._create_empty_response(
+                        document, "No content available."
                     )
                     continue
 
-                augmented = OpenAIAug(
-                    api_key=settings.OPENAI_API_KEY,
-                    top_k=5,
-                    model_name="text-embedding-ada-002",
-                    cache=AUG_CACHE,
-                )
-
-                generation = OpenAIGen(
-                    api_key=settings.OPENAI_API_KEY,
-                    model_name="gpt-4o-mini",
-                    prompt_template=self.template_prompt,
-                    temperature=0,
-                    output_max_length=16384,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
-                    structured_output=RAGAnswer,
-                    cache=GEN_CACHE,
-                )
-
                 rag = Rago(
                     retrieval=StringRet(chunks),
-                    augmented=augmented,
-                    generation=generation,
+                    augmented=OpenAIAug(
+                        api_key=settings.OPENAI_API_KEY,
+                        top_k=5,
+                        model_name="text-embedding-ada-002",
+                        cache=AUG_CACHE,
+                    ),
+                    generation=OpenAIGen(
+                        api_key=settings.OPENAI_API_KEY,
+                        model_name="gpt-4o-mini",
+                        prompt_template=self.template_prompt,
+                        temperature=0,
+                        output_max_length=16384,
+                        api_params={
+                            "top_p": 0.0,
+                            "frequency_penalty": 0.0,
+                            "presence_penalty": 0.0,
+                        },
+                        structured_output=RAGAnswer,
+                        cache=GEN_CACHE,
+                    ),
                 )
+
                 result = rag.prompt(self.project_rag.query)
-                answer = result.answer.strip()
-                highlight = result.highlight.strip()
 
                 ProjectDocumentRAG.objects.create(
                     project_rag=self.project_rag,
                     document=document,
-                    citation=highlight,
-                    answer=answer,
+                    citation=result.highlight.strip(),
+                    answer=result.answer.strip(),
                 )
 
-                if "réponse non disponible" not in answer.lower():
+                if "réponse non disponible" not in result.answer.lower():
                     counter += 1
 
                 if max_doc_ans and counter >= max_doc_ans:
                     break
 
             except Exception as e:
-                logger.error(
-                    f"Error generating response for document '{document.id}': {e}\n"
-                    f"{tb.format_exc()}"
+                logger.error(f"Error processing document {document.id}: {e}")
+                self._create_empty_response(
+                    document, "Error generating response."
                 )
-                rag_project_document, _ = (
-                    ProjectDocumentRAG.objects.get_or_create(
-                        project_rag=self.project_rag,
-                        document=document,
-                    )
-                )
-                rag_project_document.citation = "Error generating response."
-                rag_project_document.answer = "Error generating response."
-                rag_project_document.from_full_text = (
-                    False  # Ensure a non-null default value
-                )
-                rag_project_document.save()
 
         self.project_rag.status = "completed"
         self.project_rag.save()
 
-        # TODO: Check if is needed execute when we have more documents
         self.generate_general_summary()
+        self.generate_closed_answer_statistics()
+
+    def _create_empty_response(self, document, message):
+        ProjectDocumentRAG.objects.create(
+            project_rag=self.project_rag,
+            document=document,
+            citation=message,
+            answer=message,
+            from_full_text=False,
+        )
 
     def generate_general_summary(self) -> None:
-        logger.info("Generating general summary answer for ProjectRAG...")
+        logger.info("Generating general summary...")
 
-        document_answers = (
+        answers = self._fetch_valid_document_answers()
+
+        if not answers:
+            summary_answer = "Résumé non disponible"
+        else:
+            combined_answers = " ".join(answers)
+
+            summary_answer = (
+                OpenAIGen(
+                    api_key=settings.OPENAI_API_KEY,
+                    model_name="gpt-4o-mini",
+                    prompt_template=self.summary_template_prompt,
+                    temperature=0,
+                    output_max_length=2048,
+                    api_params={
+                        "top_p": 0.0,
+                        "frequency_penalty": 0.0,
+                        "presence_penalty": 0.0,
+                    },
+                )
+                .generate(query="", context=[combined_answers])
+                .strip()
+            )
+
+        self.project_rag.summary_answer = summary_answer
+        self.project_rag.save()
+
+        logger.info(f"Summary saved: {summary_answer}")
+
+    def generate_closed_answer_statistics(self) -> None:
+        logger.info("Generating closed-ended statistics...")
+
+        answers = self._fetch_valid_document_answers()
+
+        if not answers:
+            logger.warning("No valid answers for classification.")
+            return
+
+        classified_labels = self.classify_answers_with_llm(answers)
+        stats = self.compute_classification_statistics(classified_labels)
+
+        self.project_rag.classification_stats = stats
+        self.project_rag.save()
+
+        logger.info(f"Classification stats saved: {stats}")
+
+    def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
+        logger.info("Classifying answers with LLM...")
+
+        classification_gen = OpenAIGen(
+            api_key=settings.OPENAI_API_KEY,
+            model_name="gpt-4o-mini",
+            prompt_template=self.classification_template_prompt,
+            temperature=0,
+            output_max_length=10,
+            cache=GEN_CACHE,
+        )
+
+        categories = []
+        for answer in answers:
+            try:
+                label = (
+                    classification_gen.generate(query="", context=[answer])
+                    .strip()
+                    .lower()
+                )
+                if label not in ["yes", "no", "possibly", "mixed"]:
+                    logger.warning(
+                        f"Unexpected label: {label}. Assigned 'mixed'."
+                    )
+                    label = "mixed"
+
+                categories.append(label)
+
+            except Exception as e:
+                logger.error(
+                    f"LLM classification failed for answer: {answer} | {e}"
+                )
+                categories.append("mixed")
+
+        return categories
+
+    def compute_classification_statistics(
+        self, classified_labels: list[str]
+    ) -> dict[str, Any]:
+        logger.info("Computing statistics...")
+
+        total = len(classified_labels)
+        counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+
+        for label in classified_labels:
+            counts[label] += 1
+
+        percentages = {
+            k: round((v / total) * 100, 2) if total > 0 else 0
+            for k, v in counts.items()
+        }
+
+        return {
+            "counts": counts,
+            "percentages": percentages,
+            "total": total,
+        }
+
+    def _fetch_valid_document_answers(self) -> list[str]:
+        return list(
             ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
             .exclude(
                 answer__in=[
@@ -208,32 +307,3 @@ class PDFRAG:
             )
             .values_list("answer", flat=True)
         )
-
-        if not document_answers:
-            summary_answer = "Résumé non disponible"
-        else:
-            combined_answers_text = " ".join(document_answers)
-
-            summary_gen = OpenAIGen(
-                api_key=settings.OPENAI_API_KEY,
-                model_name="gpt-4o-mini",
-                prompt_template=self.summary_template_prompt,  # define this template!
-                temperature=0,
-                output_max_length=2048,
-                api_params={
-                    "top_p": 0.0,
-                    "frequency_penalty": 0.0,
-                    "presence_penalty": 0.0,
-                },
-            )
-
-            result = summary_gen.generate(
-                query="", context=[combined_answers_text]
-            )
-
-            summary_answer = result.strip()
-
-        self.project_rag.summary_answer = summary_answer
-
-        self.project_rag.save()
-        logger.info(f"Summary answer saved: {summary_answer}")
