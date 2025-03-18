@@ -6,7 +6,7 @@ import logging
 
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Any, Callable, Literal, cast
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -41,6 +41,16 @@ class RAGAnswer(BaseModel):
     highlight: str = Field(
         ...,
         description="The most relevant context.",
+    )
+
+
+class ClosedAnswerClassification(BaseModel):
+    """
+    Structured output model for classifying answers into closed categories.
+    """
+
+    category: Literal["yes", "no", "possibly", "mixed"] = Field(
+        ..., description="Closed-ended classification answer"
     )
 
 
@@ -83,12 +93,12 @@ class PDFRAG:
     classification_template_prompt = (
         "You are an expert legal assistant. Classify the following document answer "
         "into one of these categories:\n\n"
-        "- 'yes': Clear confirmation or approval.\n"
-        "- 'no': Clear refusal or prohibition.\n"
-        "- 'possibly': Conditional approval, uncertainty, or subject to requirements.\n"
-        "- 'mixed': Contradictory elements, unclear decision, or no clear conclusion.\n\n"
+        "- 'yes' : Clear confirmation or approval.\n"
+        "- 'no' : Clear refusal or prohibition.\n"
+        "- 'possibly' : Conditional approval, uncertainty, or subject to requirements.\n"
+        "- 'mixed' : Contradictory elements, unclear decision, or no clear conclusion.\n\n"
         "Respond ONLY with the category label in lowercase, nothing else.\n\n"
-        "Answer:\n\n{context}"
+        "Answer to classify:\n\n{context}"
     )
 
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
@@ -238,38 +248,38 @@ class PDFRAG:
         logger.info(f"Classification stats saved: {stats}")
 
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
-        logger.info("Classifying answers with LLM...")
+        logger.info("Classifying answers with LLM and structured output...")
 
+        # Instantiate OpenAIGen with structured_output
         classification_gen = OpenAIGen(
             api_key=settings.OPENAI_API_KEY,
-            model_name="gpt-4o-mini",
+            model_name="gpt-4o-mini",  # or your preferred model
             prompt_template=self.classification_template_prompt,
             temperature=0,
             output_max_length=10,
             cache=GEN_CACHE,
+            structured_output=ClosedAnswerClassification,  # Pydantic model!
         )
 
         categories = []
+
         for answer in answers:
             try:
-                label = (
+                # structured_output enforces validation automatically!
+                classification_obj: ClosedAnswerClassification = (
                     classification_gen.generate(query="", context=[answer])
-                    .strip()
-                    .lower()
                 )
-                if label not in ["yes", "no", "possibly", "mixed"]:
-                    logger.warning(
-                        f"Unexpected label: {label}. Assigned 'mixed'."
-                    )
-                    label = "mixed"
 
+                label = classification_obj.category
+
+                logger.debug(f"Answer classified as '{label}'")
                 categories.append(label)
 
             except Exception as e:
                 logger.error(
                     f"LLM classification failed for answer: {answer} | {e}"
                 )
-                categories.append("mixed")
+                categories.append("mixed")  # fallback category
 
         return categories
 
