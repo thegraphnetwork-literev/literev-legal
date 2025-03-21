@@ -181,7 +181,6 @@ def test_generate_general_summary_with_valid_answers(
 ):
     """Test generating a general summary when valid answers exist."""
 
-    # Mock valid answers returned from ProjectDocumentRAG
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = [
         "Première réponse pertinente.",
@@ -189,7 +188,6 @@ def test_generate_general_summary_with_valid_answers(
     ]
     mock_doc_filter.return_value = mock_queryset
 
-    # Mock OpenAIGen generate method
     mock_gen_instance = MagicMock()
     mock_gen_instance.generate.return_value = (
         "Résumé généré basé sur les réponses."
@@ -215,7 +213,6 @@ def test_generate_general_summary_no_valid_answers(
 ):
     """Test generating summary returns `Résumé non disponible` when no valid answers exist."""
 
-    # No valid answers
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = []
     mock_doc_filter.return_value = mock_queryset
@@ -236,14 +233,12 @@ def test_generate_general_summary_strips_whitespace(
 ):
     """Test that the generated summary is stripped of whitespace."""
 
-    # Mock valid answers returned from ProjectDocumentRAG
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = [
         "Texte juridique."
     ]
     mock_doc_filter.return_value = mock_queryset
 
-    # Mock OpenAIGen generate method returns summary with extra spaces
     mock_gen_instance = MagicMock()
     mock_gen_instance.generate.return_value = "   Résumé avec des espaces.   "
     mock_openai_gen.return_value = mock_gen_instance
@@ -266,19 +261,26 @@ def test_generate_general_summary_uses_correct_prompt_template(
 ):
     """Test that the correct summary prompt template is used when generating."""
 
-    # Mock valid answers
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = [
         "Réponse juridique pertinente."
     ]
     mock_doc_filter.return_value = mock_queryset
 
-    # Capture the prompt_template argument when OpenAIGen is initialized
     def mock_openai_gen_init(*args, **kwargs):
+        prompt_template = kwargs.get("prompt_template")
+
         assert (
-            "Based on the following answers extracted from the documents"
-            in kwargs["prompt_template"]
+            "Based on ALL of the following answers extracted from the documents"
+            in prompt_template
         )
+        assert (
+            "write a concise and coherent summary as a single sentence, in French"
+            in prompt_template
+        )
+        assert "Résumé non disponible" in prompt_template
+        assert "{context}" in prompt_template
+
         mock_instance = MagicMock()
         mock_instance.generate.return_value = "Résumé généré."
         return mock_instance
