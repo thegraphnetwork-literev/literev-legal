@@ -18,7 +18,12 @@ from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.libs.scoring import sort_documents_by_es_score
-from literev.models import Document, ProjectDocumentRAG, ProjectRAG
+from literev.models import (
+    Document,
+    ProjectDocumentRAG,
+    ProjectRAG,
+    ProjectRAGStats,
+)
 
 TMP_DIR = Path("/tmp") / "rago"
 
@@ -73,11 +78,12 @@ class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
 
     summary_template_prompt = (
-        "Based on the following answers extracted from the documents, "
-        "write a concise and comprehensive summary in French as a single paragraph. "
-        "Focus on providing a clear and direct overview of the key findings or conclusions. "
-        "If there is no relevant information to summarize, return exactly `Résumé non disponible`. "
-        "Answers: `{context}`"
+        "Based on ALL of the following answers extracted from the documents, "
+        "write a concise and coherent summary as a single sentence, in French. "
+        "The summary should clearly and concisely present the key information "
+        "and main conclusions found in the answers. "
+        "If there is no relevant information to summarize, return exactly: `Résumé non disponible`.\n\n"
+        "Answers: {context}"
     )
 
     template_prompt = (
@@ -101,11 +107,21 @@ class PDFRAG:
         "Answer to classify:\n\n{context}"
     )
 
+    prompt_check_question_type = (
+        "You are a legal expert. Given the following query, classify it as either:\n"
+        "- 'closed' if it requires a yes/no (polar) answer\n"
+        "- 'open' otherwise.\n"
+        "Respond ONLY with 'closed' or 'open'.\n\n"
+        "Query:\n{context}"
+    )
+
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
         self.project_rag = ProjectRAG.objects.get(id=project_rag_id)
         self.project_rag.status = "in-progress"
         self.project_rag.save()
+
         self.document_ids = document_ids
+        self.question_type = None
 
     @ret_cache
     def split_text_into_chunks(self, text: str) -> list[str]:
@@ -116,7 +132,7 @@ class PDFRAG:
 
     def run(self, max_doc_ans: int | None = None) -> None:
         logger.info("Starting RAG processing for documents.")
-        self.status = "in-progress"
+
         documents = Document.objects.filter(id__in=self.document_ids)
 
         if max_doc_ans:
@@ -125,7 +141,6 @@ class PDFRAG:
             )
 
         counter = 0
-
         for document in documents:
             try:
                 chunks = self.split_text_into_chunks(
@@ -187,9 +202,18 @@ class PDFRAG:
         self.project_rag.save()
 
         self.generate_general_summary()
-        self.generate_closed_answer_statistics()
 
-    def _create_empty_response(self, document, message):
+        self.question_type = self.check_question_type()
+
+        if self.question_type == "closed":
+            logger.info(
+                "Closed-ended question. Generating closed answer stats."
+            )
+            self.generate_closed_answer_statistics()
+        else:
+            logger.info("Open-ended question. Skipping closed answer stats.")
+
+    def _create_empty_response(self, document, message: str) -> None:
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
             document=document,
@@ -206,7 +230,7 @@ class PDFRAG:
         if not answers:
             summary_answer = "Résumé non disponible"
         else:
-            combined_answers = " ".join(answers)
+            logger.info(f"Combining {len(answers)} answers for summarization.")
 
             summary_answer = (
                 OpenAIGen(
@@ -221,7 +245,7 @@ class PDFRAG:
                         "presence_penalty": 0.0,
                     },
                 )
-                .generate(query="", context=[combined_answers])
+                .generate(query="", context=answers)
                 .strip()
             )
 
@@ -229,6 +253,30 @@ class PDFRAG:
         self.project_rag.save()
 
         logger.info(f"Summary saved: {summary_answer}")
+
+    def check_question_type(self) -> str:
+        logger.info("Classifying the question type...")
+
+        classification_gen = OpenAIGen(
+            api_key=settings.OPENAI_API_KEY,
+            model_name="gpt-4o-mini",
+            prompt_template=self.prompt_check_question_type,
+            temperature=0,
+            output_max_length=10,
+            cache=GEN_CACHE,
+        )
+
+        result = (
+            classification_gen.generate(
+                query="", context=[self.project_rag.query]
+            )
+            .strip()
+            .lower()
+        )
+
+        logger.info(f"Question classified as: {result}")
+
+        return result
 
     def generate_closed_answer_statistics(self) -> None:
         logger.info("Generating closed-ended statistics...")
@@ -242,36 +290,34 @@ class PDFRAG:
         classified_labels = self.classify_answers_with_llm(answers)
         stats = self.compute_classification_statistics(classified_labels)
 
-        self.project_rag.classification_stats = stats
-        self.project_rag.save()
+        ProjectRAGStats.objects.update_or_create(
+            project_rag=self.project_rag,
+            defaults={"classification_stats": stats},
+        )
 
         logger.info(f"Classification stats saved: {stats}")
 
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
         logger.info("Classifying answers with LLM and structured output...")
 
-        # Instantiate OpenAIGen with structured_output
         classification_gen = OpenAIGen(
             api_key=settings.OPENAI_API_KEY,
-            model_name="gpt-4o-mini",  # or your preferred model
+            model_name="gpt-4o-mini",
             prompt_template=self.classification_template_prompt,
             temperature=0,
             output_max_length=10,
             cache=GEN_CACHE,
-            structured_output=ClosedAnswerClassification,  # Pydantic model!
+            structured_output=ClosedAnswerClassification,
         )
 
         categories = []
 
         for answer in answers:
             try:
-                # structured_output enforces validation automatically!
-                classification_obj: ClosedAnswerClassification = (
-                    classification_gen.generate(query="", context=[answer])
+                classification_obj = classification_gen.generate(
+                    query="", context=[answer]
                 )
-
                 label = classification_obj.category
-
                 logger.debug(f"Answer classified as '{label}'")
                 categories.append(label)
 
@@ -279,7 +325,7 @@ class PDFRAG:
                 logger.error(
                     f"LLM classification failed for answer: {answer} | {e}"
                 )
-                categories.append("mixed")  # fallback category
+                categories.append("mixed")
 
         return categories
 
@@ -292,7 +338,12 @@ class PDFRAG:
         counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
 
         for label in classified_labels:
-            counts[label] += 1
+            if label in counts:
+                counts[label] += 1
+            else:
+                logger.warning(
+                    f"Unexpected label {label} found in classification results."
+                )
 
         percentages = {
             k: round((v / total) * 100, 2) if total > 0 else 0

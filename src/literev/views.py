@@ -54,7 +54,6 @@ from literev.models import (
     Cluster,
     Document,
     Project,
-    ProjectDocumentRAG,
     ProjectRAG,
     ProjectRefinement,
     RefinementIteration,
@@ -686,32 +685,6 @@ def historicalpage(request: HttpRequest) -> HttpResponse:
     return render(request, "historicalpage.html", context)
 
 
-def classify_answer(answer: str) -> str:
-    """
-    Simple heuristic classifier.
-    Returns one of: 'yes', 'no', 'possibly', or 'mixed'.
-    """
-    if not answer:
-        return "mixed"
-
-    answer_lower = answer.strip().lower()
-
-    if answer_lower.startswith("oui") or "autorisé" in answer_lower:
-        return "yes"
-
-    if answer_lower.startswith("non") or "refusé" in answer_lower:
-        return "no"
-
-    if (
-        "peut" in answer_lower
-        or "condition" in answer_lower
-        or "dépend" in answer_lower
-    ):
-        return "possibly"
-
-    return "mixed"
-
-
 @login_required(login_url="/accounts/login/")
 def rag(
     request: HttpRequest, project_id: int, rag_id: int = 0
@@ -730,10 +703,22 @@ def rag(
         )
 
     project_rag = None
+    show_closed_stats = False
+    counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+    percentages = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+
     if rag_id:
         project_rag = get_object_or_404(
             ProjectRAG, project_id=project_id, id=rag_id
         )
+
+        # Check for stats to infer question_type = 'closed'
+        stats = getattr(project_rag, "stats", None)
+        if stats and stats.classification_stats:
+            show_closed_stats = True
+            stats_data = stats.classification_stats
+            counts = stats_data.get("counts", counts)
+            percentages = stats_data.get("percentages", percentages)
 
     table_choices = TableChoice.objects.filter(
         project=project, user=user, is_check=True
@@ -759,30 +744,7 @@ def rag(
         else None
     )
 
-    refinement_id = last_refinement.id if last_refinement else 0
-    iteration_id = last_iteration.id if last_iteration else 0
-
-    # --- Initialize classification defaults ---
-    counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
-    percentages = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
-
-    if project_rag:
-        document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=project_rag
-        )
-
-        for doc_rag in document_rags:
-            label = classify_answer(doc_rag.answer)
-            counts[label] += 1
-
-        total = sum(counts.values()) or 1
-        percentages = {
-            "yes": round(counts["yes"] / total * 100, 2),
-            "no": round(counts["no"] / total * 100, 2),
-            "possibly": round(counts["possibly"] / total * 100, 2),
-            "mixed": round(counts["mixed"] / total * 100, 2),
-        }
-    context: dict[str, Any] = {
+    context = {
         "project": project,
         "project_rags": project_rags,
         "project_rag": project_rag,
@@ -790,8 +752,8 @@ def rag(
         "project_id": project_id,
         "documents_ids": documents_ids,
         "number_documents": len(documents_ids),
-        "refinement_id": refinement_id,
-        "iteration_id": iteration_id,
+        "refinement_id": last_refinement.id if last_refinement else 0,
+        "iteration_id": last_iteration.id if last_iteration else 0,
         "summary_answer": project_rag.summary_answer if project_rag else "",
         "natural_language_query": project.natural_language_query or "",
         "classification_total": sum(counts.values()),
@@ -803,6 +765,7 @@ def rag(
         "no_percent": percentages["no"],
         "possibly_percent": percentages["possibly"],
         "mixed_percent": percentages["mixed"],
+        "show_closed_stats": show_closed_stats,
     }
 
     return render(request, "rag.html", context)

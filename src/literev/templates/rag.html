@@ -110,7 +110,7 @@
           <div>
             <div>
               <h3>
-                Résumé
+                Résumé général:
               </h3>
               {% if summary_answer %}
                 <div class="container mb-4 px-4">
@@ -122,8 +122,9 @@
                 </div>
               {% endif %}
             </div>
-            <div>
-              <div class="container mb-2 px-2">
+            {% if show_closed_stats %}
+
+              <div class="container mb-4 px-2">
                 <div class="card shadow-sm rounded">
                   <div class="card-body">
                     <h5 class="card-title text-center mb-3">
@@ -136,31 +137,46 @@
                                 border-radius: 8px;
                                 overflow: hidden">
                       <div class="progress-bar"
+                           role="progressbar"
                            style="width: {{ yes_percent }}%;
-                                  background-color:rgba(76, 127, 175, 0.85);
-                                  color: #fff;
-                                  opacity: 0.85">
+                                  background-color: rgba(76, 127, 175, 0.85);
+                                  color: #fff"
+                           aria-valuenow="{{ yes_percent }}"
+                           aria-valuemin="0"
+                           aria-valuemax="100">
                         Oui {{ yes_percent }}%
                       </div>
+
                       <div class="progress-bar"
+                           role="progressbar"
                            style="width: {{ no_percent }}%;
-                                  background-color:rgb(233, 94, 84);
-                                  color: #fff;
-                                  opacity: 0.85">
+                                  background-color: rgb(233, 94, 84);
+                                  color: #fff"
+                           aria-valuenow="{{ no_percent }}"
+                           aria-valuemin="0"
+                           aria-valuemax="100">
                         Non {{ no_percent }}%
                       </div>
+
                       <div class="progress-bar"
+                           role="progressbar"
                            style="width: {{ possibly_percent }}%;
-                                  background-color:rgba(236, 163, 53, 0.85);
-                                  color: #fff;
-                                  opacity: 0.85">
+                                  background-color: rgba(236, 163, 53, 0.85);
+                                  color: #fff"
+                           aria-valuenow="{{ possibly_percent }}"
+                           aria-valuemin="0"
+                           aria-valuemax="100">
                         Peut-être {{ possibly_percent }}%
                       </div>
+
                       <div class="progress-bar"
+                           role="progressbar"
                            style="width: {{ mixed_percent }}%;
-                                  background-color:rgb(170, 76, 187);
-                                  color: #fff;
-                                  opacity: 0.85">
+                                  background-color: rgb(170, 76, 187);
+                                  color: #fff"
+                           aria-valuenow="{{ mixed_percent }}"
+                           aria-valuemin="0"
+                           aria-valuemax="100">
                         Mixte {{ mixed_percent }}%
                       </div>
                     </div>
@@ -187,7 +203,7 @@
                   </div>
                 </div>
               </div>
-            </div>
+            {% endif %}
             <div class="row">
               <hr />
             </div>
@@ -198,6 +214,7 @@
       </div>
     </div>
   {% endif %}
+
   <div class="container pb-5 px-4"
        id="history-questions">
     <h3 class="text-center"
