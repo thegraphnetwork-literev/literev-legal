@@ -80,9 +80,8 @@ class PDFRAG:
     summary_template_prompt = (
         "Based on ALL of the following answers extracted from the documents, "
         "write a concise and coherent summary as a single sentence, in French. "
-        "The summary should clearly and concisely present the key information "
-        "and main conclusions found in the answers. "
-        "If there is no relevant information to summarize, return exactly: `Résumé non disponible`.\n\n"
+        "Summarize the different perspectives, even if they are contradictory. "
+        "If there is absolutely no relevant information at all, return exactly: `Résumé non disponible`.\n\n"
         "Answers: {context}"
     )
 
