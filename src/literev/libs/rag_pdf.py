@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 
+from enum import Enum
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, Literal, cast
+from typing import Any, Callable, cast
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -49,13 +50,34 @@ class RAGAnswer(BaseModel):
     )
 
 
-class ClosedAnswerClassification(BaseModel):
-    """
-    Structured output model for classifying answers into closed categories.
-    """
+class ClosedAnswerCategory(str, Enum):
+    yes = "yes"
+    no = "no"
+    possibly = "possibly"
+    mixed = "mixed"
 
-    category: Literal["yes", "no", "possibly", "mixed"] = Field(
-        ..., description="Closed-ended classification answer"
+
+class ClosedAnswerClassification(BaseModel):
+    category: ClosedAnswerCategory = Field(
+        ..., description="Classification result."
+    )
+
+
+class QuestionType(str, Enum):
+    CLOSED = "closed"
+    OPEN = "open"
+
+
+class QuestionTypeClassification(BaseModel):
+    question_type: QuestionType = Field(
+        ...,
+        description="Type of the question: 'closed' for yes/no, or 'open' otherwise.",
+    )
+
+
+class GeneralSummary(BaseModel):
+    summary: str = Field(
+        ..., description="Concise and coherent summary in French."
     )
 
 
@@ -82,7 +104,9 @@ class PDFRAG:
         "write a concise and coherent summary as a single sentence, in French. "
         "Summarize the different perspectives, even if they are contradictory. "
         "If there is absolutely no relevant information at all, return exactly: `Résumé non disponible`.\n\n"
-        "Answers: {context}"
+        "The original question is: `{query}`\n\n"
+        "Answers:\n"
+        "{context}"
     )
 
     template_prompt = (
@@ -96,21 +120,22 @@ class PDFRAG:
     )
 
     classification_template_prompt = (
-        "You are an expert legal assistant. Classify the following document answer "
-        "into one of these categories:\n\n"
-        "- 'yes' : Clear confirmation or approval.\n"
-        "- 'no' : Clear refusal or prohibition.\n"
-        "- 'possibly' : Conditional approval, uncertainty, or subject to requirements.\n"
-        "- 'mixed' : Contradictory elements, unclear decision, or no clear conclusion.\n\n"
-        "Respond ONLY with the category label in lowercase, nothing else.\n\n"
+        "You are a legal assistant. Classify the following answer to a closed-ended question "
+        "into one of the following categories:\n\n"
+        "- 'yes' : Clear confirmation or support.\n"
+        "- 'no' : Clear refusal, contradiction, or denial.\n"
+        "- 'possibly' : Ambiguous, conditional, or partial agreement.\n"
+        "- 'mixed' : Contradictory statements or unclear overall stance.\n\n"
+        "**Always return ONLY the exact category label in English**, in lowercase.\n"
+        "Do not translate or include any explanation.\n\n"
         "Answer to classify:\n\n{context}"
     )
 
     prompt_check_question_type = (
         "You are a legal expert. Given the following query, classify it as either:\n"
         "- 'closed' if it requires a yes/no (polar) answer\n"
-        "- 'open' otherwise.\n"
-        "Respond ONLY with 'closed' or 'open'.\n\n"
+        "- 'open' otherwise.\n\n"
+        "Respond with a JSON object with the field 'question_type' set to either 'closed' or 'open'.\n\n"
         "Query:\n{context}"
     )
 
@@ -228,11 +253,16 @@ class PDFRAG:
 
         if not answers:
             summary_answer = "Résumé non disponible"
+            logger.info("No valid answers found. Using default summary.")
         else:
             logger.info(f"Combining {len(answers)} answers for summarization.")
 
-            summary_answer = (
-                OpenAIGen(
+            answers_bullet_points = "\n".join(
+                f"- {answer.strip()}" for answer in answers if answer.strip()
+            )
+
+            try:
+                summary_obj: GeneralSummary = OpenAIGen(
                     api_key=settings.OPENAI_API_KEY,
                     model_name="gpt-4o-mini",
                     prompt_template=self.summary_template_prompt,
@@ -243,10 +273,17 @@ class PDFRAG:
                         "frequency_penalty": 0.0,
                         "presence_penalty": 0.0,
                     },
+                    structured_output=GeneralSummary,
+                ).generate(
+                    query=self.project_rag.query,
+                    context=[answers_bullet_points],
                 )
-                .generate(query="", context=answers)
-                .strip()
-            )
+
+                summary_answer = summary_obj.summary.strip()
+
+            except Exception as e:
+                logger.error(f"Failed to generate general summary: {e}")
+                summary_answer = "Résumé non disponible"
 
         self.project_rag.summary_answer = summary_answer
         self.project_rag.save()
@@ -263,15 +300,14 @@ class PDFRAG:
             temperature=0,
             output_max_length=10,
             cache=GEN_CACHE,
+            structured_output=QuestionTypeClassification,
         )
 
-        result = (
-            classification_gen.generate(
-                query="", context=[self.project_rag.query]
-            )
-            .strip()
-            .lower()
+        result_obj: QuestionTypeClassification = classification_gen.generate(
+            query="", context=[self.project_rag.query]
         )
+
+        result = result_obj.question_type.value
 
         logger.info(f"Question classified as: {result}")
 
@@ -296,6 +332,7 @@ class PDFRAG:
 
         logger.info(f"Classification stats saved: {stats}")
 
+    # Forçar a interpretação polar mesmo se o LLM retornar 'mixed'
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
         logger.info("Classifying answers with LLM and structured output...")
 
@@ -316,8 +353,23 @@ class PDFRAG:
                 classification_obj = classification_gen.generate(
                     query="", context=[answer]
                 )
-                label = classification_obj.category
-                logger.debug(f"Answer classified as '{label}'")
+                label = classification_obj.category.lower()
+
+                if label == "mixed":
+                    if answer.strip().lower().startswith("oui"):
+                        logger.debug(
+                            "Overriding 'mixed' → 'yes' based on polarity"
+                        )
+                        label = "yes"
+                    elif answer.strip().lower().startswith("non"):
+                        logger.debug(
+                            "Overriding 'mixed' → 'no' based on polarity"
+                        )
+                        label = "no"
+
+                logger.debug(
+                    f"[LLM] Answer: {answer[:80]}... => Classified as: '{label}'"
+                )
                 categories.append(label)
 
             except Exception as e:
