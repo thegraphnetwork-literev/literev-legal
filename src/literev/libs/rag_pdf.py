@@ -119,16 +119,17 @@ class PDFRAG:
         "from where the answer was generated as a highlight."
     )
 
-    classification_template_prompt = (
-        "Vous êtes un assistant juridique. Vous recevez une question et une réponse. "
-        "Classez la réponse à la question donnée dans l'une des catégories suivantes :\n\n"
-        "- 'oui' : Confirmation claire ou soutien explicite.\n"
-        "- 'non' : Refus clair, contradiction ou déni.\n"
-        "- 'peut_etre' : Ambiguïté, condition ou accord partiel.\n"
-        "- 'mixte' : Éléments contradictoires ou absence de position claire.\n\n"
-        "Répondez UNIQUEMENT avec l'étiquette de catégorie exacte en français, en minuscules.\n\n"
-        "Question : {query}\n"
-        "Réponse : {context}"
+    classification_template_prompt_en = (
+        "You are a legal assistant. Classify the answer to a closed-ended question "
+        "into one of the following categories:\n\n"
+        "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
+        "- 'non': Refusal, contradiction, or a clear absence of affirmation.\n"
+        "- 'peut_etre': Ambiguous, conditional, or partial response.\n"
+        "- 'mixte': Contradictory response or no clear stance.\n\n"
+        "Respond ONLY with the exact label in French, in lowercase: "
+        "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations.\n\n"
+        "Question: {query}\n"
+        "Answer: {context}"
     )
 
     prompt_check_question_type = (
