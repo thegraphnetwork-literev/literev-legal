@@ -180,7 +180,6 @@ def test_generate_general_summary_with_valid_answers(
     mock_openai_gen, mock_doc_filter, project_rag
 ):
     """Test generating a general summary when valid answers exist."""
-
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = [
         "Première réponse pertinente.",
@@ -188,11 +187,9 @@ def test_generate_general_summary_with_valid_answers(
     ]
     mock_doc_filter.return_value = mock_queryset
 
-    mock_gen_instance = MagicMock()
-    mock_gen_instance.generate.return_value = (
-        "Résumé généré basé sur les réponses."
-    )
-    mock_openai_gen.return_value = mock_gen_instance
+    mock_summary_obj = MagicMock()
+    mock_summary_obj.summary = "Résumé généré basé sur les réponses."
+    mock_openai_gen.return_value.generate.return_value = mock_summary_obj
 
     rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
     rag_processor.project_rag = project_rag
@@ -232,16 +229,15 @@ def test_generate_general_summary_strips_whitespace(
     mock_openai_gen, mock_doc_filter, project_rag
 ):
     """Test that the generated summary is stripped of whitespace."""
-
     mock_queryset = MagicMock()
     mock_queryset.exclude.return_value.values_list.return_value = [
         "Texte juridique."
     ]
     mock_doc_filter.return_value = mock_queryset
 
-    mock_gen_instance = MagicMock()
-    mock_gen_instance.generate.return_value = "   Résumé avec des espaces.   "
-    mock_openai_gen.return_value = mock_gen_instance
+    mock_summary_obj = MagicMock()
+    mock_summary_obj.summary = "   Résumé avec des espaces.   "
+    mock_openai_gen.return_value.generate.return_value = mock_summary_obj
 
     rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
     rag_processor.project_rag = project_rag
