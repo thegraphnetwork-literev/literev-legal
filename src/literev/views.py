@@ -704,21 +704,20 @@ def rag(
 
     project_rag = None
     show_closed_stats = False
-    counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
-    percentages = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+
+    counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
+    percentages = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
 
     if rag_id:
         project_rag = get_object_or_404(
             ProjectRAG, project_id=project_id, id=rag_id
         )
-
-        # Check for stats to infer question_type = 'closed'
         stats = getattr(project_rag, "stats", None)
+
         if stats and stats.classification_stats:
             show_closed_stats = True
-            stats_data = stats.classification_stats
-            counts = stats_data.get("counts", counts)
-            percentages = stats_data.get("percentages", percentages)
+            counts = stats.classification_stats.get("counts", {})
+            percentages = stats.classification_stats.get("percentages", {})
 
     table_choices = TableChoice.objects.filter(
         project=project, user=user, is_check=True
@@ -757,14 +756,14 @@ def rag(
         "summary_answer": project_rag.summary_answer if project_rag else "",
         "natural_language_query": project.natural_language_query or "",
         "classification_total": sum(counts.values()),
-        "yes_count": counts["yes"],
-        "no_count": counts["no"],
-        "possibly_count": counts["possibly"],
-        "mixed_count": counts["mixed"],
-        "yes_percent": percentages["yes"],
-        "no_percent": percentages["no"],
-        "possibly_percent": percentages["possibly"],
-        "mixed_percent": percentages["mixed"],
+        "oui_count": counts["oui"],
+        "non_count": counts["non"],
+        "peut_etre_count": counts["peut_etre"],
+        "mixte_count": counts["mixte"],
+        "oui_percent": percentages["oui"],
+        "non_percent": percentages["non"],
+        "peut_etre_percent": percentages["peut_etre"],
+        "mixte_percent": percentages["mixte"],
         "show_closed_stats": show_closed_stats,
     }
 

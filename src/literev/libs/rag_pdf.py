@@ -51,10 +51,10 @@ class RAGAnswer(BaseModel):
 
 
 class ClosedAnswerCategory(str, Enum):
-    yes = "yes"
-    no = "no"
-    possibly = "possibly"
-    mixed = "mixed"
+    oui = "oui"
+    non = "non"
+    peut_etre = "peut_etre"
+    mixte = "mixte"
 
 
 class ClosedAnswerClassification(BaseModel):
@@ -120,15 +120,15 @@ class PDFRAG:
     )
 
     classification_template_prompt = (
-        "You are a legal assistant. Classify the following answer to a closed-ended question "
-        "into one of the following categories:\n\n"
-        "- 'yes' : Clear confirmation or support.\n"
-        "- 'no' : Clear refusal, contradiction, or denial.\n"
-        "- 'possibly' : Ambiguous, conditional, or partial agreement.\n"
-        "- 'mixed' : Contradictory statements or unclear overall stance.\n\n"
-        "**Always return ONLY the exact category label in English**, in lowercase.\n"
-        "Do not translate or include any explanation.\n\n"
-        "Answer to classify:\n\n{context}"
+        "Vous êtes un assistant juridique. Vous recevez une question et une réponse. "
+        "Classez la réponse à la question donnée dans l'une des catégories suivantes :\n\n"
+        "- 'oui' : Confirmation claire ou soutien explicite.\n"
+        "- 'non' : Refus clair, contradiction ou déni.\n"
+        "- 'peut_etre' : Ambiguïté, condition ou accord partiel.\n"
+        "- 'mixte' : Éléments contradictoires ou absence de position claire.\n\n"
+        "Répondez UNIQUEMENT avec l'étiquette de catégorie exacte en français, en minuscules.\n\n"
+        "Question : {query}\n"
+        "Réponse : {context}"
     )
 
     prompt_check_question_type = (
@@ -262,7 +262,7 @@ class PDFRAG:
             )
 
             try:
-                summary_obj: GeneralSummary = OpenAIGen(
+                summary_gen = OpenAIGen(
                     api_key=settings.OPENAI_API_KEY,
                     model_name="gpt-4o-mini",
                     prompt_template=self.summary_template_prompt,
@@ -274,11 +274,12 @@ class PDFRAG:
                         "presence_penalty": 0.0,
                     },
                     structured_output=GeneralSummary,
-                ).generate(
+                )
+
+                summary_obj: GeneralSummary = summary_gen.generate(
                     query=self.project_rag.query,
                     context=[answers_bullet_points],
                 )
-
                 summary_answer = summary_obj.summary.strip()
 
             except Exception as e:
@@ -332,7 +333,6 @@ class PDFRAG:
 
         logger.info(f"Classification stats saved: {stats}")
 
-    # Forçar a interpretação polar mesmo se o LLM retornar 'mixed'
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
         logger.info("Classifying answers with LLM and structured output...")
 
@@ -350,33 +350,19 @@ class PDFRAG:
 
         for answer in answers:
             try:
-                classification_obj = classification_gen.generate(
-                    query="", context=[answer]
+                classification_obj: ClosedAnswerClassification = (
+                    classification_gen.generate(
+                        query=self.project_rag.query, context=[answer]
+                    )
                 )
-                label = classification_obj.category.lower()
-
-                if label == "mixed":
-                    if answer.strip().lower().startswith("oui"):
-                        logger.debug(
-                            "Overriding 'mixed' → 'yes' based on polarity"
-                        )
-                        label = "yes"
-                    elif answer.strip().lower().startswith("non"):
-                        logger.debug(
-                            "Overriding 'mixed' → 'no' based on polarity"
-                        )
-                        label = "no"
-
-                logger.debug(
-                    f"[LLM] Answer: {answer[:80]}... => Classified as: '{label}'"
-                )
+                label = classification_obj.category
+                logger.debug(f"Answer classified as '{label}'")
                 categories.append(label)
-
             except Exception as e:
                 logger.error(
                     f"LLM classification failed for answer: {answer} | {e}"
                 )
-                categories.append("mixed")
+                categories.append("mixed")  # fallback category
 
         return categories
 
@@ -386,9 +372,10 @@ class PDFRAG:
         logger.info("Computing statistics...")
 
         total = len(classified_labels)
-        counts = {"yes": 0, "no": 0, "possibly": 0, "mixed": 0}
+        counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
 
         for label in classified_labels:
+            label = label.strip().lower()
             if label in counts:
                 counts[label] += 1
             else:

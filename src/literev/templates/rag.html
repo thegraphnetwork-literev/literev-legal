@@ -138,46 +138,46 @@
                                 overflow: hidden">
                       <div class="progress-bar"
                            role="progressbar"
-                           style="width: {{ yes_percent }}%;
+                           style="width: {{ oui_percent }}%;
                                   background-color: rgba(76, 127, 175, 0.85);
                                   color: #fff"
-                           aria-valuenow="{{ yes_percent }}"
+                           aria-valuenow="{{ oui_percent }}"
                            aria-valuemin="0"
                            aria-valuemax="100">
-                        Oui {{ yes_percent }}%
+                        Oui {{ oui_percent }}%
                       </div>
 
                       <div class="progress-bar"
                            role="progressbar"
-                           style="width: {{ no_percent }}%;
+                           style="width: {{ non_percent }}%;
                                   background-color: rgb(233, 94, 84);
                                   color: #fff"
-                           aria-valuenow="{{ no_percent }}"
+                           aria-valuenow="{{ non_percent }}"
                            aria-valuemin="0"
                            aria-valuemax="100">
-                        Non {{ no_percent }}%
+                        Non {{ non_percent }}%
                       </div>
 
                       <div class="progress-bar"
                            role="progressbar"
-                           style="width: {{ possibly_percent }}%;
+                           style="width: {{ peut_etre_percent }}%;
                                   background-color: rgba(236, 163, 53, 0.85);
                                   color: #fff"
-                           aria-valuenow="{{ possibly_percent }}"
+                           aria-valuenow="{{ peut_etre_percent }}"
                            aria-valuemin="0"
                            aria-valuemax="100">
-                        Peut-être {{ possibly_percent }}%
+                        Peut-être {{ peut_etre_percent }}%
                       </div>
 
                       <div class="progress-bar"
                            role="progressbar"
-                           style="width: {{ mixed_percent }}%;
+                           style="width: {{ mixte_percent }}%;
                                   background-color: rgb(170, 76, 187);
                                   color: #fff"
-                           aria-valuenow="{{ mixed_percent }}"
+                           aria-valuenow="{{ mixte_percent }}"
                            aria-valuemin="0"
                            aria-valuemax="100">
-                        Mixte {{ mixed_percent }}%
+                        Mixte {{ mixte_percent }}%
                       </div>
                     </div>
 
@@ -185,19 +185,19 @@
                     <div class="d-flex justify-content-around mt-3 text-center">
                       <div>
                         <span style="color: rgba(76, 127, 175, 0.85)"><strong>Oui:</strong></span>
-                        {{ yes_count }}
+                        {{ oui_count }}
                       </div>
                       <div>
                         <span style="color: rgb(233, 94, 84)"><strong>Non:</strong></span>
-                        {{ no_count }}
+                        {{ non_count }}
                       </div>
                       <div>
                         <span style="color: rgba(236, 163, 53, 0.85)"><strong>Peut-être:</strong></span>
-                        {{ possibly_count }}
+                        {{ peut_etre_count }}
                       </div>
                       <div>
                         <span style="color: rgb(170, 76, 187)"><strong>Mixte:</strong></span>
-                        {{ mixed_count }}
+                        {{ mixte_count }}
                       </div>
                     </div>
                   </div>
