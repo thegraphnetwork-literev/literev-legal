@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import json
 import logging
 import random
-from typing import cast
-import tiktoken
-from django.conf import settings
-from literev.models import Cluster, Document
+
 import requests
-import json
+import tiktoken
+
+from django.conf import settings
+
+from literev.models import Cluster, Document
 
 logger = logging.getLogger(__name__)
 
@@ -24,17 +26,20 @@ MODEL_SPECS = {
     "gemma3:27b": {
         "context_size": 128000,
         "encoding": "cl100k_base",
-    }
+    },
 }
 
 LLM_MODEL = "gemma3:27b"
 MAX_TOKENS_RESPONSE = 250
 
 # Get model specs with fallback values
-current_model = MODEL_SPECS.get(LLM_MODEL, {"context_size": 128000, "encoding": "cl100k_base"})
+current_model = MODEL_SPECS.get(
+    LLM_MODEL, {"context_size": 128000, "encoding": "cl100k_base"}
+)
 LLM_MODEL_MAX_TOKENS = current_model["context_size"]
 TOKEN_LIMIT = LLM_MODEL_MAX_TOKENS - MAX_TOKENS_RESPONSE - 200
 RANDOM_K = 27
+
 
 def call_model(prompt: str, api_key: str):
     """
@@ -67,10 +72,10 @@ def call_model(prompt: str, api_key: str):
     'The capital of France is Paris.'
     """
 
-    url = 'https://hactar.unige.ch/api/chat/completions'
+    url = "https://hactar.unige.ch/api/chat/completions"
     headers = {
-        'Authorization': f'Bearer {api_key}',
-        'Content-Type': 'application/json'
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
     }
     data = {
         "model": f"{LLM_MODEL}",
@@ -79,18 +84,18 @@ def call_model(prompt: str, api_key: str):
                 "role": "user",
                 "content": prompt,
                 "max_tokens": MAX_TOKENS_RESPONSE,
-                "temperature": 0.0
+                "temperature": 0.0,
             }
-        ]
+        ],
     }
 
     try:
         response = requests.post(url, headers=headers, json=data)
         response.raise_for_status()
         result = response.json()
-        
-        if 'choices' in result and len(result['choices']) > 0:
-            return result['choices'][0]['message']['content']
+
+        if "choices" in result and len(result["choices"]) > 0:
+            return result["choices"][0]["message"]["content"]
         else:
             logger.error(f"Unexpected API response format: {result}")
             return ""
@@ -101,6 +106,7 @@ def call_model(prompt: str, api_key: str):
     except json.JSONDecodeError as e:
         logger.error(f"Failed to decode API response: {e}")
         return ""
+
 
 def build_prompt(cluster: Cluster) -> str:
     """
@@ -136,7 +142,9 @@ def build_prompt(cluster: Cluster) -> str:
     """
 
     prompt_fragments: list[str] = []
-    enc = tiktoken.get_encoding(MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base"))
+    enc = tiktoken.get_encoding(
+        MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base")
+    )
 
     prompt_template = (
         "Provide a clear and concise general description based on the following "
@@ -190,7 +198,9 @@ def build_prompt(cluster: Cluster) -> str:
             break  # Stop adding documents if token limit is exceeded
 
     full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
-    logger.info(f'length of full prompt for cluster summary : {len(enc.encode(full_prompt))}')
+    logger.info(
+        f"length of full prompt for cluster summary : {len(enc.encode(full_prompt))}"
+    )
 
     return full_prompt
 
