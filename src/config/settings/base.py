@@ -51,6 +51,8 @@ DEBUG = env.bool("DEBUG", default=False)
 # Get OpenAI API key
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 
+HACTAR_API_KEY = os.environ.get("HACTAR_API_KEY", "")
+
 APP_NAME = "literev"
 ALLOWED_HOSTS = [
     "localhost",
