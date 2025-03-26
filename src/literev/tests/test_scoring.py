@@ -37,7 +37,6 @@ DATA_DOC = Path(__file__).parent / "data"
 @override_settings(ARTICLE_DATA=DATA_PATH)
 class ScoringTest(TestCase):
     def setUp(self) -> None:
-        print("printing from the setup")
         self.project = Project.objects.create(
             id=30,
             name="test project",
