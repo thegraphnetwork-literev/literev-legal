@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import logging
 
-from enum import Enum
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Any, Callable, Literal, cast
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from rago import Rago
 from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
@@ -50,29 +49,20 @@ class RAGAnswer(BaseModel):
     )
 
 
-class ClosedAnswerCategory(str, Enum):
-    oui = "oui"
-    non = "non"
-    peut_etre = "peut_etre"
-    mixte = "mixte"
-
-
 class ClosedAnswerClassification(BaseModel):
-    category: ClosedAnswerCategory = Field(
-        ..., description="Classification result."
-    )
+    answer: str = Field(..., description="Document answer")
+    category: Literal["oui", "non", "peut_etre", "mixte"]
 
-
-class QuestionType(str, Enum):
-    CLOSED = "closed"
-    OPEN = "open"
+    @field_validator("category")
+    def validate_category(cls, v):
+        allowed = ["oui", "non", "peut_etre", "mixte"]
+        if v not in allowed:
+            raise ValueError(f"Invalid category: {v}")
+        return v
 
 
 class QuestionTypeClassification(BaseModel):
-    question_type: QuestionType = Field(
-        ...,
-        description="Type of the question: 'closed' for yes/no, or 'open' otherwise.",
-    )
+    question_type: Literal["open", "closed"]
 
 
 class GeneralSummary(BaseModel):
@@ -100,12 +90,12 @@ class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
 
     summary_template_prompt = (
-        "Based on ALL of the following answers extracted from the documents, "
+        "Based on ALL of the given answers extracted from the documents, "
         "write a concise and coherent summary as a single sentence, in French. "
         "Summarize the different perspectives, even if they are contradictory. "
         "If there is absolutely no relevant information at all, return exactly: `Résumé non disponible`.\n\n"
         "The original question is: `{query}`\n\n"
-        "Answers:\n"
+        "Given Answers:\n"
         "{context}"
     )
 
@@ -114,13 +104,14 @@ class PDFRAG:
         "If no information is available in the context, "
         "return `Réponse non disponible`. "
         "Otherwise, give your answer in only one sentence in French with "
-        "the most relevant information. Context: `{context}`.\n"
+        "the most relevant information. "
         "Also return an extract of the context, approximately 5 sentences, "
-        "from where the answer was generated as a highlight."
+        "from where the given answer was generated as a highlight.\n\n"
+        "Context: `{context}`"
     )
 
-    classification_template_prompt_en = (
-        "You are a legal assistant. Classify the answer to a closed-ended question "
+    classification_template_prompt = (
+        "You are a legal assistant. Classify the given answer to a closed-ended question "
         "into one of the following categories:\n\n"
         "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
         "- 'non': Refusal, contradiction, or a clear absence of affirmation.\n"
@@ -129,12 +120,12 @@ class PDFRAG:
         "Respond ONLY with the exact label in French, in lowercase: "
         "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations.\n\n"
         "Question: {query}\n"
-        "Answer: {context}"
+        "Given Answer: {context}"
     )
 
     prompt_check_question_type = (
         "You are a legal expert. Given the following query, classify it as either:\n"
-        "- 'closed' if it requires a yes/no (polar) answer\n"
+        "- 'closed' if it requires a yes/no (polar) given answer\n"
         "- 'open' otherwise.\n\n"
         "Respond with a JSON object with the field 'question_type' set to either 'closed' or 'open'.\n\n"
         "Query:\n{context}"
@@ -300,7 +291,7 @@ class PDFRAG:
             model_name="gpt-4o-mini",
             prompt_template=self.prompt_check_question_type,
             temperature=0,
-            output_max_length=10,
+            output_max_length=64,
             cache=GEN_CACHE,
             structured_output=QuestionTypeClassification,
         )
@@ -309,7 +300,7 @@ class PDFRAG:
             query="", context=[self.project_rag.query]
         )
 
-        result = result_obj.question_type.value
+        result = result_obj.question_type
 
         logger.info(f"Question classified as: {result}")
 
@@ -342,7 +333,7 @@ class PDFRAG:
             model_name="gpt-4o-mini",
             prompt_template=self.classification_template_prompt,
             temperature=0,
-            output_max_length=10,
+            output_max_length=64,
             cache=GEN_CACHE,
             structured_output=ClosedAnswerClassification,
         )
@@ -357,7 +348,6 @@ class PDFRAG:
                     )
                 )
                 label = classification_obj.category
-                logger.debug(f"Answer classified as '{label}'")
                 categories.append(label)
             except Exception as e:
                 logger.error(
