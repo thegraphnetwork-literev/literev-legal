@@ -743,9 +743,6 @@ def rag(
         else None
     )
 
-    logging.debug(f"Counts keys: {counts.keys()}")
-    logging.debug(f"Counts: {counts}")
-
     context = {
         "project": project,
         "project_rags": project_rags,

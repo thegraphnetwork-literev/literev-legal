@@ -127,7 +127,6 @@ class PDFRAG:
         "You are a legal expert. Given the following query, classify it as either:\n"
         "- 'closed' if it requires a yes/no (polar) given answer\n"
         "- 'open' otherwise.\n\n"
-        "Respond with a JSON object with the field 'question_type' set to either 'closed' or 'open'.\n\n"
         "Query:\n{context}"
     )
 
