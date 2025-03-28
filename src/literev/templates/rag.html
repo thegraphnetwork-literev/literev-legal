@@ -202,6 +202,29 @@
                 </div>
               </div>
             {% endif %}
+            <div class="col-4 d-flex align-items-center mb-3">
+              <label for="update_order_by"
+                     class="form-label me-2 mb-0">
+                <b>Sort by:</b>
+              </label>
+              <select name="update_order_by"
+                      id="update_order_by"
+                      class="form-select"
+                      aria-label="Select order">
+                {% if has_confidence_score %}
+                  <option value="confidence_score">
+                    Confidence Score
+                  </option>
+                {% endif %}
+                <option value="decision_date">
+                  Decision Date (Ascending)
+                </option>
+                <option value="-decision_date"
+                        selected>
+                  Decision Date (Descending)
+                </option>
+              </select>
+            </div>
             <div class="row">
               <hr />
             </div>
@@ -406,6 +429,17 @@
     const urlStatus = data.urlStatus;
     const urlDocRagList = data.urlDocRagList;
     const numberDocuments = parseInt(data.numberDocuments,10);
+    const updateOrderSelector =document.getElementById("update_order_by");
+
+    // Handle dropdown change
+    updateOrderSelector.addEventListener('change', () => {
+      console.log('Order selected:', updateOrderSelector.value);
+      const answersContainer = document.getElementById("ragAnswers");
+      while (answersContainer.firstChild) {
+        answersContainer.removeChild(answersContainer.lastChild);
+      }
+      checkStatus();
+    });
 
     const checkStatus = async () => {
       if (document.getElementById("questionText") === null) {
@@ -468,10 +502,25 @@
     }
 
     function renderResults(ragData) {
+      const update_order = updateOrderSelector.value;
+      console.log(update_order);
       const answersContainer = document.getElementById("ragAnswers");
-
+      // sort data
       // Render the sorted results
+      if (update_order=="decision_date"){
+        ragData.sort((a,b) => (a.document.decision_date < b.document.decision_date ? -1 : 1))
+      }
+      else if (update_order=="-decision_date"){
+        ragData.sort((a,b) => (a.document.decision_date < b.document.decision_date ? 1 : -1))
+      }
+      else if (update_order=="confidence_score"){
+        ragData.sort((a,b) => (a.confidence_score < b.confidence_score ? 1 : -1))
+      }
+
       for (const documentRag of ragData){
+        console.log(documentRag.document.decision_date)
+        console.log(typeof(documentRag.document.decision_date))
+        console.log(new Date(documentRag.document.decision_date))
         const row = ansRowFactory(documentRag);
         if (row != null) {
           answersContainer.appendChild(row.divContainer);
