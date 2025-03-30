@@ -2,16 +2,92 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 
+import joblib
+import numpy as np
 import requests
 import tiktoken
 
 from django.conf import settings
 
-from literev.models import Cluster, Document
+from literev.libs.rag_pdf import PDFRAG
+from literev.models import (
+    Cluster,
+    ClusterElement,
+    Document,
+    Project,
+    ProjectDocumentRAG,
+    ProjectRAG,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def get_top_documents_from_cluster(
+    cluster: Cluster, n: int = 10
+) -> list[Document]:
+    """
+    Get the n most relevant documents from a cluster based on HDBSCAN probabilities.
+
+    Parameters
+    ----------
+    cluster : Cluster
+        The cluster to analyze
+    n : int, optional
+        Number of documents to return, by default 10
+
+    Returns
+    -------
+    list[Document]
+        List of the n most relevant Document objects
+    """
+    try:
+        # Load saved HDBSCAN scores and document IDs
+        hdbscan_scores = joblib.load(
+            settings.ARTICLE_DATA
+            / f"hdbscan_scores_project_{cluster.project.id}.pkl"
+        )
+        list_id_docs = joblib.load(
+            settings.ARTICLE_DATA / f"id_list_project_{cluster.project.id}.pkl"
+        )
+
+        # Get documents in this cluster
+        cluster_elements = ClusterElement.objects.filter(cluster=cluster)
+        cluster_doc_ids = [elem.document.id for elem in cluster_elements]
+
+        # Get indices of documents in this cluster
+        cluster_indices = [
+            list_id_docs.index(doc_id) for doc_id in cluster_doc_ids
+        ]
+
+        # Get probabilities for documents in this cluster
+        cluster_probs = hdbscan_scores[cluster_indices]
+
+        # Sort by probability and get top n
+        top_indices = np.argsort(cluster_probs)[-n:][::-1]
+        top_doc_ids = [cluster_doc_ids[i] for i in top_indices]
+
+        # Get Document objects
+        top_documents = Document.objects.filter(id__in=top_doc_ids)
+
+        # Sort documents by their probability
+        prob_dict = dict(zip(top_doc_ids, cluster_probs[top_indices]))
+        sorted_documents = sorted(
+            top_documents, key=lambda x: prob_dict[x.id], reverse=True
+        )
+
+        logger.info(
+            f"Found {len(sorted_documents)} relevant documents for cluster {cluster.id}"
+        )
+        return sorted_documents
+
+    except FileNotFoundError as e:
+        logger.error(
+            f"Could not load HDBSCAN data for project {cluster.project.id}"
+        )
+        logger.error(e)
+        return Document.objects.filter(clusterelement__cluster=cluster)[:n]
+
 
 # Available models from hactar.unige.ch
 MODEL_SPECS = {
@@ -170,24 +246,44 @@ def build_prompt(cluster: Cluster) -> str:
 
     prompt = prompt_template.format(keywords=cluster.topic)
 
-    documents = Document.objects.filter(clusterelement__cluster=cluster)
+    documents = get_top_documents_from_cluster(cluster, n=15)
+    documents_ids = [doc.id for doc in documents]
+
+    logger.info(
+        f"Using top {len(documents)} most relevant documents from cluster {cluster.id}"
+    )
+
+    logger.info(f"project_id : {cluster.project.id}")
+    project = Project.objects.get(id=cluster.project.id)
+    project.step = "asking-rag"
+    project.save()
+
+    project_rag = ProjectRAG.objects.create(
+        query=cluster.topic,
+        project=project,
+        status="in-progress",
+    )
+
+    project_rag = ProjectRAG.objects.get(id=project_rag.id)
+    rag = PDFRAG(
+        project_rag_id=project_rag.id,
+        document_ids=documents_ids,
+    )
+    rag.run()
 
     for i, document in enumerate(documents, start=1):
-        abstract_words = document.preprocessed_document.split()
+        rag_project_document, _ = ProjectDocumentRAG.objects.get_or_create(
+            project_rag=project_rag,
+            document=document,
+        )
 
-        if len(abstract_words) > RANDOM_K:
-            rnd_index = random.randrange(len(abstract_words) - RANDOM_K)
-            document_abstract = " ".join(
-                abstract_words[rnd_index : rnd_index + RANDOM_K]
-            )
-        else:
-            logger.warning(
-                f"Document {i} does not have enough abstract words."
-            )
-            document_abstract = " ".join(abstract_words)
+        print(f"Rag Project answer : {rag_project_document.answer}")
+        if not rag_project_document.answer:
+            logger.warning(f"Document {i} does not have an answer. Skipping.")
+            continue
 
         document_context = document_context_template.format(
-            context=document_abstract
+            context=rag_project_document.answer
         )
         prompt_fragments.append(document_context)
 
