@@ -433,7 +433,6 @@
 
     // Handle dropdown change
     updateOrderSelector.addEventListener('change', () => {
-      console.log('Order selected:', updateOrderSelector.value);
       const answersContainer = document.getElementById("ragAnswers");
       while (answersContainer.firstChild) {
         answersContainer.removeChild(answersContainer.lastChild);
@@ -503,7 +502,6 @@
 
     function renderResults(ragData) {
       const update_order = updateOrderSelector.value;
-      console.log(update_order);
       const answersContainer = document.getElementById("ragAnswers");
       // sort data
       // Render the sorted results
@@ -518,9 +516,6 @@
       }
 
       for (const documentRag of ragData){
-        console.log(documentRag.document.decision_date)
-        console.log(typeof(documentRag.document.decision_date))
-        console.log(new Date(documentRag.document.decision_date))
         const row = ansRowFactory(documentRag);
         if (row != null) {
           answersContainer.appendChild(row.divContainer);
