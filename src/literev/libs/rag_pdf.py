@@ -270,25 +270,26 @@ class PDFRAG:
         logger.info("Generating general summary...")
 
         document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag
+            project_rag=self.project_rag, confidence_score__gt=0.0
         ).select_related("document")
 
         answers = []
         tagged_data = []
 
-        for rag in document_rags:
-            if rag.answer.strip().lower() in [
+        for doc_rag in document_rags:
+            if doc_rag.answer.strip().lower() in [
                 "no content available.",
                 "réponse non disponible",
                 "error generating response.",
             ]:
                 continue
-            answers.append(f"- {rag.answer.strip()}")
+            answers.append(f"- {doc_rag.answer.strip()}")
             tagged_data.append(
                 {
-                    "answer": rag.answer.strip(),
-                    "citation": rag.citation.strip(),
-                    "procedure_type": rag.document.procedure_type or "Inconnu",
+                    "answer": doc_rag.answer.strip(),
+                    "citation": doc_rag.citation.strip(),
+                    "procedure_type": doc_rag.document.procedure_type
+                    or "Inconnu",
                 }
             )
 
