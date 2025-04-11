@@ -249,6 +249,7 @@ class PDFRAG:
             self.generate_closed_answer_statistics()
         else:
             logger.info("Open-ended question. Skipping closed answer stats.")
+            self._generate_open_answer_statistics()
 
         # Assess confidence scores
         loop = asyncio.get_event_loop()
@@ -267,31 +268,27 @@ class PDFRAG:
         )
 
     def generate_general_summary(self) -> None:
+        """
+        Generate a general summary using OpenAI based on document answers.
+        Saves the summary and prepares considerations to be tagged.
+        """
         logger.info("Generating general summary...")
 
         document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag, confidence_score__gt=0.0
+            project_rag=self.project_rag
         ).select_related("document")
 
-        answers = []
-        tagged_data = []
+        answers: list[str] = []
 
         for doc_rag in document_rags:
-            if doc_rag.answer.strip().lower() in [
+            if doc_rag.answer.strip().lower() in {
                 "no content available.",
                 "réponse non disponible",
                 "error generating response.",
-            ]:
+            }:
                 continue
+
             answers.append(f"- {doc_rag.answer.strip()}")
-            tagged_data.append(
-                {
-                    "answer": doc_rag.answer.strip(),
-                    "citation": doc_rag.citation.strip(),
-                    "procedure_type": doc_rag.document.procedure_type
-                    or "Inconnu",
-                }
-            )
 
         if not answers:
             summary_data = {
@@ -301,7 +298,6 @@ class PDFRAG:
             logger.info("No valid answers found. Using default summary.")
         else:
             logger.info(f"Combining {len(answers)} answers for summarization.")
-
             try:
                 summary_gen = OpenAIGen(
                     api_key=self.api_key,
@@ -317,45 +313,14 @@ class PDFRAG:
                     structured_output=SummaryGeneralAnswer,
                 )
 
-                summary_obj: SummaryGeneralAnswer = summary_gen.generate(
+                self.summary_obj: SummaryGeneralAnswer = summary_gen.generate(
                     query=self.project_rag.query,
                     context=["\n".join(answers)],
                 )
 
-                tagged_considerations = []
-                for cons in summary_obj.considerations:
-                    cons_text = cons.strip().lower()
-                    scored_items = []
-                    for item in tagged_data:
-                        score_answer = get_similarity_score_phrases(
-                            cons_text, item["answer"].lower()
-                        )
-                        score_citation = get_similarity_score_phrases(
-                            cons_text, item["citation"].lower()
-                        )
-                        score = max(score_answer, score_citation)
-                        scored_items.append((score, item["procedure_type"]))
-
-                    top_items = sorted(scored_items, reverse=True)[:3]
-                    top_procedure_types = list(
-                        {pt for _, pt in top_items if _ >= 0.75}
-                    )
-                    if not top_procedure_types:
-                        top_procedure_types = [
-                            pt for _, pt in top_items[:3]
-                        ] or ["Inconnu"]
-
-                    tagged_considerations.append(
-                        {
-                            "text": cons.strip(),
-                            "procedure_types": top_procedure_types,
-                            "tagged": f"{cons.strip()} ({', '.join(top_procedure_types)})",
-                        }
-                    )
-
                 summary_data = {
-                    "summary": summary_obj.summary.strip(),
-                    "considerations": tagged_considerations,
+                    "summary": self.summary_obj.summary.strip(),
+                    "considerations": [],  # Will be added by _generate_open_answer_statistics
                 }
 
             except Exception as e:
@@ -410,6 +375,73 @@ class PDFRAG:
         )
 
         logger.info(f"Classification stats saved: {stats}")
+
+    def _generate_open_answer_statistics(self) -> None:
+        """
+        Analyze open-ended answer patterns to tag general considerations
+        with related document procedure types using semantic similarity.
+        """
+        logger.info("Generating open-ended statistics...")
+
+        if not hasattr(self, "summary_obj"):
+            logger.warning("Summary not available for tagging.")
+            return
+
+        document_rags = ProjectDocumentRAG.objects.filter(
+            project_rag=self.project_rag,  # confidence_score__gt=0.0
+        ).select_related("document")
+
+        tagged_data: list[dict[str, str]] = [
+            {
+                "answer": dr.answer.strip(),
+                "citation": dr.citation.strip(),
+                "procedure_type": dr.document.procedure_type or "Inconnu",
+            }
+            for dr in document_rags
+            if dr.answer.strip().lower()
+            not in {
+                "no content available.",
+                "réponse non disponible",
+                "error generating response.",
+            }
+        ]
+
+        tagged_considerations = []
+        for cons in self.summary_obj.considerations:
+            cons_text = cons.strip().lower()
+            scored_items = []
+
+            for item in tagged_data:
+                score_answer = get_similarity_score_phrases(
+                    cons_text, item["answer"].lower()
+                )
+                score_citation = get_similarity_score_phrases(
+                    cons_text, item["citation"].lower()
+                )
+                average_score = sum([score_answer, score_citation]) / 2
+                scored_items.append((average_score, item["procedure_type"]))
+
+            top_items = sorted(scored_items, reverse=True)[:3]
+            top_procedure_types = (
+                [pt for _, pt in top_items if _ >= 0.5]
+                or [pt for _, pt in top_items]
+                or ["Inconnu"]
+            )
+
+            tagged_considerations.append(
+                {
+                    "text": cons.strip(),
+                    "procedure_types": top_procedure_types,
+                    "tagged": f"{cons.strip()} ({', '.join(top_procedure_types)})",
+                }
+            )
+
+        summary_data = json.loads(self.project_rag.summary_answer)
+        summary_data["considerations"] = tagged_considerations
+        self.project_rag.summary_answer = json.dumps(summary_data)
+        self.project_rag.save()
+
+        logger.info(f"Updated considerations tagged: {tagged_considerations}")
 
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
         logger.info("Classifying answers with LLM and structured output...")
