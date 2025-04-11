@@ -162,12 +162,14 @@ class PDFRAG:
 
     @ret_cache
     def split_text_into_chunks(self, text: str) -> list[str]:
+        """Split input text into overlapping chunks for better retrieval."""
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000, chunk_overlap=200
         )
         return splitter.split_text(text)
 
     def run(self, max_doc_ans: int | None = None) -> None:
+        """Run the complete RAG pipeline for a set of documents."""
         logger.info("Starting RAG processing for documents.")
 
         documents = Document.objects.filter(id__in=self.document_ids)
@@ -249,7 +251,7 @@ class PDFRAG:
             self.generate_closed_answer_statistics()
         else:
             logger.info("Open-ended question. Skipping closed answer stats.")
-            self._generate_open_answer_statistics()
+            self.generate_open_answer_statistics()
 
         # Assess confidence scores
         loop = asyncio.get_event_loop()
@@ -260,6 +262,7 @@ class PDFRAG:
         self.project_rag.save()
 
     def _create_empty_response(self, document, message: str) -> None:
+        """Create a fallback response for a document when processing fails."""
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
             document=document,
@@ -269,8 +272,10 @@ class PDFRAG:
 
     def generate_general_summary(self) -> None:
         """
-        Generate a general summary using OpenAI based on document answers.
-        Saves the summary and prepares considerations to be tagged.
+        Generate a general summary from all document-level RAG answers.
+
+        The method combines all valid answers, runs summarization using OpenAI,
+        and saves the summary text. Considerations are tagged in a later step.
         """
         logger.info("Generating general summary...")
 
@@ -320,7 +325,7 @@ class PDFRAG:
 
                 summary_data = {
                     "summary": self.summary_obj.summary.strip(),
-                    "considerations": [],  # Will be added by _generate_open_answer_statistics
+                    "considerations": [],  # Will be added by generate_open_answer_statistics
                 }
 
             except Exception as e:
@@ -335,6 +340,7 @@ class PDFRAG:
         logger.info(f"Summary saved: {summary_data}")
 
     def check_question_type(self) -> str:
+        """Classify whether the question is closed (yes/no) or open-ended."""
         logger.info("Classifying the question type...")
 
         classification_gen = OpenAIGen(
@@ -358,6 +364,12 @@ class PDFRAG:
         return result
 
     def generate_closed_answer_statistics(self) -> None:
+        """
+        Generate classification statistics for closed-ended questions.
+
+        This computes counts and percentages of 'oui', 'non', 'peut_etre', and 'mixte' labels,
+        and stores them in the `ProjectRAGStats` model.
+        """
         logger.info("Generating closed-ended statistics...")
 
         answers = self._fetch_valid_document_answers()
@@ -376,10 +388,12 @@ class PDFRAG:
 
         logger.info(f"Classification stats saved: {stats}")
 
-    def _generate_open_answer_statistics(self) -> None:
+    def generate_open_answer_statistics(self) -> None:
         """
-        Analyze open-ended answer patterns to tag general considerations
-        with related document procedure types using semantic similarity.
+        Tag each bullet point (consideration) in the summary with procedure types.
+
+        Uses semantic similarity between each consideration and document-level answers/citations
+        to associate top 3 most similar document procedure types with each bullet point.
         """
         logger.info("Generating open-ended statistics...")
 
@@ -393,12 +407,12 @@ class PDFRAG:
 
         tagged_data: list[dict[str, str]] = [
             {
-                "answer": dr.answer.strip(),
-                "citation": dr.citation.strip(),
-                "procedure_type": dr.document.procedure_type or "Inconnu",
+                "answer": doc_rag.answer.strip(),
+                "citation": doc_rag.citation.strip(),
+                "procedure_type": doc_rag.document.procedure_type or "Inconnu",
             }
-            for dr in document_rags
-            if dr.answer.strip().lower()
+            for doc_rag in document_rags
+            if doc_rag.answer.strip().lower()
             not in {
                 "no content available.",
                 "réponse non disponible",
@@ -444,6 +458,7 @@ class PDFRAG:
         logger.info(f"Updated considerations tagged: {tagged_considerations}")
 
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
+        """Classify a list of answers into closed categories using an LLM."""
         logger.info("Classifying answers with LLM and structured output...")
 
         classification_gen = OpenAIGen(
@@ -478,6 +493,7 @@ class PDFRAG:
     def compute_classification_statistics(
         self, classified_labels: list[str]
     ) -> dict[str, Any]:
+        """Compute count and percentage statistics for classified labels."""
         logger.info("Computing statistics...")
 
         total = len(classified_labels)
@@ -504,6 +520,7 @@ class PDFRAG:
         }
 
     def _fetch_valid_document_answers(self) -> list[str]:
+        """Retrieve valid document answers, excluding placeholders and errors."""
         return list(
             ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
             .exclude(
