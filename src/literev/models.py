@@ -177,3 +177,19 @@ class ProjectDocumentRAG(models.Model):
             f"ProjectDocumentRAG for ProjectRAG ID {self.project_rag.id} - "
             f"Document ID {self.document.id}"
         )
+
+
+from literev.models import Cluster  # si Cluster est ailleurs
+
+class ClusterSummary(models.Model):
+    cluster = models.ForeignKey(Cluster, on_delete=models.CASCADE)
+    model_name = models.CharField(max_length=100)
+    summary = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # Métriques
+    length = models.IntegerField()
+    similarity_with_others = models.FloatField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.model_name} summary for cluster {self.cluster.id}"
