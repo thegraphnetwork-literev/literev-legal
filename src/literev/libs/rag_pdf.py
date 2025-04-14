@@ -147,6 +147,29 @@ class PDFRAG:
         "Query:\n{context}"
     )
 
+    """
+    for the statistics we will check each document hightligh we
+    will check if that matches any of the listed arguments with a
+    closed LLM Prompt ("Is the argument in the highlight? Yes/No")
+    CLASS PYDANTIC DINAMICA >
+
+    > BOOLEAN
+
+    > CONSIDERATION
+    = ARG1 TRUE
+    = ARG2 FALSE
+    = ARG3 TRUE
+    = ARG4 TRUE
+
+    SUM(TRUE) = 350 / ALL DOCUMENTS
+
+    SUMAR RESULTADOS PARA CADA DOCUMENTO Y MOSTRAR LAS ESTATISTICAS
+    CONTEXT = THIS HIGHLIGHT IS PRESENT IN THE ARGUMENTS ABOCE, ARG1 ARG2 ARG 3
+
+
+    TEMPLATE DE TUA RESPOSTA PARA CADA ARGUMENTO PARA TRUE OR FALSE
+    """
+
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
         """Initialize PDFRAG with project_rag_id and document_ids."""
         self.api_key: str = getattr(settings, "OPENAI_API_KEY", "")
