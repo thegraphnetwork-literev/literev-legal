@@ -559,7 +559,6 @@ class PDFRAG:
                 or ["Inconnu"]
             )
 
-            # Attach frequency if available
             frequency = frequencies.get(cons.strip(), 0)
 
             tagged_considerations.append(
@@ -571,7 +570,6 @@ class PDFRAG:
                 }
             )
 
-        # Update summary JSON with enriched considerations
         summary_data = json.loads(self.project_rag.summary_answer)
         summary_data["considerations"] = tagged_considerations
         self.project_rag.summary_answer = json.dumps(summary_data)

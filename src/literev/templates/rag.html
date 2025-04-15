@@ -130,7 +130,13 @@
                             </div>
                             <div class="mt-1">
                               {% for proc in consideration.procedure_types %}
-                                <span class="badge bg-secondary text-white small ms-1">{{ proc }}</span>
+                                <span>
+                                  <a href="{% url 'contentdocument' proc|document_id_by_procedure_type %}"
+                                     class="badge bg-secondary text-white ms-1"
+                                     target="_blank">
+                                    {{ proc }}
+                                  </a>
+                                </span>
                               {% endfor %}
                             </div>
                           </li>
