@@ -15,7 +15,12 @@ from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 from literev.libs.rag_pdf import PDFRAG, RAGAnswer
-from literev.models import Document, ProjectDocumentRAG, ProjectRAG
+from literev.models import (
+    Document,
+    ProjectDocumentRAG,
+    ProjectRAG,
+    ProjectRAGStats,
+)
 
 
 @pytest.fixture
@@ -279,3 +284,51 @@ def test_generate_general_summary_strips_whitespace(
     )
 
     assert rag_processor.project_rag.summary_answer == expected
+
+
+@pytest.mark.django_db
+@patch("literev.libs.rag_pdf.OpenAIGen")
+def test_generate_open_answer_statistics(
+    mock_openai_gen, project_rag, document_real
+):
+    # Create mock project document answers
+    ProjectDocumentRAG.objects.create(
+        project_rag=project_rag,
+        document=document_real,
+        citation="Extrait A",
+        answer="Réponse A",
+        confidence_score=0.9,
+    )
+
+    ProjectDocumentRAG.objects.create(
+        project_rag=project_rag,
+        document=document_real,
+        citation="Extrait B",
+        answer="Réponse B",
+        confidence_score=0.95,
+    )
+
+    # Assign fake summary with considerations
+    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor.project_rag = project_rag
+    processor.summary_obj = MagicMock()
+    processor.summary_obj.considerations = [
+        "Considération A",
+        "Considération B",
+    ]
+
+    # Simulate LLM response with both TRUE for first doc and FALSE for second
+    mock_response = MagicMock()
+    mock_response.considerations = ["true", "false"]
+    mock_response.highlight = "highlight"
+    mock_openai_gen.return_value.generate.return_value = mock_response
+
+    # Run evaluation
+    processor.generate_open_answer_statistics()
+
+    # Check stored stats
+    stats = ProjectRAGStats.objects.get(project_rag=project_rag)
+    frequencies = stats.classification_stats["consideration_frequencies"]
+
+    assert frequencies["Considération A"] == 2
+    assert frequencies["Considération B"] == 0

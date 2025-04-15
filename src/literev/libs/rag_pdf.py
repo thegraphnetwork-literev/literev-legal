@@ -76,6 +76,11 @@ class ClosedAnswerClassification(BaseModel):
         return v
 
 
+class OpenAnswerClassification(BaseModel):
+    highlight: str
+    considerations: list[bool]  # or list[Literal[True, False]]
+
+
 class QuestionTypeClassification(BaseModel):
     question_type: Literal["open", "closed"]
 
@@ -97,6 +102,15 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
 
 class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
+
+    template_check_consideration_support = (
+        "You are a legal assistant. Analyze the following context, which includes a highlighted excerpt from a legal document "
+        "and a list of legal considerations.\n\n"
+        "Determine whether each consideration is clearly supported by the content.\n\n"
+        "Question: {query}\n"
+        "Context (includes highlight and considerations):\n{context}\n\n"
+        "Return a list of `true` or `false` values, one for each consideration, in the same order as given."
+    )
 
     summary_template_prompt = (
         "Based on ALL of the given answers extracted from the documents, "
@@ -146,29 +160,6 @@ class PDFRAG:
         "- 'open' otherwise.\n\n"
         "Query:\n{context}"
     )
-
-    """
-    for the statistics we will check each document hightligh we
-    will check if that matches any of the listed arguments with a
-    closed LLM Prompt ("Is the argument in the highlight? Yes/No")
-    CLASS PYDANTIC DINAMICA >
-
-    > BOOLEAN
-
-    > CONSIDERATION
-    = ARG1 TRUE
-    = ARG2 FALSE
-    = ARG3 TRUE
-    = ARG4 TRUE
-
-    SUM(TRUE) = 350 / ALL DOCUMENTS
-
-    SUMAR RESULTADOS PARA CADA DOCUMENTO Y MOSTRAR LAS ESTATISTICAS
-    CONTEXT = THIS HIGHLIGHT IS PRESENT IN THE ARGUMENTS ABOCE, ARG1 ARG2 ARG 3
-
-
-    TEMPLATE DE TUA RESPOSTA PARA CADA ARGUMENTO PARA TRUE OR FALSE
-    """
 
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
         """Initialize PDFRAG with project_rag_id and document_ids."""
@@ -264,6 +255,7 @@ class PDFRAG:
                 )
 
         self.generate_general_summary()
+        self.generate_open_answer_statistics()
 
         self.question_type = self.check_question_type()
 
@@ -274,7 +266,7 @@ class PDFRAG:
             self.generate_closed_answer_statistics()
         else:
             logger.info("Open-ended question. Skipping closed answer stats.")
-            self.generate_open_answer_statistics()
+            self.tag_answers_considerations()
 
         # Assess confidence scores
         loop = asyncio.get_event_loop()
@@ -348,7 +340,7 @@ class PDFRAG:
 
                 summary_data = {
                     "summary": self.summary_obj.summary.strip(),
-                    "considerations": [],  # Will be added by generate_open_answer_statistics
+                    "considerations": [],  # Will be added by tag_answers_considerations
                 }
 
             except Exception as e:
@@ -411,21 +403,113 @@ class PDFRAG:
 
         logger.info(f"Classification stats saved: {stats}")
 
-    def generate_open_answer_statistics(self) -> None:
+    def generate_open_answer_statistics(self):
         """
-        Tag each bullet point (consideration) in the summary with procedure types.
+        Evaluate how many documents affirm each consideration from the general summary.
 
-        Uses semantic similarity between each consideration and document-level answers/citations
-        to associate top 3 most similar document procedure types with each bullet point.
+        For each document, we determine whether each bullet-point consideration
+        applies to its answer highlight using a binary LLM classification (True/False).
+        These judgments are then aggregated to compute frequency statistics per consideration.
         """
-        logger.info("Generating open-ended statistics...")
-
-        if not hasattr(self, "summary_obj"):
-            logger.warning("Summary not available for tagging.")
+        if (
+            not hasattr(self, "summary_obj")
+            or not self.summary_obj.considerations
+        ):
+            logger.warning("No considerations found in summary to evaluate.")
             return
 
         document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag,  # confidence_score__gt=0.0
+            project_rag=self.project_rag
+        ).select_related("document")
+
+        valid_docs = [
+            doc
+            for doc in document_rags
+            if doc.answer.strip().lower()
+            not in {
+                "no content available.",
+                "réponse non disponible",
+                "error generating response.",
+            }
+        ]
+
+        if not valid_docs:
+            logger.warning("No valid documents to evaluate considerations.")
+            return
+
+        results: dict[str, int] = {
+            c.strip(): 0 for c in self.summary_obj.considerations
+        }
+        total_docs = len(valid_docs)
+
+        logger.info(f"Evaluating considerations for {total_docs} documents")
+
+        for doc_rag in valid_docs:
+            try:
+                prompt = OpenAIGen(
+                    api_key=self.api_key,
+                    model_name="gpt-4o-mini",
+                    prompt_template=self.template_check_consideration_support,
+                    temperature=0,
+                    output_max_length=1024,
+                    api_params={
+                        "top_p": 0.0,
+                        "frequency_penalty": 0.0,
+                        "presence_penalty": 0.0,
+                    },
+                    structured_output=OpenAnswerClassification,
+                )
+
+                evaluation: OpenAnswerClassification = prompt.generate(
+                    query=self.project_rag.query,
+                    context=[
+                        f"highlight: {doc_rag.citation}",
+                        f"considerations: {json.dumps(self.summary_obj.considerations)}",
+                    ],
+                )
+
+                for cons, result in zip(
+                    self.summary_obj.considerations, evaluation.considerations
+                ):
+                    if result is True:
+                        results[cons.strip()] += 1
+
+            except Exception as e:
+                logger.warning(f"Evaluation failed for doc {doc_rag.id}: {e}")
+
+        stats = {
+            "total_documents": total_docs,
+            "consideration_frequencies": results,
+        }
+
+        logger.info(f"Consideration stats: {stats}")
+
+        ProjectRAGStats.objects.update_or_create(
+            project_rag=self.project_rag,
+            defaults={"classification_stats": stats},
+        )
+
+    def tag_answers_considerations(self) -> None:
+        """
+        Tag each bullet point (consideration) in the summary with procedure types and frequency.
+
+        Uses semantic similarity between each consideration and document-level answers/citations
+        to associate top 3 most similar document procedure types with each bullet point.
+        Also includes how many documents affirm each consideration (open statistics).
+        """
+        logger.info(
+            "Tagging considerations with procedure types and frequencies..."
+        )
+
+        if (
+            not hasattr(self, "summary_obj")
+            or not self.summary_obj.considerations
+        ):
+            logger.warning("No summary or considerations available.")
+            return
+
+        document_rags = ProjectDocumentRAG.objects.filter(
+            project_rag=self.project_rag
         ).select_related("document")
 
         tagged_data: list[dict[str, str]] = [
@@ -443,6 +527,16 @@ class PDFRAG:
             }
         ]
 
+        # Retrieve frequencies from previously computed statistics
+        stats_obj = ProjectRAGStats.objects.filter(
+            project_rag=self.project_rag
+        ).first()
+        frequencies: dict[str, int] = (
+            stats_obj.classification_stats.get("consideration_frequencies", {})
+            if stats_obj and stats_obj.classification_stats
+            else {}
+        )
+
         tagged_considerations = []
         for cons in self.summary_obj.considerations:
             cons_text = cons.strip().lower()
@@ -455,30 +549,37 @@ class PDFRAG:
                 score_citation = get_similarity_score_phrases(
                     cons_text, item["citation"].lower()
                 )
-                average_score = sum([score_answer, score_citation]) / 2
+                average_score = (score_answer + score_citation) / 2
                 scored_items.append((average_score, item["procedure_type"]))
 
             top_items = sorted(scored_items, reverse=True)[:3]
             top_procedure_types = (
-                [pt for _, pt in top_items if _ >= 0.5]
+                [pt for _, pt in top_items if _ >= 0.75]
                 or [pt for _, pt in top_items]
                 or ["Inconnu"]
             )
+
+            # Attach frequency if available
+            frequency = frequencies.get(cons.strip(), 0)
 
             tagged_considerations.append(
                 {
                     "text": cons.strip(),
                     "procedure_types": top_procedure_types,
                     "tagged": f"{cons.strip()} ({', '.join(top_procedure_types)})",
+                    "frequency": frequency,
                 }
             )
 
+        # Update summary JSON with enriched considerations
         summary_data = json.loads(self.project_rag.summary_answer)
         summary_data["considerations"] = tagged_considerations
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
 
-        logger.info(f"Updated considerations tagged: {tagged_considerations}")
+        logger.info(
+            f"Tagged considerations with stats: {tagged_considerations}"
+        )
 
     def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
         """Classify a list of answers into closed categories using an LLM."""

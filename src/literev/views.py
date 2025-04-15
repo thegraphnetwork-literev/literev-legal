@@ -702,6 +702,7 @@ def rag(
             reverse("project-rag-page", kwargs={"project_id": project_id})
         )
 
+    consideration_freqs = {}
     project_rag = None
     show_closed_stats = False
     counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
@@ -712,10 +713,20 @@ def rag(
             ProjectRAG, project_id=project_id, id=rag_id
         )
         stats = getattr(project_rag, "stats", None)
+
         if stats and stats.classification_stats:
-            show_closed_stats = True
-            counts = stats.classification_stats.get("counts", {})
-            percentages = stats.classification_stats.get("percentages", {})
+            if "counts" in stats.classification_stats:
+                show_closed_stats = True
+                counts = stats.classification_stats.get("counts", {})
+                percentages = stats.classification_stats.get("percentages", {})
+            elif "consideration_frequencies" in stats.classification_stats:
+                consideration_freqs = stats.classification_stats[
+                    "consideration_frequencies"
+                ]
+                show_closed_stats = False  # optional, redundant
+            else:
+                counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
+                percentages = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
 
     table_choices = TableChoice.objects.filter(
         project=project, user=user, is_check=True
@@ -775,6 +786,12 @@ def rag(
             line.strip() for line in considerations.split("\n") if line.strip()
         ]
 
+    if summary_data.get("considerations"):
+        consideration_freqs = {
+            c["text"]: c.get("frequency", 0)
+            for c in summary_data["considerations"]
+            if isinstance(c, dict)
+        }
     context = {
         "project": project,
         "project_rags": project_rags,
@@ -789,16 +806,19 @@ def rag(
         "considerations": considerations,
         "natural_language_query": project.natural_language_query or "",
         "classification_total": sum(counts.values()),
-        "oui_count": counts["oui"],
-        "non_count": counts["non"],
-        "peut_etre_count": counts["peut_etre"],
-        "mixte_count": counts["mixte"],
-        "oui_percent": percentages["oui"],
-        "non_percent": percentages["non"],
-        "peut_etre_percent": percentages["peut_etre"],
-        "mixte_percent": percentages["mixte"],
+        "oui_count": counts.get("oui", 0),
+        "non_count": counts.get("non", 0),
+        "peut_etre_count": counts.get("peut_etre", 0),
+        "mixte_count": counts.get("mixte", 0),
+        "oui_percent": percentages.get("oui", 0),
+        "non_percent": percentages.get("non", 0),
+        "peut_etre_percent": percentages.get("peut_etre", 0),
+        "mixte_percent": percentages.get("mixte", 0),
         "show_closed_stats": show_closed_stats,
         "has_confidence_score": has_confidence_score,
+        "consideration_frequencies": consideration_freqs
+        if not show_closed_stats
+        else {},
     }
 
     return render(request, "rag.html", context)
