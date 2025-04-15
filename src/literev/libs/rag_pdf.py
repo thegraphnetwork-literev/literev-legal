@@ -78,7 +78,7 @@ class ClosedAnswerClassification(BaseModel):
 
 class OpenAnswerClassification(BaseModel):
     highlight: str
-    considerations: list[bool]  # or list[Literal[True, False]]
+    considerations: list[bool]  # "Check list of strings"
 
 
 class QuestionTypeClassification(BaseModel):
@@ -103,7 +103,7 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
 class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
 
-    template_check_consideration_support = (
+    evaluate_consideration_template_prompt = (
         "You are a legal assistant. Analyze the following context, which includes a highlighted excerpt from a legal document "
         "and a list of legal considerations.\n\n"
         "Determine whether each consideration is clearly supported by the content.\n\n"
@@ -449,7 +449,7 @@ class PDFRAG:
                 prompt = OpenAIGen(
                     api_key=self.api_key,
                     model_name="gpt-4o-mini",
-                    prompt_template=self.template_check_consideration_support,
+                    prompt_template=self.evaluate_consideration_template_prompt,
                     temperature=0,
                     output_max_length=1024,
                     api_params={
@@ -460,11 +460,15 @@ class PDFRAG:
                     structured_output=OpenAnswerClassification,
                 )
 
+                # Return a boolean for each consideration
                 evaluation: OpenAnswerClassification = prompt.generate(
                     query=self.project_rag.query,
                     context=[
                         f"highlight: {doc_rag.citation}",
-                        f"considerations: {json.dumps(self.summary_obj.considerations)}",
+                        "considerations:\n"
+                        + "\n".join(
+                            f"- {c}" for c in self.summary_obj.considerations
+                        ),
                     ],
                 )
 
