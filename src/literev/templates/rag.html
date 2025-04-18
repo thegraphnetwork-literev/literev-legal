@@ -121,22 +121,12 @@
                       <strong>Arguments retenus :</strong>
                       <ul class="small">
                         {% for consideration in considerations %}
-                          <li class="mb-2">
+                          <li>
+                            <strong>{{ consideration.frequency }}</strong> doc{{ consideration.frequency|pluralize }}:
+                            {{ consideration.text }}
                             <div>
-                              <span class="text-muted me-2">
-                                <strong>{{ consideration.frequency }}</strong> doc{{ consideration.frequency|pluralize }}
-                              </span>
-                              {{ consideration.text }}
-                            </div>
-                            <div class="mt-1">
                               {% for proc in consideration.procedure_types %}
-                                <span>
-                                  <a href="{% url 'contentdocument' proc|document_id_by_procedure_type %}"
-                                     class="badge bg-secondary text-white ms-1"
-                                     target="_blank">
-                                    {{ proc }}
-                                  </a>
-                                </span>
+                                <span class="badge bg-secondary">{{ proc }}</span>
                               {% endfor %}
                             </div>
                           </li>

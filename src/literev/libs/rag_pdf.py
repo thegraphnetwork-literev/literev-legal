@@ -12,7 +12,7 @@ from typing import Any, Callable, Literal, cast
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, create_model, field_validator
 from rago import Rago
 from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
@@ -76,9 +76,9 @@ class ClosedAnswerClassification(BaseModel):
         return v
 
 
-class OpenAnswerClassification(BaseModel):
-    highlight: str
-    considerations: list[bool]  # "Check list of strings"
+def build_consideration_model(count: int):
+    fields = {f"argument_{i + 1}": (bool, ...) for i in range(count)}
+    return create_model("DynamicEvaluationModel", **fields)
 
 
 class QuestionTypeClassification(BaseModel):
@@ -107,11 +107,14 @@ class PDFRAG:
         "You are a legal assistant. Analyze the following context, which includes a highlighted excerpt from a legal document "
         "and a list of legal considerations.\n\n"
         "Determine whether each consideration is clearly supported by the content.\n\n"
-        "Question: {query}\n"
-        "Context (includes highlight and considerations):\n{context}\n\n"
-        "Return a list of `true` or `false` values, one for each consideration, in the same order as given."
+        "Return a boolean (true/false) for each argument label.\n\n"
+        "Context:\n"
+        "arguments:\n{context}\n\n"
+        "**Return Format:**\n"
+        "argument_1: true\n"
+        "argument_2: false\n"
+        "... and so on."
     )
-
     summary_template_prompt = (
         "Based on ALL of the given answers extracted from the documents, "
         "write a concise and coherent summary as a single sentence, in French. "
@@ -124,8 +127,6 @@ class PDFRAG:
         "2. If all answers agree on one idea, return a single-sentence summary.\n"
         "3. If there are multiple legal arguments or points of view:\n"
         "   - Provide a short summary sentence.\n"
-        "   - Then provide a list of *considerations* (distinct juridical elements) as bullet points (avoid repetitions).\n"
-        "   - Each bullet point should be tagged with the top 3 most similar source document procedure types.\n\n"
         "The original question is: `{query}`\n\n"
         "Given Answers:\n"
         "{context}"
@@ -255,7 +256,6 @@ class PDFRAG:
                 )
 
         self.generate_general_summary()
-        self.generate_open_answer_statistics()
 
         self.question_type = self.check_question_type()
 
@@ -266,6 +266,7 @@ class PDFRAG:
             self.generate_closed_answer_statistics()
         else:
             logger.info("Open-ended question. Skipping closed answer stats.")
+            self.generate_open_answer_statistics()
             self.tag_answers_considerations()
 
         # Assess confidence scores
@@ -406,10 +407,6 @@ class PDFRAG:
     def generate_open_answer_statistics(self):
         """
         Evaluate how many documents affirm each consideration from the general summary.
-
-        For each document, we determine whether each bullet-point consideration
-        applies to its answer highlight using a binary LLM classification (True/False).
-        These judgments are then aggregated to compute frequency statistics per consideration.
         """
         if (
             not hasattr(self, "summary_obj")
@@ -443,9 +440,17 @@ class PDFRAG:
         total_docs = len(valid_docs)
 
         logger.info(f"Evaluating considerations for {total_docs} documents")
+        EvaluationModel = build_consideration_model(
+            len(self.summary_obj.considerations)
+        )
 
         for doc_rag in valid_docs:
             try:
+                arguments_block = "\n".join(
+                    f"argument_{i + 1}: {c.strip()}"
+                    for i, c in enumerate(self.summary_obj.considerations)
+                )
+
                 prompt = OpenAIGen(
                     api_key=self.api_key,
                     model_name="gpt-4o-mini",
@@ -457,26 +462,31 @@ class PDFRAG:
                         "frequency_penalty": 0.0,
                         "presence_penalty": 0.0,
                     },
-                    structured_output=OpenAnswerClassification,
+                    structured_output=EvaluationModel,
                 )
 
-                # Return a boolean for each consideration
-                evaluation: OpenAnswerClassification = prompt.generate(
+                evaluation = prompt.generate(
                     query=self.project_rag.query,
                     context=[
                         f"highlight: {doc_rag.citation}",
-                        "considerations:\n"
-                        + "\n".join(
-                            f"- {c}" for c in self.summary_obj.considerations
-                        ),
+                        f"arguments: {arguments_block}",
                     ],
                 )
 
-                for cons, result in zip(
-                    self.summary_obj.considerations, evaluation.considerations
-                ):
-                    if result is True:
+                for arg_id, cons in enumerate(self.summary_obj.considerations):
+                    raw_value = getattr(
+                        evaluation, f"argument_{arg_id + 1}", False
+                    )
+                    result = str(raw_value).strip().lower() == "true"
+
+                    # print("result ::", result)
+
+                    if result:
+                        # print(f"{cons.strip()} :: ✅ True")
                         results[cons.strip()] += 1
+                    else:
+                        # print(f"{cons.strip()} :: ❌ False")
+                        "isso"
 
             except Exception as e:
                 logger.warning(f"Evaluation failed for doc {doc_rag.id}: {e}")
@@ -485,6 +495,8 @@ class PDFRAG:
             "total_documents": total_docs,
             "consideration_frequencies": results,
         }
+
+        # print("stats ::", stats)
 
         logger.info(f"Consideration stats: {stats}")
 
@@ -495,11 +507,13 @@ class PDFRAG:
 
     def tag_answers_considerations(self) -> None:
         """
-        Tag each bullet point (consideration) in the summary with procedure types and frequency.
+        Tag each consideration with its associated procedure types and frequencies.
 
-        Uses semantic similarity between each consideration and document-level answers/citations
-        to associate top 3 most similar document procedure types with each bullet point.
-        Also includes how many documents affirm each consideration (open statistics).
+        This method is called after the summary is generated and the answers are
+        classified. It uses the classification results to link each consideration
+        to its associated procedure types and frequencies.
+
+        The result is stored in the ProjectRAG object's summary_answer field.
         """
         logger.info(
             "Tagging considerations with procedure types and frequencies..."
@@ -531,7 +545,6 @@ class PDFRAG:
             }
         ]
 
-        # Retrieve frequencies from previously computed statistics
         stats_obj = ProjectRAGStats.objects.filter(
             project_rag=self.project_rag
         ).first()

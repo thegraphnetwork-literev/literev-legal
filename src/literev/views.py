@@ -720,10 +720,10 @@ def rag(
                 counts = stats.classification_stats.get("counts", {})
                 percentages = stats.classification_stats.get("percentages", {})
             elif "consideration_frequencies" in stats.classification_stats:
-                consideration_freqs = stats.classification_stats[
-                    "consideration_frequencies"
-                ]
-                show_closed_stats = False  # optional, redundant
+                consideration_freqs = stats.classification_stats.get(
+                    "consideration_frequencies", {}
+                )
+                show_closed_stats = False
             else:
                 counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
                 percentages = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
@@ -764,34 +764,36 @@ def rag(
         )
 
     summary_data = {}
+    summary_text = ""
+    considerations = []
 
     if project_rag and project_rag.summary_answer:
-        if isinstance(project_rag.summary_answer, str):
-            try:
-                summary_data = json.loads(project_rag.summary_answer)
-            except json.JSONDecodeError:
-                summary_data = {"summary": "", "considerations": []}
-        elif isinstance(project_rag.summary_answer, dict):
-            summary_data = project_rag.summary_answer
-    summary_text = (
-        summary_data.get("summary", "")
-        if isinstance(summary_data, dict)
-        else ""
-    )
+        try:
+            summary_data = (
+                json.loads(project_rag.summary_answer)
+                if isinstance(project_rag.summary_answer, str)
+                else project_rag.summary_answer
+            )
+        except json.JSONDecodeError:
+            summary_data = {"summary": "", "considerations": []}
 
-    considerations = summary_data.get("considerations", [])
+        summary_text = summary_data.get("summary", "")
+        raw_considerations = summary_data.get("considerations", [])
 
-    if isinstance(considerations, str):
-        considerations = [
-            line.strip() for line in considerations.split("\n") if line.strip()
-        ]
+        # Normalize considerations
+        for c in raw_considerations:
+            if isinstance(c, dict):
+                considerations.append(
+                    {
+                        "text": c.get("text", "").strip(),
+                        "frequency": c.get("frequency")
+                        or consideration_freqs.get(
+                            c.get("text", "").strip(), 0
+                        ),
+                        "procedure_types": c.get("procedure_types", []),
+                    }
+                )
 
-    if summary_data.get("considerations"):
-        consideration_freqs = {
-            c["text"]: c.get("frequency", 0)
-            for c in summary_data["considerations"]
-            if isinstance(c, dict)
-        }
     context = {
         "project": project,
         "project_rags": project_rags,
@@ -816,9 +818,6 @@ def rag(
         "mixte_percent": percentages.get("mixte", 0),
         "show_closed_stats": show_closed_stats,
         "has_confidence_score": has_confidence_score,
-        "consideration_frequencies": consideration_freqs
-        if not show_closed_stats
-        else {},
     }
 
     return render(request, "rag.html", context)
