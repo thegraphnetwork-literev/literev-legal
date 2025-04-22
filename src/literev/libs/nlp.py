@@ -1,5 +1,5 @@
-from __future__ import annotations
-
+import csv
+import os
 import json
 import logging
 import random
@@ -10,9 +10,6 @@ import tiktoken
 from django.conf import settings
 
 from literev.models import Cluster, Document
-
-# Pour mes tests
-from .models import ClusterSummary
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -57,7 +54,6 @@ LLM_MODEL_MAX_TOKENS = current_model["context_size"]
 TOKEN_LIMIT = LLM_MODEL_MAX_TOKENS - MAX_TOKENS_RESPONSE - 200
 RANDOM_K = 27
 
-
 def call_model(prompt: str, api_key: str, model_name: str = LLM_MODEL) -> str:
     """
     Call a specified LLM model with a given prompt.
@@ -92,55 +88,10 @@ def call_model(prompt: str, api_key: str, model_name: str = LLM_MODEL) -> str:
 
     except requests.exceptions.RequestException as e:
         logger.error(f"[{model_name}] API request failed: {e}")
-        return "[Erreur d’appel API]"
+        return "[Erreur d'appel API]"
     except json.JSONDecodeError as e:
         logger.error(f"[{model_name}] Failed to decode response: {e}")
         return "[Erreur de décodage JSON]"
-
-
-
-def multi_llm_topic_description(cluster: Cluster, models: list[str], api_key: str) -> dict[str, str]:
-    prompt = build_prompt(cluster)
-    summaries = {}
-
-    for model in models:
-        logger.info(f"Appel du modèle {model}")
-        summary = call_model(prompt, api_key, model_name=model)
-        summaries[model] = summary
-
-        # Enregistrer dans la base de données
-        ClusterSummary.objects.create(
-            cluster=cluster,
-            model_name=model,
-            summary=summary,
-            length=len(summary.split())
-        )
-
-    # Comparaison pairwise entre les résumés (optionnel, à ajouter dans une autre fonction)
-    return summaries
-
-def update_similarity_scores(cluster: Cluster):
-    summaries = ClusterSummary.objects.filter(cluster=cluster)
-    texts = [s.summary for s in summaries]
-    model_names = [s.model_name for s in summaries]
-
-    if len(texts) < 2:
-        return  # pas de comparaison possible
-
-    # TF-IDF + Cosine
-    vectorizer = TfidfVectorizer().fit_transform(texts)
-    sim_matrix = cosine_similarity(vectorizer)
-
-    for i, s in enumerate(summaries):
-        other_scores = [
-            sim_matrix[i][j]
-            for j in range(len(summaries)) if i != j
-        ]
-        avg_sim = sum(other_scores) / len(other_scores)
-        s.similarity_with_others = avg_sim
-        s.save()
-
-
 
 def build_prompt(cluster: Cluster) -> str:
     """

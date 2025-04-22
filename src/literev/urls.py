@@ -19,6 +19,8 @@ from literev.views import (
 from rest_framework.routers import DefaultRouter
 from literev.api import views as views_api
 
+from . import views
+
 router = DefaultRouter()
 router.register(
     r"project-rags", views_api.ProjectRAGViewSet, basename="projectrag"
