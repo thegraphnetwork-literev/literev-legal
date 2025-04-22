@@ -405,9 +405,6 @@ class PDFRAG:
         logger.info(f"Classification stats saved: {stats}")
 
     def generate_open_answer_statistics(self):
-        """
-        Evaluate how many documents affirm each consideration from the general summary.
-        """
         if (
             not hasattr(self, "summary_obj")
             or not self.summary_obj.considerations
@@ -430,16 +427,13 @@ class PDFRAG:
             }
         ]
 
-        if not valid_docs:
-            logger.warning("No valid documents to evaluate considerations.")
-            return
+        results: dict[str, int] = {}
+        docs_affirmed: dict[str, set[int]] = {}
+        for c in self.summary_obj.considerations:
+            clean_text = c.strip()
+            results[clean_text] = 0
+            docs_affirmed[clean_text] = set()
 
-        results: dict[str, int] = {
-            c.strip(): 0 for c in self.summary_obj.considerations
-        }
-        total_docs = len(valid_docs)
-
-        logger.info(f"Evaluating considerations for {total_docs} documents")
         EvaluationModel = build_consideration_model(
             len(self.summary_obj.considerations)
         )
@@ -474,47 +468,33 @@ class PDFRAG:
                 )
 
                 for arg_id, cons in enumerate(self.summary_obj.considerations):
+                    cons_clean = cons.strip()
                     raw_value = getattr(
                         evaluation, f"argument_{arg_id + 1}", False
                     )
                     result = str(raw_value).strip().lower() == "true"
-
-                    # print("result ::", result)
-
                     if result:
-                        # print(f"{cons.strip()} :: ✅ True")
-                        results[cons.strip()] += 1
-                    else:
-                        # print(f"{cons.strip()} :: ❌ False")
-                        "isso"
+                        results[cons_clean] += 1
+                        docs_affirmed[cons_clean].add(doc_rag.document.id)
 
             except Exception as e:
                 logger.warning(f"Evaluation failed for doc {doc_rag.id}: {e}")
 
         stats = {
-            "total_documents": total_docs,
+            "total_documents": len(valid_docs),
             "consideration_frequencies": results,
+            "affirmed_docs_by_consideration": {
+                k: list(v) for k, v in docs_affirmed.items()
+            },
         }
 
-        # print("stats ::", stats)
-
         logger.info(f"Consideration stats: {stats}")
-
         ProjectRAGStats.objects.update_or_create(
             project_rag=self.project_rag,
             defaults={"classification_stats": stats},
         )
 
     def tag_answers_considerations(self) -> None:
-        """
-        Tag each consideration with its associated procedure types and frequencies.
-
-        This method is called after the summary is generated and the answers are
-        classified. It uses the classification results to link each consideration
-        to its associated procedure types and frequencies.
-
-        The result is stored in the ProjectRAG object's summary_answer field.
-        """
         logger.info(
             "Tagging considerations with procedure types and frequencies..."
         )
@@ -530,8 +510,9 @@ class PDFRAG:
             project_rag=self.project_rag
         ).select_related("document")
 
-        tagged_data: list[dict[str, str]] = [
+        tagged_data = [
             {
+                "document_id": doc_rag.document.id,
                 "answer": doc_rag.answer.strip(),
                 "citation": doc_rag.citation.strip(),
                 "procedure_type": doc_rag.document.procedure_type or "Inconnu",
@@ -548,42 +529,53 @@ class PDFRAG:
         stats_obj = ProjectRAGStats.objects.filter(
             project_rag=self.project_rag
         ).first()
-        frequencies: dict[str, int] = (
+        frequencies = (
             stats_obj.classification_stats.get("consideration_frequencies", {})
-            if stats_obj and stats_obj.classification_stats
+            if stats_obj
+            else {}
+        )
+        affirmed_docs = (
+            stats_obj.classification_stats.get(
+                "affirmed_docs_by_consideration", {}
+            )
+            if stats_obj
             else {}
         )
 
         tagged_considerations = []
         for cons in self.summary_obj.considerations:
-            cons_text = cons.strip().lower()
-            scored_items = []
+            cons_text = cons.strip()
+            cons_lower = cons_text.lower()
+            doc_ids = set(affirmed_docs.get(cons_text, []))
 
-            for item in tagged_data:
+            filtered_data = [
+                item for item in tagged_data if item["document_id"] in doc_ids
+            ]
+
+            scored_items = []
+            for item in filtered_data:
                 score_answer = get_similarity_score_phrases(
-                    cons_text, item["answer"].lower()
+                    cons_lower, item["answer"].lower()
                 )
                 score_citation = get_similarity_score_phrases(
-                    cons_text, item["citation"].lower()
+                    cons_lower, item["citation"].lower()
                 )
-                average_score = (score_answer + score_citation) / 2
-                scored_items.append((average_score, item["procedure_type"]))
+                avg_score = (score_answer + score_citation) / 2
+                scored_items.append((avg_score, item["procedure_type"]))
 
             top_items = sorted(scored_items, reverse=True)[:3]
             top_procedure_types = (
-                [pt for _, pt in top_items if _ >= 0.75]
+                [pt for score, pt in top_items if score >= 0.50]
                 or [pt for _, pt in top_items]
                 or ["Inconnu"]
             )
 
-            frequency = frequencies.get(cons.strip(), 0)
-
             tagged_considerations.append(
                 {
-                    "text": cons.strip(),
+                    "text": cons_text,
                     "procedure_types": top_procedure_types,
-                    "tagged": f"{cons.strip()} ({', '.join(top_procedure_types)})",
-                    "frequency": frequency,
+                    "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
+                    "frequency": frequencies.get(cons_text, 0),
                 }
             )
 
