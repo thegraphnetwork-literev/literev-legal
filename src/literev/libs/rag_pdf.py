@@ -185,7 +185,12 @@ class PDFRAG:
         return splitter.split_text(text)
 
     def run(self, max_doc_ans: int | None = None) -> None:
-        """Run the complete RAG pipeline for a set of documents."""
+        """
+        Run the complete RAG pipeline for a set of documents.
+
+        This method processes documents using (RAG),
+        which generates answers, and updates the project status.
+        """
         logger.info("Starting RAG processing for documents.")
 
         documents = Document.objects.filter(id__in=self.document_ids)
@@ -266,11 +271,11 @@ class PDFRAG:
             self.generate_open_answer_statistics()
             self.tag_answers_considerations()
 
-        # Assess confidence scores
         loop = asyncio.get_event_loop()
         loop.run_until_complete(
             assign_faithfulnesswithHHEM_scores(self.project_rag)
         )
+
         self.project_rag.status = "completed"
         self.project_rag.save()
 
@@ -287,8 +292,9 @@ class PDFRAG:
         """
         Generate a general summary from all document-level RAG answers.
 
-        The method combines all valid answers, runs summarization using OpenAI,
-        and saves the summary text. Considerations are tagged in a later step.
+        This method combines the answers from all documents and generates a
+        summary using the OpenAI GPT-4o-mini model. The summary is stored in the
+        `ProjectRAG` model.
         """
         logger.info("Generating general summary...")
 
@@ -335,6 +341,7 @@ class PDFRAG:
                     query=self.project_rag.query,
                     context=["\n".join(answers)],
                 )
+
                 summary_data = {
                     "summary": self.summary_obj.summary.strip(),
                     "considerations": self.summary_obj.considerations
@@ -391,7 +398,7 @@ class PDFRAG:
             logger.warning("No valid answers for classification.")
             return
 
-        classified_labels = self.classify_answers_with_llm(answers)
+        classified_labels = self.categorize_closed_answers(answers)
         stats = self.compute_polar_answer_stats(classified_labels)
 
         ProjectRAGStats.objects.update_or_create(
@@ -402,6 +409,12 @@ class PDFRAG:
         logger.info(f"Classification stats saved: {stats}")
 
     def generate_open_answer_statistics(self):
+        """
+        Generate evaluation statistics for open-ended answers.
+
+        This method runs evaluation using OpenAI's GPT-4o-mini model for each document
+        answer, and stores the results in the `ProjectRAGStats` model.
+        """
         if (
             not hasattr(self, "summary_obj")
             or not self.summary_obj.considerations
@@ -492,6 +505,9 @@ class PDFRAG:
         )
 
     def tag_answers_considerations(self) -> None:
+        """
+        Tag RAG answers with consideration texts and associated procedure types.
+        """
         logger.info(
             "Tagging considerations with procedure types and frequencies..."
         )
@@ -585,8 +601,10 @@ class PDFRAG:
             f"Tagged considerations with stats: {tagged_considerations}"
         )
 
-    def classify_answers_with_llm(self, answers: list[str]) -> list[str]:
-        """Classify a list of answers into closed categories using an LLM."""
+    def categorize_closed_answers(self, answers: list[str]) -> list[str]:
+        """
+        Classify a list of answers into closed categories using (RAG).
+        """
         logger.info("Classifying answers with LLM and structured output...")
 
         classification_gen = OpenAIGen(
@@ -608,6 +626,7 @@ class PDFRAG:
                         query=self.project_rag.query, context=[answer]
                     )
                 )
+
                 label = classification_obj.category
                 categories.append(label)
             except Exception as e:
@@ -621,7 +640,9 @@ class PDFRAG:
     def compute_polar_answer_stats(
         self, classified_labels: list[str]
     ) -> dict[str, Any]:
-        """Compute count and percentage statistics for classified labels."""
+        """
+        Compute count and percentage statistics for classified labels.
+        """
         logger.info("Computing statistics...")
 
         error_count = 0
