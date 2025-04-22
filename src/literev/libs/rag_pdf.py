@@ -255,17 +255,13 @@ class PDFRAG:
                     document, "Error generating response."
                 )
 
-        self.generate_general_summary()
-
         self.question_type = self.check_question_type()
 
         if self.question_type == "closed":
-            logger.info(
-                "Closed-ended question. Generating closed answer stats."
-            )
+            self.generate_general_summary(summary_only=True)
             self.generate_closed_answer_statistics()
         else:
-            logger.info("Open-ended question. Skipping closed answer stats.")
+            self.generate_general_summary(summary_only=False)
             self.generate_open_answer_statistics()
             self.tag_answers_considerations()
 
@@ -286,7 +282,7 @@ class PDFRAG:
             answer=message,
         )
 
-    def generate_general_summary(self) -> None:
+    def generate_general_summary(self, summary_only: bool = False) -> None:
         """
         Generate a general summary from all document-level RAG answers.
 
@@ -338,12 +334,12 @@ class PDFRAG:
                     query=self.project_rag.query,
                     context=["\n".join(answers)],
                 )
-
                 summary_data = {
                     "summary": self.summary_obj.summary.strip(),
-                    "considerations": [],  # Will be added by tag_answers_considerations
+                    "considerations": self.summary_obj.considerations
+                    if not summary_only
+                    else [],
                 }
-
             except Exception as e:
                 logger.error(f"Failed to generate general summary: {e}")
                 summary_data = {
@@ -395,7 +391,7 @@ class PDFRAG:
             return
 
         classified_labels = self.classify_answers_with_llm(answers)
-        stats = self.compute_classification_statistics(classified_labels)
+        stats = self.compute_polar_answer_stats(classified_labels)
 
         ProjectRAGStats.objects.update_or_create(
             project_rag=self.project_rag,
@@ -621,7 +617,7 @@ class PDFRAG:
 
         return categories
 
-    def compute_classification_statistics(
+    def compute_polar_answer_stats(
         self, classified_labels: list[str]
     ) -> dict[str, Any]:
         """Compute count and percentage statistics for classified labels."""
