@@ -614,7 +614,7 @@ class PDFRAG:
                 logger.error(
                     f"LLM classification failed for answer: {answer} | {e}"
                 )
-                categories.append("mixed")  # fallback category
+                categories.append("error")  # fallback category
 
         return categories
 
@@ -624,6 +624,7 @@ class PDFRAG:
         """Compute count and percentage statistics for classified labels."""
         logger.info("Computing statistics...")
 
+        error_count = 0
         total = len(classified_labels)
         counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
 
@@ -633,8 +634,15 @@ class PDFRAG:
                 counts[label] += 1
             else:
                 logger.warning(
-                    f"Unexpected label {label} found in classification results."
+                    f"Unexpected label '{label}' found in classification results."
                 )
+                if label == "error":
+                    error_count += 1
+
+        if error_count > 0:
+            logger.warning(
+                f"{error_count} document answers failed classification and were marked as 'error'"
+            )
 
         percentages = {
             k: round((v / total) * 100, 2) if total > 0 else 0
