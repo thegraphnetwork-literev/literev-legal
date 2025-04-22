@@ -104,12 +104,13 @@ class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
 
     evaluate_consideration_template_prompt = (
-        "You are a legal assistant. Analyze the following context, which includes a highlighted excerpt from a legal document "
+        "You are a legal assistant. Analyze the following context, which includes "
+        "a highlighted excerpt from a legal document "
         "and a list of legal considerations.\n\n"
         "Determine whether each consideration is clearly supported by the content.\n\n"
         "Return a boolean (true/false) for each argument label.\n\n"
         "Context:\n"
-        "arguments:\n{context}\n\n"
+        "\n{context}\n\n"
         "**Return Format:**\n"
         "argument_1: true\n"
         "argument_2: false\n"
@@ -437,7 +438,7 @@ class PDFRAG:
         for doc_rag in valid_docs:
             try:
                 arguments_block = "\n".join(
-                    f"argument_{i + 1}: {c.strip()}"
+                    f"* argument_{i + 1}: {c.strip()}"
                     for i, c in enumerate(self.summary_obj.considerations)
                 )
 
@@ -465,10 +466,10 @@ class PDFRAG:
 
                 for arg_id, cons in enumerate(self.summary_obj.considerations):
                     cons_clean = cons.strip()
-                    raw_value = getattr(
+                    result = getattr(
                         evaluation, f"argument_{arg_id + 1}", False
                     )
-                    result = str(raw_value).strip().lower() == "true"
+
                     if result:
                         results[cons_clean] += 1
                         docs_affirmed[cons_clean].add(doc_rag.document.id)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -13,8 +14,9 @@ import rago
 
 from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+from pydantic import ValidationError
 
-from literev.libs.rag_pdf import PDFRAG, RAGAnswer
+from literev.libs.rag_pdf import PDFRAG, RAGAnswer, build_consideration_model
 from literev.models import (
     Document,
     ProjectDocumentRAG,
@@ -286,49 +288,91 @@ def test_generate_general_summary_strips_whitespace(
     assert rag_processor.project_rag.summary_answer == expected
 
 
+@dataclass
+class Summary:
+    considerations: list[str]
+
+
 @pytest.mark.django_db
-@patch("literev.libs.rag_pdf.OpenAIGen")
-def test_generate_open_answer_statistics(
-    mock_openai_gen, project_rag, document_real
-):
-    # Create mock project document answers
+def test_generate_open_answer_statistics(project_rag, document_real):
     ProjectDocumentRAG.objects.create(
         project_rag=project_rag,
         document=document_real,
         citation="Extrait A",
-        answer="Réponse A",
+        answer="Ce document montre que la mesure est précise et évolutive.",
         confidence_score=0.9,
     )
-
     ProjectDocumentRAG.objects.create(
         project_rag=project_rag,
         document=document_real,
         citation="Extrait B",
-        answer="Réponse B",
+        answer="Cette réponse ne soutient pas les points mentionnés.",
         confidence_score=0.95,
     )
 
-    # Assign fake summary with considerations
     processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
     processor.project_rag = project_rag
-    processor.summary_obj = MagicMock()
-    processor.summary_obj.considerations = [
-        "Considération A",
-        "Considération B",
-    ]
+    processor.api_key = settings.OPENAI_API_KEY
+    processor.evaluate_consideration_template_prompt = (
+        "You are a legal assistant. Analyze the following context, which includes "
+        "a highlighted excerpt from a legal document "
+        "and a list of legal considerations.\n\n"
+        "Determine whether each consideration is clearly supported by the content.\n\n"
+        "Return a boolean (true/false) for each argument label.\n\n"
+        "Context:\n"
+        "\n{context}\n\n"
+        "**Return Format:**\n"
+        "argument_1: true\n"
+        "argument_2: false\n"
+        "... and so on."
+    )
 
-    # Simulate LLM response with both TRUE for first doc and FALSE for second
-    mock_response = MagicMock()
-    mock_response.considerations = ["true", "false"]
-    mock_response.highlight = "highlight"
-    mock_openai_gen.return_value.generate.return_value = mock_response
+    processor.summary_obj = Summary(
+        considerations=[
+            "La mesure doit être précise.",
+            "Elle doit être évolutive.",
+        ]
+    )
 
-    # Run evaluation
     processor.generate_open_answer_statistics()
 
-    # Check stored stats
     stats = ProjectRAGStats.objects.get(project_rag=project_rag)
-    frequencies = stats.classification_stats["consideration_frequencies"]
+    output = stats.classification_stats
 
-    assert frequencies["Considération A"] == 2
-    assert frequencies["Considération B"] == 0
+    assert output["total_documents"] == 2
+    assert (
+        "La mesure doit être précise." in output["consideration_frequencies"]
+    )
+    assert "Elle doit être évolutive." in output["consideration_frequencies"]
+    assert isinstance(
+        output["affirmed_docs_by_consideration"][
+            "La mesure doit être précise."
+        ],
+        list,
+    )
+
+
+def test_build_consideration_model_validation_success():
+    model = build_consideration_model(2)
+    data = model(argument_1=True, argument_2=False)
+
+    assert data.argument_1 is True
+    assert data.argument_2 is False
+
+
+def test_build_consideration_model_validation_missing_field():
+    model = build_consideration_model(2)
+
+    with pytest.raises(ValidationError) as exc:
+        model(argument_1=True)
+
+    assert "argument_2" in str(exc.value)
+
+
+def test_build_consideration_model_validation_wrong_type():
+    model = build_consideration_model(2)
+
+    with pytest.raises(ValidationError) as exc:
+        model(argument_1="yes", argument_2=False)
+
+    assert "value could not be parsed to a boolean" in str(exc.value).lower()
