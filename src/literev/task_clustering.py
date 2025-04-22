@@ -185,26 +185,20 @@ def back_clustering_documents(self, project_id: int):
             if cluster_num != -1:
                 summary = nlp_topic_description(cluster)
                 
-                try:
-                    # Appel au module projet12
-                    comparison_results = compare_cluster_with_models(cluster.id)
-                    
-                    if comparison_results["summary"]["best_ragas_score"]["score"] > 0:
-                        best_model = comparison_results["summary"]["best_ragas_score"]["model"]
-                        best_summary = next(
-                            (r["summary"] for r in comparison_results["detailed_results"]
-                            if r["model_name"] == best_model),
-                            summary  # fallback
-                        )
-                        cluster.summary = best_summary
-                        cluster.save()
-                    
-                    topic_summary_text = cluster.summary
-                except Exception as e:
-                    # En cas d'erreur, on log l'erreur et on utilise le résumé original
-                    import logging
-                    logging.exception(f"Erreur lors de la génération du CSV comparatif pour le cluster {cluster.id}")
-                    topic_summary_text = summary
+                # Appel au module projet12
+                comparison_results = compare_cluster_with_models(cluster.id)
+                
+                if comparison_results["summary"]["best_ragas_score"]["score"] > 0:
+                    best_model = comparison_results["summary"]["best_ragas_score"]["model"]
+                    best_summary = next(
+                        (r["summary"] for r in comparison_results["detailed_results"]
+                        if r["model_name"] == best_model),
+                        summary  # fallback
+                    )
+                    cluster.summary = best_summary
+                    cluster.save()
+                
+                topic_summary_text = cluster.summary
             else:
                 topic_summary_text = ""
 

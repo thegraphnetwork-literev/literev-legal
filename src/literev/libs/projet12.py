@@ -16,9 +16,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 # Import Ragas pour le score de résumé (il faudra pensé à installer Ragas)
-from ragas.metrics import SummarizationScore
-from ragas.metrics.base import Metric
-from datasets import Dataset
+# from ragas.metrics import SummarizationScore
+# from ragas.metrics.base import Metric
+# from datasets import Dataset
 RAGAS_AVAILABLE = True
 
 
@@ -52,27 +52,44 @@ MODEL_SPECS = {
         "encoding": "cl100k_base",
     },
 }
+# Remplacer par :
+MAX_TOKENS_RESPONSE = 250 # Temporaire car je ne connais pas la valeur pour le moment
+RANDOM_K = 27 
 
-LLM_MODEL = "mistral-small3.1:24b"
-MAX_TOKENS_RESPONSE = 250
+# def get_token_limit(model_name: str) -> int:
+#     """Calcule dynamiquement la limite de tokens pour un modèle donné"""
+#     model_spec = MODEL_SPECS.get(model_name, {"context_size": 128000})
+#     return model_spec["context_size"] - MAX_TOKENS_RESPONSE - 200  # Marge de sécurité
 
-# Get model specs with fallback values
-current_model = MODEL_SPECS.get(
-    LLM_MODEL, {"context_size": 128000, "encoding": "cl100k_base"}
-)
-LLM_MODEL_MAX_TOKENS = current_model["context_size"]
-TOKEN_LIMIT = LLM_MODEL_MAX_TOKENS - MAX_TOKENS_RESPONSE - 200
-RANDOM_K = 27
-
-def call_model(prompt: str, api_key: str, model_name: str = LLM_MODEL) -> str:
+def call_model(prompt: str, api_key: str, model_name: str) -> str:
     """
     Call a specified LLM model with a given prompt.
+    
+    Parameters
+    ----------
+    prompt : str
+        The prompt to send to the model
+    api_key : str
+        API key for authentication
+    model_name : str
+        Name of the model to use (must be a key in MODEL_SPECS)
+        
+    Returns
+    -------
+    str
+        The model's response or an error message
     """
     url = "https://hactar.unige.ch/api/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
+    
+    # A décomenter quand on aura ajouter le nombre max de token par model dans le dictionnaire MODEL_SPECS
+    # model_spec = MODEL_SPECS.get(model_name, {})
+    # max_tokens = model_spec.get("max_tokens_response", MAX_TOKENS_RESPONSE)
+    max_tokens = MAX_TOKENS_RESPONSE # Il faudra changer cela qu'on on connaîtra le nombre de token max de chaque LLM
+    
     data = {
         "model": model_name,
         "messages": [
@@ -81,7 +98,7 @@ def call_model(prompt: str, api_key: str, model_name: str = LLM_MODEL) -> str:
                 "content": prompt,
             }
         ],
-        "max_tokens": MAX_TOKENS_RESPONSE,
+        "max_tokens": max_tokens,
         "temperature": 0.0,
     }
 
@@ -102,7 +119,6 @@ def call_model(prompt: str, api_key: str, model_name: str = LLM_MODEL) -> str:
     except json.JSONDecodeError as e:
         logger.error(f"[{model_name}] Failed to decode response: {e}")
         return "[Erreur de décodage JSON]"
-
 
 # Classe pour représenter un résumé sans utiliser le modèle Django
 class SummaryData:
@@ -184,53 +200,56 @@ def measure_performance(func):
     
     return wrapper
 
-def calculate_ragas_score(summary_text: str, original_texts: List[str]) -> float:
-    """
-    Calcule le score de résumé Ragas pour un texte donné.
+# def calculate_ragas_score(summary_text: str, original_texts: List[str]) -> float:
+#     """
+#     Calcule le score de résumé Ragas pour un texte donné.
     
-    Parameters
-    ----------
-    summary_text : str
-        Le résumé à évaluer
-    original_texts : List[str]
-        Les textes sources originaux à partir desquels le résumé a été généré
+#     Parameters
+#     ----------
+#     summary_text : str
+#         Le résumé à évaluer
+#     original_texts : List[str]
+#         Les textes sources originaux à partir desquels le résumé a été généré
         
-    Returns
-    -------
-    float
-        Score de résumé Ragas (entre 0 et 1)
-    """
-    if not RAGAS_AVAILABLE:
-        logger.warning("Ragas n'est pas disponible pour calculer le score de résumé")
-        return None
+#     Returns
+#     -------
+#     float
+#         Score de résumé Ragas (entre 0 et 1)
+#     """
+#     if not RAGAS_AVAILABLE:
+#         logger.warning("Ragas n'est pas disponible pour calculer le score de résumé")
+#         return None
     
-    try:
-        # Préparer les données pour Ragas
-        data = {
-            "contexts": [" ".join(original_texts)],
-            "summaries": [summary_text]
-        }
+#     try:
+#         from ragas.metrics import summarization
+#         from datasets import Dataset
         
-        # Créer le dataset
-        dataset = Dataset.from_dict(data)
+#         # Combiner les textes originaux si nécessaire
+#         context = " ".join(original_texts)
         
-        # Initialiser la métrique SummarizationScore
-        summarization_metric = SummarizationScore()
+#         # Préparer les données dans le format attendu par Ragas 0.2.14
+#         data = {
+#             "context": [context],
+#             "summary": [summary_text]
+#         }
         
-        # Calculer le score
-        results = summarization_metric.compute(dataset=dataset)
+#         # Créer le dataset
+#         dataset = Dataset.from_dict(data)
         
-        # Extraire le score moyen
-        if "summarization_score" in results:
-            return round(results["summarization_score"], 3)
-        else:
-            logger.warning("Le format des résultats Ragas n'est pas celui attendu")
-            return None
+#         # Utiliser le module summarization pour calculer le score
+#         result = summarization.evaluate(dataset)
         
-    except Exception as e:
-        logger.error(f"Erreur lors du calcul du score Ragas: {e}")
-        return None
-
+#         # Extraire le score
+#         if isinstance(result, dict) and "score" in result:
+#             return round(result["score"], 3)
+#         else:
+#             logger.warning(f"Format de résultat inattendu: {type(result)}")
+#             return None
+        
+#     except Exception as e:
+#         logger.error(f"Erreur lors du calcul du score Ragas: {e}")
+#         return None
+    
 def test_multiple_llms(cluster_id, models_to_test=None, output_path=None):
     """
     Teste plusieurs LLMs sur un cluster spécifique et compare les résultats.
@@ -311,7 +330,7 @@ def generate_summary_with_model(cluster, model, api_key):
     SummaryData
         Objet contenant le résumé et ses métriques
     """
-    prompt = build_prompt(cluster)
+    prompt = build_prompt(cluster, model_name=model)
     
     # Quand la clé ne fonctionnait plus...
     # if settings.DEBUG and not api_key:
@@ -367,9 +386,9 @@ def generate_model_summaries(cluster, models, api_key):
         summary_obj.readability_score = calculate_readability(summary_obj.summary)
         summary_obj.specificity_score = calculate_specificity(summary_obj.summary, cluster)
         
-        # Calculer le score Ragas si disponible
-        if RAGAS_AVAILABLE:
-            summary_obj.ragas_score = calculate_ragas_score(summary_obj.summary, original_texts)
+        # # Calculer le score Ragas si disponible
+        # if RAGAS_AVAILABLE:
+        #     summary_obj.ragas_score = calculate_ragas_score(summary_obj.summary, original_texts)
 
     # Sauvegarder dans le CSV
     if hasattr(settings, 'SAVE_SUMMARIES_TO_CSV') and settings.SAVE_SUMMARIES_TO_CSV:
@@ -644,7 +663,7 @@ def compare_cluster_with_models(cluster_id, models=None):
         "detailed_results": results
     }
     
-def build_prompt(cluster: Cluster) -> str:
+def build_prompt(cluster: Cluster, model_name: str) -> str:
     """
     Build a prompt for summarizing a cluster of law cases.
 
@@ -677,10 +696,11 @@ def build_prompt(cluster: Cluster) -> str:
     >>> print(prompt)
     """
 
-    prompt_fragments: list[str] = []
-    enc = tiktoken.get_encoding(
-        MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base")
-    )
+    prompt_fragments = []
+    model_spec = MODEL_SPECS.get(model_name, {"encoding": "cl100k_base"})
+    enc = tiktoken.get_encoding(model_spec["encoding"])
+    # token_limit = get_token_limit(model_name)
+    token_limit = 10000 # Je ne connais pas la limite actuel de chaque model donc ce sera une constante pour le moment
 
     prompt_template = (
         "Provide a clear and concise general description based on the following "
@@ -727,11 +747,9 @@ def build_prompt(cluster: Cluster) -> str:
         )
         prompt_fragments.append(document_context)
 
-        if (len(enc.encode(prompt + "".join(prompt_fragments)))) > TOKEN_LIMIT:
-            logger.warning(
-                "Reached token limit; stopping addition of further documents."
-            )
-            break  # Stop adding documents if token limit is exceeded
+        if (len(enc.encode(prompt + "".join(prompt_fragments)))) > token_limit:
+            logger.warning("Reached token limit; stopping addition of further documents.")
+            break
 
     full_prompt = prompt + "\n".join(prompt_fragments) + prompt_constraints
     logger.info(
@@ -739,38 +757,3 @@ def build_prompt(cluster: Cluster) -> str:
     )
 
     return full_prompt
-
-def nlp_topic_description(
-    cluster: Cluster, api_key: str = settings.HACTAR_API_KEY
-) -> str:
-    """
-    Generate a topic description based on topic keywords using a LLM model.
-
-    Parameters
-    ----------
-    cluster : Cluster
-        A Cluster model instance.
-    api_key : str, optional
-        API key for the LLM service, defaults to settings.HACTAR_API_KEY.
-
-    Returns
-    -------
-    str
-        A description generated by an LLM based on the input keywords.
-
-    Notes
-    -----
-    This function returns a dummy text if the application is in development
-    mode (DEBUG) and there's no HACTAR_KEY configured in the settings.
-
-    Examples
-    --------
-    >>> cluster = Cluster.objects.get(id=1)
-    >>> description = nlp_topic_description(cluster)
-    >>> logger.info(description)
-    "La description générée par le modèle LLM..."
-    """
-
-    prompt = build_prompt(cluster)
-
-    return call_model(prompt=prompt, api_key=api_key)
