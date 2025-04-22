@@ -1,41 +1,117 @@
 services:
-  elasticsearch:
-    hostname: elasticsearch
+  es-legal-1:
+    container_name: es-legal-1
+    hostname: es-legal-1
     image: docker.elastic.co/elasticsearch/elasticsearch:${ES_STACK_VERSION}
     user: "1000:1000"
     env_file:
       - ../.env
+    entrypoint:
+      - bash
+      - -c
+      - |
+         /usr/local/bin/docker-entrypoint.sh eswrapper &
+         until curl -s http://localhost:9200/_cluster/health?wait_for_status=yellow > /dev/null; do
+           sleep 1
+         done
+         curl -s -X POST "http://localhost:9200/_ilm/stop" -o /dev/null
+         wait
     environment:
-      - node.name=es-legal
-      - discovery.type=single-node
-      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
-      - bootstrap.memory_lock=false
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+      - node.name=es-legal-1
+      - cluster.name=docker-cluster
+      - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       - xpack.security.enabled=false
-      - xpack.security.http.ssl.enabled=false
-      - xpack.security.transport.ssl.enabled=false
-      # Set default replica count to 0 for single-node
-      - "index.number_of_replicas=0"
+      - action.destructive_requires_name=true
     ulimits:
       memlock:
         soft: -1
         hard: -1
     volumes:
-      - esdata:/usr/share/elasticsearch/data
+      - esdata1:/usr/share/elasticsearch/data
     ports:
       - "9200:9200"
-    networks:
-      - literev
-    restart: always
+      - "9300:9300"
+    depends_on:
+      - es-legal-2
+      - es-legal-3
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health || exit 1"]
       interval: 10s
       timeout: 10s
       retries: 120
+    restart: always
+    networks:
+      literev:
+        aliases:
+          - es-legal-1
+
+  es-legal-2:
+    container_name: es-legal-2
+    hostname: es-legal-2
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ES_STACK_VERSION}
+    user: "1000:1000"
+    env_file:
+      - ../.env
+    environment:
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+      - node.name=es-legal-2
+      - cluster.name=docker-cluster
+      - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
+      - xpack.security.enabled=false
+      - action.destructive_requires_name=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - esdata2:/usr/share/elasticsearch/data
+    ports:
+      - "9301:9300"
+    restart: always
+    networks:
+      literev:
+        aliases:
+          - es-legal-2
+
+  es-legal-3:
+    container_name: es-legal-3
+    hostname: es-legal-3
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ES_STACK_VERSION}
+    user: "1000:1000"
+    env_file:
+      - ../.env
+    environment:
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+      - node.name=es-legal-3
+      - cluster.name=docker-cluster
+      - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
+      - xpack.security.enabled=false
+      - action.destructive_requires_name=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - esdata3:/usr/share/elasticsearch/data
+    ports:
+      - "9302:9300"
+    restart: always
+    networks:
+      literev:
+        aliases:
+          - es-legal-3
 
 volumes:
-  esdata:
+  esdata1:
     driver: local
-    name: es_legal_data
+    name: es_legal_data_1
+  esdata2:
+    driver: local
+    name: es_legal_data_2
+  esdata3:
+    driver: local
+    name: es_legal_data_3
 
 networks:
   literev:
