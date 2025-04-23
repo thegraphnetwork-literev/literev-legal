@@ -92,6 +92,11 @@ def test_rago_text(doc2_txt) -> None:
     assert "réponse non disponible" not in result.answer.lower()
 
 
+@dataclass
+class Summary:
+    considerations: list[str]
+
+
 @pytest.mark.flaky(reruns=3, rerun_except="AssertionError")
 def test_rago_chunks(doc2_txt_chunks) -> None:
     query = (
@@ -296,11 +301,6 @@ def test_generate_general_summary_strips_whitespace(project_rag):
     assert isinstance(result["considerations"], list)
 
 
-@dataclass
-class Summary:
-    considerations: list[str]
-
-
 @pytest.mark.django_db
 def test_generate_open_answer_statistics(project_rag, document_real):
     ProjectDocumentRAG.objects.create(
@@ -382,3 +382,72 @@ def test_build_consideration_model_validation_wrong_type():
 
     with pytest.raises(ValidationError):
         EvaluationModel(argument_1="not a bool", argument_2=True)
+
+
+@pytest.mark.django_db
+def test_check_question_type_closed(project_rag):
+    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor.api_key = settings.OPENAI_API_KEY
+    processor.project_rag.query = "Est-ce que la garde partagée est accordée ?"
+
+    result = processor.check_question_type()
+    assert result in {"open", "closed"}
+
+
+@pytest.mark.django_db
+def test_fetch_valid_document_answers(project_rag, document_real):
+    ProjectDocumentRAG.objects.create(
+        project_rag=project_rag,
+        document=document_real,
+        answer="Réponse pertinente",
+        citation="Extrait A",
+        confidence_score=0.9,
+    )
+    ProjectDocumentRAG.objects.create(
+        project_rag=project_rag,
+        document=document_real,
+        answer="Réponse non disponible",
+        citation="Extrait B",
+        confidence_score=0.0,
+    )
+
+    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor.project_rag = project_rag
+    valid = processor._fetch_valid_document_answers()
+    assert valid == ["Réponse pertinente"]
+
+
+@pytest.mark.django_db
+def test_tag_answers_considerations(project_rag, document_real):
+    ProjectDocumentRAG.objects.create(
+        project_rag=project_rag,
+        document=document_real,
+        answer="Le parent doit subvenir aux besoins de l'enfant.",
+        citation="Extrait loi A",
+        confidence_score=0.9,
+    )
+
+    ProjectRAGStats.objects.create(
+        project_rag=project_rag,
+        classification_stats={
+            "consideration_frequencies": {
+                "Obligation alimentaire": 1,
+            },
+            "affirmed_docs_by_consideration": {
+                "Obligation alimentaire": [document_real.id],
+            },
+        },
+    )
+
+    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor.project_rag = project_rag
+    processor.api_key = settings.OPENAI_API_KEY
+    processor.summary_obj = Summary(considerations=["Obligation alimentaire"])
+
+    processor.tag_answers_considerations()
+
+    updated = json.loads(processor.project_rag.summary_answer)
+    assert isinstance(updated["considerations"], list)
+    assert updated["considerations"][0]["text"] == "Obligation alimentaire"
+    assert "procedure_types" in updated["considerations"][0]
+    assert isinstance(updated["considerations"][0]["procedure_types"], list)
