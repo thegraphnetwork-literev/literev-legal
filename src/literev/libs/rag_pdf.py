@@ -422,20 +422,11 @@ class PDFRAG:
             logger.warning("No considerations found in summary to evaluate.")
             return
 
-        document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag
-        ).select_related("document")
+        valid_docs = self.get_valid_document_rags()
 
-        valid_docs = [
-            doc
-            for doc in document_rags
-            if doc.answer.strip().lower()
-            not in {
-                "no content available.",
-                "réponse non disponible",
-                "error generating response.",
-            }
-        ]
+        if not valid_docs:
+            logger.warning("No valid documents for evaluation.")
+            return
 
         results: dict[str, int] = {}
         docs_affirmed: dict[str, set[int]] = {}
@@ -689,3 +680,20 @@ class PDFRAG:
             )
             .values_list("answer", flat=True)
         )
+
+    def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
+        """
+        Retrieve ProjectDocumentRAG objects with non-empty, valid answers.
+        """
+        return [
+            doc
+            for doc in ProjectDocumentRAG.objects.filter(
+                project_rag=self.project_rag
+            ).select_related("document")
+            if doc.answer.strip().lower()
+            not in {
+                "no content available.",
+                "réponse non disponible",
+                "error generating response.",
+            }
+        ]
