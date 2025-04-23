@@ -21,7 +21,6 @@ from sklearn.metrics.pairwise import cosine_similarity
 # from datasets import Dataset
 RAGAS_AVAILABLE = True
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -344,6 +343,10 @@ def generate_summary_with_model(cluster, model, api_key):
     return summary_obj
 
 def generate_model_summaries(cluster, models, api_key):
+    
+    logger.info(f"Valeur de SAVE_SUMMARIES_TO_CSV: {getattr(settings, 'SAVE_SUMMARIES_TO_CSV', None)}")
+    logger.info(f"Chemin CSV: {getattr(settings, 'SUMMARIES_CSV_PATH', None)}")
+    
     """
     Génère des résumés avec différents modèles LLM et calcule leurs métriques.
     
@@ -361,6 +364,15 @@ def generate_model_summaries(cluster, models, api_key):
     list
         Liste d'objets SummaryData
     """
+    # TEMPORAIRE 
+    
+    SAVE_SUMMARIES_TO_CSV = True
+    data_dir = os.environ.get('CONTAINER_VOLUME_DATA_DIR', '/opt/data/literev')
+    SUMMARIES_CSV_PATH = os.path.join(data_dir, "cluster_summaries.csv")
+    
+    # Afficher le chemin pour le débogage
+    logger.info(f"Chemin du fichier CSV: {SUMMARIES_CSV_PATH}")
+    
     summary_objects = []
 
     # Récupérer les textes originaux du cluster pour Ragas
@@ -391,9 +403,19 @@ def generate_model_summaries(cluster, models, api_key):
         #     summary_obj.ragas_score = calculate_ragas_score(summary_obj.summary, original_texts)
 
     # Sauvegarder dans le CSV
-    if hasattr(settings, 'SAVE_SUMMARIES_TO_CSV') and settings.SAVE_SUMMARIES_TO_CSV:
-        output_path = getattr(settings, 'SUMMARIES_CSV_PATH', 'cluster_summaries.csv')
-        save_summaries_to_csv(summary_objects, output_path)
+    # if hasattr(settings, 'SAVE_SUMMARIES_TO_CSV') and settings.SAVE_SUMMARIES_TO_CSV:
+    #     output_path = getattr(settings, 'SUMMARIES_CSV_PATH', 'cluster_summaries.csv')
+    #     save_summaries_to_csv(summary_objects, output_path)
+    
+    logger.info("TESTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n\n\n\n\n")
+    if SAVE_SUMMARIES_TO_CSV:
+        try:
+            # Assurez-vous que le répertoire existe
+            os.makedirs(os.path.dirname(SUMMARIES_CSV_PATH), exist_ok=True)
+            save_summaries_to_csv(summary_objects, SUMMARIES_CSV_PATH)
+            logger.info(f"Fichier CSV sauvegardé avec succès à {SUMMARIES_CSV_PATH}")
+        except Exception as e:
+            logger.error(f"Erreur lors de la sauvegarde du CSV: {str(e)}")
 
     return summary_objects
 
@@ -533,14 +555,17 @@ def save_summaries_to_csv(summary_objects, output_path):
     output_path : str
         Chemin du fichier CSV
     """
+    logger.info(f"Tentative de sauvegarde dans {output_path}")
     try:
-        # Créer le répertoire si nécessaire
+        logger.info(f"Création du répertoire {os.path.dirname(os.path.abspath(output_path))}")
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        logger.info("Répertoire créé ou existant, vérification du fichier")
         
-        # Vérifie si le fichier existe déjà
         file_exists = os.path.isfile(output_path)
-
+        logger.info(f"Le fichier existe : {file_exists}")
+        
         with open(output_path, mode='a', newline='', encoding='utf-8') as file:
+            logger.info("Fichier ouvert avec succès")
             writer = csv.writer(file)
 
             # Écrire l'en-tête seulement si le fichier est nouveau
@@ -570,6 +595,9 @@ def save_summaries_to_csv(summary_objects, output_path):
     
     except Exception as e:
         logger.error(f"Erreur lors de la sauvegarde des résumés dans CSV: {e}")
+        logger.error(f"Type d'erreur : {type(e)}")
+        # Pour les erreurs de permission
+        logger.info(f"Permissions actuelles: {os.access(os.path.dirname(output_path), os.W_OK)}")
 
 def compare_cluster_with_models(cluster_id, models=None):
     """
