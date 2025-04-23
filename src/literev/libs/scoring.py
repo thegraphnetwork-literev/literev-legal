@@ -83,8 +83,8 @@ async def assign_faithfulnesswithHHEM_scores(project_rag: ProjectRAG) -> None:
     async for rag_document in rag_documents:
         citation_context = (
             rag_document.citation_context
-            if rag_document.citation
-            else [rag_document]
+            if rag_document.citation_context
+            else [rag_document.citation]
         )
         faithfulness_score = await get_faithfulnesswithHHEM_score(
             query, rag_document.answer, citation_context
