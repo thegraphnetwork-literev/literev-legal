@@ -504,70 +504,74 @@ class PDFRAG:
         )
 
         if (
-            not hasattr(self, "summary_obj")
+            not getattr(self, "summary_obj", None)
             or not self.summary_obj.considerations
         ):
             logger.warning("No summary or considerations available.")
             return
 
-        document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag
-        ).select_related("document")
+        valid_rags = (
+            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
+            .select_related("document")
+            .exclude(
+                answer__in={
+                    "no content available.",
+                    "réponse non disponible",
+                    "error generating response.",
+                }
+            )
+        )
 
         tagged_data = [
             {
-                "document_id": doc_rag.document.id,
-                "answer": doc_rag.answer.strip(),
-                "citation": doc_rag.citation.strip(),
-                "procedure_type": doc_rag.document.procedure_type or "Inconnu",
+                "document_id": rag.document.id,
+                "answer": rag.answer.strip(),
+                "citation": rag.citation.strip(),
+                "procedure_type": rag.document.procedure_type or "Inconnu",
             }
-            for doc_rag in document_rags
-            if doc_rag.answer.strip().lower()
-            not in {
-                "no content available.",
-                "réponse non disponible",
-                "error generating response.",
-            }
+            for rag in valid_rags
         ]
 
         stats_obj = ProjectRAGStats.objects.filter(
             project_rag=self.project_rag
         ).first()
-        frequencies = (
-            stats_obj.classification_stats.get("consideration_frequencies", {})
-            if stats_obj
-            else {}
+        classification_stats = (
+            stats_obj.classification_stats if stats_obj else {}
         )
-        affirmed_docs = (
-            stats_obj.classification_stats.get(
-                "affirmed_docs_by_consideration", {}
-            )
-            if stats_obj
-            else {}
+
+        frequencies = classification_stats.get("consideration_frequencies", {})
+        affirmed_docs = classification_stats.get(
+            "affirmed_docs_by_consideration", {}
         )
 
         tagged_considerations = []
+
         for cons in self.summary_obj.considerations:
             cons_text = cons.strip()
             cons_lower = cons_text.lower()
             doc_ids = set(affirmed_docs.get(cons_text, []))
 
-            filtered_data = [
-                item for item in tagged_data if item["document_id"] in doc_ids
+            filtered_docs = [
+                d for d in tagged_data if d["document_id"] in doc_ids
             ]
 
-            scored_items = []
-            for item in filtered_data:
-                score_answer = get_similarity_score_phrases(
-                    cons_lower, item["answer"].lower()
+            scored = [
+                (
+                    (
+                        get_similarity_score_phrases(
+                            cons_lower, d["answer"].lower()
+                        )
+                        + get_similarity_score_phrases(
+                            cons_lower, d["citation"].lower()
+                        )
+                    )
+                    / 2,
+                    d["procedure_type"],
                 )
-                score_citation = get_similarity_score_phrases(
-                    cons_lower, item["citation"].lower()
-                )
-                avg_score = (score_answer + score_citation) / 2
-                scored_items.append((avg_score, item["procedure_type"]))
+                for d in filtered_docs
+            ]
 
-            top_items = sorted(scored_items, reverse=True)[:3]
+            top_items = sorted(scored, reverse=True)[:3]
             top_procedure_types = (
                 [pt for score, pt in top_items if score >= 0.50]
                 or [pt for _, pt in top_items]
