@@ -161,9 +161,9 @@ def back_clustering_documents(self, project_id: int):
             )
 
             # After the clustering is done, we generate the topic description
-            topic_summary_text = (
-            nlp_topic_description(cluster) if cluster_num != -1 else ""
-                )
+            # topic_summary_text = (
+            # nlp_topic_description(cluster) if cluster_num != -1 else ""
+            #     )
             if cluster_num != -1:
                 summary = nlp_topic_description(cluster)
                 
