@@ -702,7 +702,6 @@ def rag(
             reverse("project-rag-page", kwargs={"project_id": project_id})
         )
 
-    consideration_freqs = {}
     project_rag = None
     show_closed_stats = False
     counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
@@ -719,11 +718,6 @@ def rag(
                 show_closed_stats = True
                 counts = stats.classification_stats.get("counts", {})
                 percentages = stats.classification_stats.get("percentages", {})
-            elif "consideration_frequencies" in stats.classification_stats:
-                consideration_freqs = stats.classification_stats.get(
-                    "consideration_frequencies", {}
-                )
-                show_closed_stats = False
             else:
                 counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
                 percentages = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
@@ -786,10 +780,8 @@ def rag(
                 considerations.append(
                     {
                         "text": c.get("text", "").strip(),
-                        "frequency": c.get("frequency")
-                        or consideration_freqs.get(
-                            c.get("text", "").strip(), 0
-                        ),
+                        "frequency": c.get("frequency", 0),
+                        "percent": c.get("percent", 0.0),
                         "procedure_types": c.get("procedure_types", []),
                     }
                 )

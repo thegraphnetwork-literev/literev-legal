@@ -116,10 +116,12 @@ class PDFRAG:
         "argument_2: false\n"
         "... and so on."
     )
+
     summary_template_prompt = (
         "Based on ALL of the given answers extracted from the documents, "
         "write a concise and coherent summary as a single sentence, in French. "
-        "Summarize the different legal perspectives, even if they are contradictory. "
+        "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
+        "Do not invent or infer arguments that are not explicitly stated. "
         "Avoid vague or emotional expressions. Focus on legal arguments and facts. "
         "If there is absolutely no relevant information, return exactly: `Résumé non disponible`. "
         "\n\n"
@@ -132,6 +134,7 @@ class PDFRAG:
         "Given Answers:\n"
         "{context}"
     )
+
     template_prompt = (
         "Based on the given context, answer to this question: `{query}`. "
         "If no information is available in the context, "
@@ -515,12 +518,15 @@ class PDFRAG:
         tagged_data = [
             {
                 "document_id": rag.document.id,
+                "answer": rag.answer.strip(),
                 "citation_context": rag.citation_context
                 or [rag.citation.strip()],
                 "procedure_type": rag.document.procedure_type or "Inconnu",
             }
             for rag in valid_rags
         ]
+
+        total_docs = len(tagged_data)
 
         stats_obj = ProjectRAGStats.objects.filter(
             project_rag=self.project_rag
@@ -543,7 +549,7 @@ class PDFRAG:
                 (
                     await get_faithfulnesswithHHEM_score(
                         query=consideration_text,
-                        response="",
+                        response=doc["answer"],
                         citation=doc["citation_context"],
                     ),
                     doc["procedure_type"],
@@ -567,17 +573,23 @@ class PDFRAG:
                     )
                     top_items = sorted(scored, reverse=True)[:3]
                     top_procedure_types = (
-                        [pt for score, pt in top_items if score >= 0.5]
+                        [pt for score, pt in top_items if score >= 0.0]
                         or [pt for _, pt in top_items]
                         or ["Inconnu"]
                     )
+
+                count = frequencies.get(cons_text, 0)
+                percent = (
+                    round((count / total_docs) * 100, 1) if total_docs else 0.0
+                )
 
                 tagged_considerations.append(
                     {
                         "text": cons_text,
                         "procedure_types": top_procedure_types,
                         "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
-                        "frequency": frequencies.get(cons_text, 0),
+                        "frequency": count,
+                        "percent": round(percent, 1),
                     }
                 )
 
@@ -696,4 +708,11 @@ class PDFRAG:
                 "réponse non disponible",
                 "error generating response.",
             )
+        ]
+
+    def clean_considerations_with_frequencies(self, summary_obj, frequencies):
+        return [
+            c
+            for c in summary_obj.considerations
+            if frequencies.get(c.strip(), 0) > 0
         ]

@@ -116,14 +116,12 @@
                     <p id="general-ans">
                       <strong>Résumé :</strong> {{ summary_text }}
                     </p>
-
                     {% if considerations %}
                       <strong>Arguments retenus :</strong>
                       <ul class="small">
                         {% for consideration in considerations %}
                           <li>
-                            <strong>{{ consideration.frequency }}</strong> doc{{ consideration.frequency|pluralize }}:
-                            {{ consideration.text }}
+                            <strong>{{ consideration.percent }}%</strong> {{ consideration.text }}
                             <div>
                               {% for proc in consideration.procedure_types %}
                                 {% if proc != "Inconnu" %}
