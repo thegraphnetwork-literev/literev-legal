@@ -298,21 +298,10 @@ class PDFRAG:
         """
         logger.info("Generating general summary...")
 
-        document_rags = ProjectDocumentRAG.objects.filter(
-            project_rag=self.project_rag
-        ).select_related("document")
-
-        answers: list[str] = []
-
-        for doc_rag in document_rags:
-            if doc_rag.answer.strip().lower() in {
-                "no content available.",
-                "réponse non disponible",
-                "error generating response.",
-            }:
-                continue
-
-            answers.append(f"- {doc_rag.answer.strip()}")
+        valid_rags = self.get_valid_document_rags()
+        answers: list[str] = [
+            f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags
+        ]
 
         if not answers:
             summary_data = {
@@ -701,9 +690,9 @@ class PDFRAG:
                 project_rag=self.project_rag
             ).select_related("document")
             if doc.answer.strip().lower()
-            not in {
+            not in (
                 "no content available.",
                 "réponse non disponible",
                 "error generating response.",
-            }
+            )
         ]
