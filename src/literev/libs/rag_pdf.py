@@ -487,7 +487,7 @@ class PDFRAG:
     def tag_answers_considerations(self) -> None:
         """
         Tag RAG answers with consideration texts and associated procedure types
-        using faithfulness-based scores comparing considerations and citations.
+        using faithfulness-based scores comparing considerations and citation contexts.
         """
         logger.info(
             "Tagging considerations using faithfulness-based scores..."
@@ -515,7 +515,8 @@ class PDFRAG:
         tagged_data = [
             {
                 "document_id": rag.document.id,
-                "citation": rag.citation.strip(),
+                "citation_context": rag.citation_context
+                or [rag.citation.strip()],
                 "procedure_type": rag.document.procedure_type or "Inconnu",
             }
             for rag in valid_rags
@@ -543,7 +544,7 @@ class PDFRAG:
                     await get_faithfulnesswithHHEM_score(
                         query=consideration_text,
                         response="",
-                        citation=[doc["citation"]],
+                        citation=doc["citation_context"],
                     ),
                     doc["procedure_type"],
                 )

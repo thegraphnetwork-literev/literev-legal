@@ -410,6 +410,7 @@ def test_tag_answers_considerations(project_rag, document_real):
         document=document_real,
         answer="Le parent doit subvenir aux besoins de l'enfant.",
         citation="Extrait loi A",
+        citation_context=["Extrait loi A"],
         confidence_score=0.9,
     )
 
