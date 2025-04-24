@@ -236,7 +236,11 @@ def measure_performance(func):
 #         dataset = Dataset.from_dict(data)
         
 #         # Utiliser le module summarization pour calculer le score
-#         result = summarization.evaluate(dataset)
+
+
+#   -->      result = summarization.evaluate(dataset)
+        
+        
         
 #         # Extraire le score
 #         if isinstance(result, dict) and "score" in result:
@@ -785,3 +789,42 @@ def build_prompt(cluster: Cluster, model_name: str) -> str:
     )
 
     return full_prompt
+
+# Pas encore finis
+# def save_comparison_results_to_csv(comparison_results, output_path):
+#     """
+#     Sauvegarde les résultats de comparaison dans un fichier CSV.
+    
+#     Parameters
+#     ----------
+#     comparison_results : dict
+#         Dictionnaire contenant le résumé des comparaisons
+#     output_path : str
+#         Chemin du fichier CSV
+#     """
+#     summary = comparison_results["summary"]
+    
+#     try:
+#         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        
+#         with open(output_path, mode='w', newline='', encoding='utf-8') as file:
+#             writer = csv.writer(file)
+            
+#             # En-tête
+#             writer.writerow([
+#                 "cluster_id", "metric", "best_model", "score"
+#             ])
+            
+#             # Données
+#             cluster_id = summary["cluster_id"]
+#             writer.writerow([cluster_id, "readability", summary["best_readability"]["model"], summary["best_readability"]["score"]])
+#             writer.writerow([cluster_id, "specificity", summary["best_specificity"]["model"], summary["best_specificity"]["score"]])
+#             writer.writerow([cluster_id, "similarity", summary["most_similar"]["model"], summary["most_similar"]["score"]])
+#             writer.writerow([cluster_id, "ragas", summary["best_ragas_score"]["model"], summary["best_ragas_score"]["score"]])
+#             writer.writerow([cluster_id, "execution_time", summary["fastest_model"]["model"], summary["fastest_model"]["time"]])
+#             writer.writerow([cluster_id, "memory_usage", summary["most_efficient_model"]["model"], summary["most_efficient_model"]["memory"]])
+        
+#         logger.info(f"Résultats de comparaison sauvegardés dans {output_path}")
+    
+#     except Exception as e:
+#         logger.error(f"Erreur lors de la sauvegarde des résultats de comparaison: {e}")
