@@ -515,11 +515,11 @@ class PDFRAG:
             ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
             .select_related("document")
             .exclude(
-                answer__in={
+                answer__in=(
                     "no content available.",
                     "réponse non disponible",
                     "error generating response.",
-                }
+                )
             )
         )
 
@@ -682,11 +682,11 @@ class PDFRAG:
         return list(
             ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
             .exclude(
-                answer__in=[
+                answer__in=(
                     "No content available.",
                     "Error generating response.",
                     "Réponse non disponible",
-                ]
+                )
             )
             .values_list("answer", flat=True)
         )

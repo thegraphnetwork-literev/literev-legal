@@ -214,8 +214,7 @@ def test_generate_general_summary_with_valid_answers(project_rag):
     )
 
     rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    rag_processor.api_key = settings.OPENAI_API_KEY
-    rag_processor.project_rag = project_rag
+
     rag_processor.generate_general_summary()
 
     result = json.loads(rag_processor.project_rag.summary_answer)
@@ -257,8 +256,6 @@ def test_generate_general_summary_no_valid_answers(project_rag):
     )
 
     rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    rag_processor.api_key = settings.OPENAI_API_KEY
-    rag_processor.project_rag = project_rag
     rag_processor.generate_general_summary()
 
     result = json.loads(rag_processor.project_rag.summary_answer)
@@ -289,8 +286,6 @@ def test_generate_general_summary_strips_whitespace(project_rag):
     )
 
     rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    rag_processor.api_key = settings.OPENAI_API_KEY
-    rag_processor.project_rag = project_rag
     rag_processor.generate_general_summary()
 
     result = json.loads(rag_processor.project_rag.summary_answer)
@@ -370,13 +365,20 @@ def test_build_consideration_model_validation_wrong_type():
 
 
 @pytest.mark.django_db
-def test_check_question_type_closed(project_rag):
-    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    processor.api_key = settings.OPENAI_API_KEY
-    processor.project_rag.query = "Est-ce que la garde partagée est accordée ?"
+def test_check_question_type_open_and_closed(project_rag):
+    project_rag.query = "Est-ce que la garde partagée est accordée ?"
+    project_rag.save()
+    processor_closed = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor_closed.project_rag = project_rag
+    assert processor_closed.check_question_type() == "closed"
 
-    result = processor.check_question_type()
-    assert result in {"open", "closed"}
+    project_rag.query = (
+        "Quels sont les critères pour obtenir une réparation morale ?"
+    )
+    project_rag.save()
+    processor_open = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor_open.project_rag = project_rag
+    assert processor_open.check_question_type() == "open"
 
 
 @pytest.mark.django_db
@@ -397,7 +399,6 @@ def test_fetch_valid_document_answers(project_rag, document_real):
     )
 
     processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    processor.project_rag = project_rag
     valid = processor._fetch_valid_document_answers()
     assert valid == ["Réponse pertinente"]
 
