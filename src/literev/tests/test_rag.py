@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,12 @@ from django.conf import settings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from pydantic import ValidationError
 
-from literev.libs.rag_pdf import PDFRAG, RAGAnswer, build_consideration_model
+from literev.libs.rag_pdf import (
+    PDFRAG,
+    RAGAnswer,
+    SummaryGeneralAnswer,
+    build_consideration_model,
+)
 from literev.models import (
     Document,
     ProjectDocumentRAG,
@@ -90,11 +94,6 @@ def test_rago_text(doc2_txt) -> None:
     )
     result = generation.generate(query, context=[doc2_txt])
     assert "réponse non disponible" not in result.answer.lower()
-
-
-@dataclass
-class Summary:
-    considerations: list[str]
 
 
 @pytest.mark.flaky(reruns=3, rerun_except="AssertionError")
@@ -319,27 +318,13 @@ def test_generate_open_answer_statistics(project_rag, document_real):
     )
 
     processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    processor.project_rag = project_rag
-    processor.api_key = settings.OPENAI_API_KEY
-    processor.evaluate_consideration_template_prompt = (
-        "You are a legal assistant. Analyze the following context, which includes "
-        "a highlighted excerpt from a legal document "
-        "and a list of legal considerations.\n\n"
-        "Determine whether each consideration is clearly supported by the content.\n\n"
-        "Return a boolean (true/false) for each argument label.\n\n"
-        "Context:\n"
-        "\n{context}\n\n"
-        "**Return Format:**\n"
-        "argument_1: true\n"
-        "argument_2: false\n"
-        "... and so on."
-    )
 
-    processor.summary_obj = Summary(
+    processor.summary_obj = SummaryGeneralAnswer(
+        summary="Résumé être generale",
         considerations=[
             "La mesure doit être précise.",
             "Elle doit être évolutive.",
-        ]
+        ],
     )
 
     processor.generate_open_answer_statistics()
@@ -440,14 +425,27 @@ def test_tag_answers_considerations(project_rag, document_real):
     )
 
     processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
-    processor.project_rag = project_rag
-    processor.api_key = settings.OPENAI_API_KEY
-    processor.summary_obj = Summary(considerations=["Obligation alimentaire"])
+    processor.summary_obj = SummaryGeneralAnswer(
+        summary="Résumé général",
+        considerations=["Obligation alimentaire"],
+    )
+
+    processor.project_rag.summary_answer = json.dumps(
+        {
+            "summary": "Résumé général",
+            "considerations": [],
+        }
+    )
 
     processor.tag_answers_considerations()
 
-    updated = json.loads(processor.project_rag.summary_answer)
-    assert isinstance(updated["considerations"], list)
-    assert updated["considerations"][0]["text"] == "Obligation alimentaire"
-    assert "procedure_types" in updated["considerations"][0]
-    assert isinstance(updated["considerations"][0]["procedure_types"], list)
+    enriched = json.loads(processor.project_rag.summary_answer)
+    tagged_considerations = enriched.get("considerations", [])
+
+    assert tagged_considerations
+    tagged = tagged_considerations[0]
+
+    assert tagged["text"] == "Obligation alimentaire"
+    assert isinstance(tagged["procedure_types"], list)
+    assert isinstance(tagged["frequency"], int)
+    assert "Obligation alimentaire" in tagged["tagged"]
