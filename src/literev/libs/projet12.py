@@ -34,10 +34,10 @@ MODEL_SPECS = {
         "context_size": 128000,
         "encoding": "cl100k_base",
     },
-    "yi:34b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
+    # "yi:34b": {
+    #     "context_size": 128000,
+    #     "encoding": "cl100k_base",
+    # },
     "qwen2.5:32b": {
         "context_size": 128000,
         "encoding": "cl100k_base",
@@ -46,10 +46,10 @@ MODEL_SPECS = {
         "context_size": 128000,
         "encoding": "cl100k_base",
     },
-    "deepseek-r1:32b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
+    # "deepseek-r1:32b": {
+    #     "context_size": 128000,
+    #     "encoding": "cl100k_base",
+    # },
 }
 # Remplacer par :
 MAX_TOKENS_RESPONSE = 250 # Temporaire car je ne connais pas la valeur pour le moment
@@ -119,7 +119,7 @@ def call_model(prompt: str, api_key: str, model_name: str) -> str:
         logger.error(f"[{model_name}] Failed to decode response: {e}")
         return "[Erreur de décodage JSON]"
 
-# Classe pour représenter un résumé sans utiliser le modèle Django
+# Stocke toute les informations utile lié à un résumé
 class SummaryData:
     """
     Classe pour stocker et manipuler les données de résumé générées par différents modèles LLM.
@@ -290,10 +290,10 @@ def test_multiple_llms(cluster_id, models_to_test=None, output_path=None):
         logger.error("Clé API manquante pour appeler les modèles LLM")
         return []
     
-    # Générer les résumés avec différents modèles
+    # Génération des diffrents résumés avec différents modèles
     summaries = generate_model_summaries(cluster, models_to_test, api_key)
     
-    # Mesurer l'utilisation de la mémoire globale
+    # Utilisation de la mémoire
     current, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     memory_usage_mb = peak / (1024 * 1024)
@@ -301,7 +301,7 @@ def test_multiple_llms(cluster_id, models_to_test=None, output_path=None):
     # Mesurer le temps total
     total_time = time.time() - start_time
     
-    # Log des performances globales
+    # Log des perf
     logger.info(f"Test des modèles LLM terminé en {total_time:.3f} secondes")
     logger.info(f"Utilisation maximale de mémoire: {memory_usage_mb:.2f} MB")
     
@@ -331,7 +331,7 @@ def generate_summary_with_model(cluster, model, api_key):
     """
     prompt = build_prompt(cluster, model_name=model)
     
-    # Quand la clé ne fonctionnait plus...
+    # Quand la clé ne fonctionne plus...
     # if settings.DEBUG and not api_key:
     #     summary_text = f"Résumé test pour le cluster {cluster.id} généré par {model}"
     # else:
@@ -370,16 +370,16 @@ def generate_model_summaries(cluster, models, api_key):
     data_dir = os.environ.get('CONTAINER_VOLUME_DATA_DIR', '/opt/data/literev')
     SUMMARIES_CSV_PATH = os.path.join(data_dir, "cluster_summaries.csv")
     
-    # Afficher le chemin pour le débogage
+    # Pour voir ci ça marche...
     logger.info(f"Chemin du fichier CSV: {SUMMARIES_CSV_PATH}")
     
     summary_objects = []
 
     # Récupérer les textes originaux du cluster pour Ragas
-    original_texts = []
-    documents = Document.objects.filter(clusterelement__cluster=cluster)
-    for doc in documents:
-        original_texts.append(doc.preprocessed_document)
+    # original_texts = []
+    # documents = Document.objects.filter(clusterelement__cluster=cluster)
+    # for doc in documents:
+    #     original_texts.append(doc.preprocessed_document)
 
     # Générer les résumés pour chaque modèle
     for model in models:
@@ -407,9 +407,9 @@ def generate_model_summaries(cluster, models, api_key):
     #     output_path = getattr(settings, 'SUMMARIES_CSV_PATH', 'cluster_summaries.csv')
     #     save_summaries_to_csv(summary_objects, output_path)
     
-    logger.info("TESTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n\n\n\n\n")
     if SAVE_SUMMARIES_TO_CSV:
         try:
+            logger.info("\n\n\n\n\nTTTTTTTTTTTTTTTTTTTTTTTTTTTESTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n\n\n\n\n")
             # Assurez-vous que le répertoire existe
             os.makedirs(os.path.dirname(SUMMARIES_CSV_PATH), exist_ok=True)
             save_summaries_to_csv(summary_objects, SUMMARIES_CSV_PATH)
@@ -428,9 +428,9 @@ def calculate_similarity(summary_objects):
     summary_objects : list
         Liste d'objets SummaryData
     """
-    # il met encore jamais arriver de me retrouver avec un seul cluster mais on sait jamais
+    # il met encore jamais arriver de me retrouver avec un seul cluster mais on sait jamais 
     if len(summary_objects) < 2:
-        return  # pas assez de résumés pour comparer
+        return
     
     texts = [obj.summary for obj in summary_objects]
     
