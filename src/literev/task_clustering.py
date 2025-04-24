@@ -165,27 +165,27 @@ def back_clustering_documents(self, project_id: int):
             # nlp_topic_description(cluster) if cluster_num != -1 else ""
             #     )
             if cluster_num != -1:
-                summary = nlp_topic_description(cluster)
+                # summary = nlp_topic_description(cluster)
                 
                 # Appel au module projet12
                 comparison_results = compare_cluster_with_models(cluster.id)
                 
-                if comparison_results["summary"]["best_ragas_score"]["score"] > 0:
-                    best_model = comparison_results["summary"]["best_ragas_score"]["model"]
-                    best_summary = next(
-                        (r["summary"] for r in comparison_results["detailed_results"]
-                        if r["model_name"] == best_model),
-                        summary  # fallback
-                    )
-                    cluster.summary = best_summary
-                    cluster.save()
+        #         if comparison_results["summary"]["best_ragas_score"]["score"] > 0:
+        #             best_model = comparison_results["summary"]["best_ragas_score"]["model"]
+        #             best_summary = next(
+        #                 (r["summary"] for r in comparison_results["detailed_results"]
+        #                 if r["model_name"] == best_model),
+        #                 summary  # fallback
+        #             )
+        #             cluster.summary = best_summary
+        #             cluster.save()
                 
-                topic_summary_text = cluster.summary
-            else:
-                topic_summary_text = ""
+        #         topic_summary_text = cluster.summary
+        #     else:
+        #         topic_summary_text = ""
 
-        cluster.summary = topic_summary_text
-        cluster.save()
+        # cluster.summary = topic_summary_text
+        # cluster.save()
 
         # Asign order to clusters
 
