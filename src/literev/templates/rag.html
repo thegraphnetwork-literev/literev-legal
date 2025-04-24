@@ -126,7 +126,15 @@
                             {{ consideration.text }}
                             <div>
                               {% for proc in consideration.procedure_types %}
-                                <span class="badge bg-secondary">{{ proc }}</span>
+                                {% if proc != "Inconnu" %}
+                                  <a href="{% url 'contentdocument' proc|document_id_by_procedure_type %}"
+                                     class="badge bg-secondary text-white small ms-1"
+                                     target="_blank">
+                                    {{ proc }}
+                                  </a>
+                                {% else %}
+                                  <span class="badge bg-secondary text-white small ms-1">{{ proc }}</span>
+                                {% endif %}
                               {% endfor %}
                             </div>
                           </li>

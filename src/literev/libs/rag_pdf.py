@@ -21,7 +21,7 @@ from rago.retrieval import StringRet
 
 from literev.libs.scoring import (
     assign_faithfulnesswithHHEM_scores,
-    get_similarity_score_phrases,
+    get_faithfulnesswithHHEM_score,
     sort_documents_by_es_score,
 )
 from literev.models import (
@@ -497,10 +497,11 @@ class PDFRAG:
 
     def tag_answers_considerations(self) -> None:
         """
-        Tag RAG answers with consideration texts and associated procedure types.
+        Tag RAG answers with consideration texts and associated procedure types
+        using faithfulness-based scores comparing considerations and citations.
         """
         logger.info(
-            "Tagging considerations with procedure types and frequencies..."
+            "Tagging considerations using faithfulness-based scores..."
         )
 
         if (
@@ -525,7 +526,6 @@ class PDFRAG:
         tagged_data = [
             {
                 "document_id": rag.document.id,
-                "answer": rag.answer.strip(),
                 "citation": rag.citation.strip(),
                 "procedure_type": rag.document.procedure_type or "Inconnu",
             }
@@ -546,46 +546,52 @@ class PDFRAG:
 
         tagged_considerations = []
 
-        for cons in self.summary_obj.considerations:
-            cons_text = cons.strip()
-            cons_lower = cons_text.lower()
-            doc_ids = set(affirmed_docs.get(cons_text, []))
-
-            filtered_docs = [
-                d for d in tagged_data if d["document_id"] in doc_ids
-            ]
-
-            scored = [
+        async def score_docs_for_consideration(
+            consideration_text: str, docs: list[dict]
+        ) -> list[tuple[float, str]]:
+            return [
                 (
-                    (
-                        get_similarity_score_phrases(
-                            cons_lower, d["answer"].lower()
-                        )
-                        + get_similarity_score_phrases(
-                            cons_lower, d["citation"].lower()
-                        )
-                    )
-                    / 2,
-                    d["procedure_type"],
+                    await get_faithfulnesswithHHEM_score(
+                        query=consideration_text,
+                        response="",
+                        citation=[doc["citation"]],
+                    ),
+                    doc["procedure_type"],
                 )
-                for d in filtered_docs
+                for doc in docs
             ]
 
-            top_items = sorted(scored, reverse=True)[:3]
-            top_procedure_types = (
-                [pt for score, pt in top_items if score >= 0.50]
-                or [pt for _, pt in top_items]
-                or ["Inconnu"]
-            )
+        async def tag_all():
+            for cons in self.summary_obj.considerations:
+                cons_text = cons.strip()
+                doc_ids = set(affirmed_docs.get(cons_text, []))
+                filtered_docs = [
+                    d for d in tagged_data if d["document_id"] in doc_ids
+                ]
 
-            tagged_considerations.append(
-                {
-                    "text": cons_text,
-                    "procedure_types": top_procedure_types,
-                    "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
-                    "frequency": frequencies.get(cons_text, 0),
-                }
-            )
+                if not filtered_docs:
+                    top_procedure_types = ["Inconnu"]
+                else:
+                    scored = await score_docs_for_consideration(
+                        cons_text, filtered_docs
+                    )
+                    top_items = sorted(scored, reverse=True)[:3]
+                    top_procedure_types = (
+                        [pt for score, pt in top_items if score >= 0.5]
+                        or [pt for _, pt in top_items]
+                        or ["Inconnu"]
+                    )
+
+                tagged_considerations.append(
+                    {
+                        "text": cons_text,
+                        "procedure_types": top_procedure_types,
+                        "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
+                        "frequency": frequencies.get(cons_text, 0),
+                    }
+                )
+
+        asyncio.run(tag_all())
 
         summary_data = json.loads(self.project_rag.summary_answer)
         summary_data["considerations"] = tagged_considerations
