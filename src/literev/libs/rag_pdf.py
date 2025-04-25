@@ -189,7 +189,9 @@ class PDFRAG:
         )
         return splitter.split_text(text)
 
-    def run(self, max_doc_ans: int | None = None) -> None:
+    def run(
+        self, max_doc_ans: int | None = None, batch_size: int = 10
+    ) -> None:
         """
         Run the complete RAG pipeline for a set of documents.
 
@@ -198,7 +200,7 @@ class PDFRAG:
         """
         logger.info("Starting RAG processing for documents.")
 
-        documents = Document.objects.filter(id__in=self.document_ids)
+        documents = list(Document.objects.filter(id__in=self.document_ids))
 
         if max_doc_ans:
             documents = sort_documents_by_es_score(
@@ -206,65 +208,73 @@ class PDFRAG:
             )
 
         counter = 0
-        for document in documents:
-            try:
-                chunks = self.split_text_into_chunks(
-                    document.raw_document_text
-                )
 
-                if not chunks:
-                    self._create_empty_response(
-                        document, "No content available."
+        for batch_start in range(0, len(documents), batch_size):
+            batch = documents[batch_start : batch_start + batch_size]
+
+            for document in batch:
+                try:
+                    chunks = self.split_text_into_chunks(
+                        document.raw_document_text
                     )
-                    continue
 
-                rag = Rago(
-                    retrieval=StringRet(chunks),
-                    augmented=OpenAIAug(
-                        api_key=self.api_key,
-                        top_k=5,
-                        model_name="text-embedding-ada-002",
-                        cache=AUG_CACHE,
-                    ),
-                    generation=OpenAIGen(
-                        api_key=self.api_key,
-                        model_name="gpt-4o-mini",
-                        prompt_template=self.template_prompt,
-                        temperature=0,
-                        output_max_length=16384,
-                        api_params={
-                            "top_p": 0.0,
-                            "frequency_penalty": 0.0,
-                            "presence_penalty": 0.0,
-                        },
-                        structured_output=RAGAnswer,
-                        cache=GEN_CACHE,
-                    ),
-                )
+                    if not chunks:
+                        self._create_empty_response(
+                            document, "No content available."
+                        )
+                        continue
 
-                result = rag.prompt(self.project_rag.query)
-                citation_context = rag.logs.get("augmented", {}).get(
-                    "result", []
-                )
-                ProjectDocumentRAG.objects.create(
-                    project_rag=self.project_rag,
-                    document=document,
-                    citation=result.highlight.strip(),
-                    answer=result.answer.strip(),
-                    citation_context=citation_context,
-                )
+                    rag = Rago(
+                        retrieval=StringRet(chunks),
+                        augmented=OpenAIAug(
+                            api_key=self.api_key,
+                            top_k=5,
+                            model_name="text-embedding-ada-002",
+                            cache=AUG_CACHE,
+                        ),
+                        generation=OpenAIGen(
+                            api_key=self.api_key,
+                            model_name="gpt-4o-mini",
+                            prompt_template=self.template_prompt,
+                            temperature=0,
+                            output_max_length=16384,
+                            api_params={
+                                "top_p": 0.0,
+                                "frequency_penalty": 0.0,
+                                "presence_penalty": 0.0,
+                            },
+                            structured_output=RAGAnswer,
+                            cache=GEN_CACHE,
+                        ),
+                    )
 
-                if "réponse non disponible" not in result.answer.lower():
-                    counter += 1
+                    result = rag.prompt(self.project_rag.query)
+                    citation_context = rag.logs.get("augmented", {}).get(
+                        "result", []
+                    )
 
-                if max_doc_ans and counter >= max_doc_ans:
-                    break
+                    ProjectDocumentRAG.objects.create(
+                        project_rag=self.project_rag,
+                        document=document,
+                        citation=result.highlight.strip(),
+                        answer=result.answer.strip(),
+                        citation_context=citation_context,
+                    )
 
-            except Exception as e:
-                logger.error(f"Error processing document {document.id}: {e}")
-                self._create_empty_response(
-                    document, "Error generating response."
-                )
+                    if "réponse non disponible" not in result.answer.lower():
+                        counter += 1
+
+                    if max_doc_ans and counter >= max_doc_ans:
+                        logger.info("Max document answers reached.")
+                        return
+
+                except Exception as e:
+                    logger.error(
+                        f"Error processing document {document.id}: {e}"
+                    )
+                    self._create_empty_response(
+                        document, "Error generating response."
+                    )
 
         self.question_type = self.check_question_type()
 
@@ -463,14 +473,16 @@ class PDFRAG:
                 )
 
                 for arg_id, cons in enumerate(self.summary_obj.considerations):
-                    cons_clean = cons.strip()
+                    consideration_clean = cons.strip()
                     result = getattr(
                         evaluation, f"argument_{arg_id + 1}", False
                     )
 
                     if result:
-                        results[cons_clean] += 1
-                        docs_affirmed[cons_clean].add(doc_rag.document.id)
+                        results[consideration_clean] += 1
+                        docs_affirmed[consideration_clean].add(
+                            doc_rag.document.id
+                        )
 
             except Exception as e:
                 logger.warning(f"Evaluation failed for doc {doc_rag.id}: {e}")
@@ -564,47 +576,53 @@ class PDFRAG:
             ]
 
         async def tag_all():
-            for cons in self.summary_obj.considerations:
-                cons_text = cons.strip()
-                doc_ids = set(affirmed_docs.get(cons_text, []))
+            for consideration in self.summary_obj.considerations:
+                consideration_text = consideration.strip()
+                doc_ids = set(affirmed_docs.get(consideration_text, []))
+
                 filtered_docs = [
-                    d for d in tagged_data if d["document_id"] in doc_ids
+                    {
+                        "document_id": d["document_id"],
+                        "answer": d["answer"].strip(),
+                        "citation_context": d["citation_context"],
+                        "procedure_type": d["procedure_type"],
+                    }
+                    for d in tagged_data
+                    if d["document_id"] in doc_ids
                 ]
 
                 if not filtered_docs:
-                    logger.debug(f"No affirmed docs for: {cons_text}")
+                    logger.debug(f"No affirmed docs for: {consideration_text}")
                     top_procedure_types = ["Inconnu"]
                 else:
                     scored = await score_docs_for_consideration(
-                        cons_text, filtered_docs
+                        consideration_text, filtered_docs
                     )
+
                     top_items = sorted(scored, reverse=True)[:3]
                     top_procedure_types = (
-                        [pt for score, pt, _ in top_items if score > 0.0]
-                        or [pt for _, pt, _ in top_items]
+                        [ptype for score, ptype, _ in top_items if score > 0.0]
+                        or [ptype for _, ptype, _ in top_items]
                         or ["Inconnu"]
                     )
 
-                    all_tagged_ids.update(
-                        [doc_id for _, _, doc_id in top_items]
-                    )
+                    all_tagged_ids.update(doc_id for _, _, doc_id in top_items)
 
-                    # Debug: log all scores and associated doc IDs
                     for score, proc, doc_id in top_items:
                         logger.debug(
                             f"Score={score:.2f} for doc {doc_id} → {proc}"
                         )
 
-                count = frequencies.get(cons_text, 0)
+                count = frequencies.get(consideration_text, 0)
                 percent = (
                     round((count / total_docs) * 100, 1) if total_docs else 0.0
                 )
 
                 tagged_considerations.append(
                     {
-                        "text": cons_text,
+                        "text": consideration_text,
                         "procedure_types": top_procedure_types,
-                        "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
+                        "tagged": f"{consideration_text} ({', '.join(top_procedure_types)})",
                         "frequency": count,
                         "percent": percent,
                     }
@@ -612,7 +630,6 @@ class PDFRAG:
 
         asyncio.run(tag_all())
 
-        # Debug untagged but scored documents
         untagged_ids = all_doc_ids - all_tagged_ids
         if untagged_ids:
             logger.warning(
