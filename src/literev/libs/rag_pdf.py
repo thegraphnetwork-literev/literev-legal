@@ -103,13 +103,10 @@ class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
 
     evaluate_consideration_template_prompt = (
-        "You are a legal assistant. Analyze the following context, which includes "
-        "a highlighted excerpt from a legal document "
-        "and a list of legal considerations.\n\n"
-        "Determine whether each consideration is clearly supported by the content.\n\n"
-        "Return a boolean (true/false) for each argument label.\n\n"
-        "Context:\n"
-        "\n{context}\n\n"
+        "You are a legal assistant evaluating legal arguments.\n\n"
+        "Given the following **excerpt** from a legal document and a list of **considerations**, "
+        "determine whether each is directly supported by the text.\n\n"
+        "{context}\n\n"
         "**Return Format:**\n"
         "argument_1: true\n"
         "argument_2: false\n"
@@ -411,42 +408,43 @@ class PDFRAG:
 
         logger.info(f"Classification stats saved: {stats}")
 
-    def generate_open_answer_statistics(self):
+    def generate_open_answer_statistics(self) -> None:
         """
         Generate evaluation statistics for open-ended answers.
 
-        This method runs evaluation using OpenAI's GPT-4o-mini model for each document
+        This method runs evaluation using OpenAI's GPT-4o model for each document
         answer, and stores the results in the `ProjectRAGStats` model.
         """
+        logger.info("Generating open-ended answer statistics...")
+
         if (
-            not hasattr(self, "summary_obj")
+            not getattr(self, "summary_obj", None)
             or not self.summary_obj.considerations
         ):
             logger.warning("No considerations found in summary to evaluate.")
             return
 
         valid_docs = self.get_valid_document_rags()
-
         if not valid_docs:
-            logger.warning("No valid documents for evaluation.")
+            logger.warning("No valid documents available for evaluation.")
             return
 
-        results: dict[str, int] = {}
-        docs_affirmed: dict[str, set[int]] = {}
-        for c in self.summary_obj.considerations:
-            clean_text = c.strip()
-            results[clean_text] = 0
-            docs_affirmed[clean_text] = set()
+        considerations = [c.strip() for c in self.summary_obj.considerations]
+        results = {c: 0 for c in considerations}
+        docs_affirmed = {c: set() for c in considerations}
 
-        EvaluationModel = build_consideration_model(
-            len(self.summary_obj.considerations)
-        )
+        EvaluationModel = build_consideration_model(len(considerations))
 
         for doc_rag in valid_docs:
             try:
                 arguments_block = "\n".join(
-                    f"* argument_{i + 1}: {c.strip()}"
-                    for i, c in enumerate(self.summary_obj.considerations)
+                    f"* argument_{i + 1}: {c}"
+                    for i, c in enumerate(considerations)
+                )
+
+                context_block = (
+                    f"Excerpt:\n{doc_rag.citation}\n\n"
+                    f"Considerations:\n{arguments_block}"
                 )
 
                 prompt = OpenAIGen(
@@ -465,26 +463,18 @@ class PDFRAG:
 
                 evaluation = prompt.generate(
                     query=self.project_rag.query,
-                    context=[
-                        f"highlight: {doc_rag.citation}",
-                        f"arguments: {arguments_block}",
-                    ],
+                    context=[context_block],
                 )
 
-                for arg_id, cons in enumerate(self.summary_obj.considerations):
-                    consideration_clean = cons.strip()
-                    result = getattr(
-                        evaluation, f"argument_{arg_id + 1}", False
-                    )
-
-                    if result:
-                        results[consideration_clean] += 1
-                        docs_affirmed[consideration_clean].add(
-                            doc_rag.document.id
-                        )
+                for idx, cons_text in enumerate(considerations):
+                    if getattr(evaluation, f"argument_{idx + 1}", False):
+                        results[cons_text] += 1
+                        docs_affirmed[cons_text].add(doc_rag.document.id)
 
             except Exception as e:
-                logger.warning(f"Evaluation failed for doc {doc_rag.id}: {e}")
+                logger.warning(
+                    f"Evaluation failed for doc {doc_rag.document.id}: {e}"
+                )
 
         stats = {
             "total_documents": len(valid_docs),
@@ -494,7 +484,7 @@ class PDFRAG:
             },
         }
 
-        logger.info(f"Consideration stats: {stats}")
+        logger.info(f"Open-ended statistics generated: {stats}")
         ProjectRAGStats.objects.update_or_create(
             project_rag=self.project_rag,
             defaults={"classification_stats": stats},
