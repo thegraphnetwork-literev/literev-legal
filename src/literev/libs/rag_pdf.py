@@ -136,14 +136,16 @@ class PDFRAG:
     )
 
     template_prompt = (
-        "Based on the given context, answer to this question: `{query}`. "
-        "If no information is available in the context, "
-        "return `Réponse non disponible`. "
-        "Otherwise, give your answer in only one sentence in French with "
-        "the most relevant information. "
-        "Also return an extract of the context, approximately 5 sentences, "
-        "from where the given answer was generated as a highlight.\n\n"
-        "Context: `{context}`"
+        "Based on the given context, answer the following question: `{query}`. "
+        "If no relevant information is found in the context, return exactly: `Réponse non disponible`. "
+        "Otherwise, provide a single, concise answer in French that is directly supported by the context.\n\n"
+        "In addition to the answer, extract and return the portion of the context — approximately 5 consecutive sentences — "
+        "from which the answer was derived. This highlight **must** explicitly contain all elements of the answer.\n\n"
+        "**Important:**\n"
+        "- Do not infer or imagine details.\n"
+        "- Do not include information that is not explicitly stated in the context.\n"
+        "- The highlight must fully justify the answer.\n\n"
+        "Context:\n`{context}`"
     )
 
     classification_template_prompt = (
@@ -491,6 +493,7 @@ class PDFRAG:
         """
         Tag RAG answers with consideration texts and associated procedure types
         using faithfulness-based scores comparing considerations and citation contexts.
+        Includes debug logs for untagged but scored documents.
         """
         logger.info(
             "Tagging considerations using faithfulness-based scores..."
@@ -541,10 +544,12 @@ class PDFRAG:
         )
 
         tagged_considerations = []
+        all_doc_ids = {d["document_id"] for d in tagged_data}
+        all_tagged_ids = set()
 
         async def score_docs_for_consideration(
             consideration_text: str, docs: list[dict]
-        ) -> list[tuple[float, str]]:
+        ) -> list[tuple[float, str, int]]:
             return [
                 (
                     await get_faithfulnesswithHHEM_score(
@@ -553,6 +558,7 @@ class PDFRAG:
                         citation=doc["citation_context"],
                     ),
                     doc["procedure_type"],
+                    doc["document_id"],
                 )
                 for doc in docs
             ]
@@ -566,6 +572,7 @@ class PDFRAG:
                 ]
 
                 if not filtered_docs:
+                    logger.debug(f"No affirmed docs for: {cons_text}")
                     top_procedure_types = ["Inconnu"]
                 else:
                     scored = await score_docs_for_consideration(
@@ -573,10 +580,20 @@ class PDFRAG:
                     )
                     top_items = sorted(scored, reverse=True)[:3]
                     top_procedure_types = (
-                        [pt for score, pt in top_items if score >= 0.0]
-                        or [pt for _, pt in top_items]
+                        [pt for score, pt, _ in top_items if score > 0.0]
+                        or [pt for _, pt, _ in top_items]
                         or ["Inconnu"]
                     )
+
+                    all_tagged_ids.update(
+                        [doc_id for _, _, doc_id in top_items]
+                    )
+
+                    # Debug: log all scores and associated doc IDs
+                    for score, proc, doc_id in top_items:
+                        logger.debug(
+                            f"Score={score:.2f} for doc {doc_id} → {proc}"
+                        )
 
                 count = frequencies.get(cons_text, 0)
                 percent = (
@@ -589,11 +606,18 @@ class PDFRAG:
                         "procedure_types": top_procedure_types,
                         "tagged": f"{cons_text} ({', '.join(top_procedure_types)})",
                         "frequency": count,
-                        "percent": round(percent, 1),
+                        "percent": percent,
                     }
                 )
 
         asyncio.run(tag_all())
+
+        # Debug untagged but scored documents
+        untagged_ids = all_doc_ids - all_tagged_ids
+        if untagged_ids:
+            logger.warning(
+                f"{len(untagged_ids)} documents were scored but not tagged in any consideration: {sorted(untagged_ids)}"
+            )
 
         summary_data = json.loads(self.project_rag.summary_answer)
         summary_data["considerations"] = tagged_considerations
