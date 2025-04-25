@@ -21,7 +21,6 @@ from rago.retrieval import StringRet
 
 from literev.libs.scoring import (
     assign_faithfulnesswithHHEM_scores,
-    get_faithfulnesswithHHEM_score,
     sort_documents_by_es_score,
 )
 from literev.models import (
@@ -503,13 +502,11 @@ class PDFRAG:
 
     def tag_answers_considerations(self) -> None:
         """
-        Tag RAG answers with consideration texts and associated procedure types
-        using faithfulness-based scores comparing considerations and citation contexts.
-        Includes debug logs for untagged but scored documents.
+        Tag RAG answers with consideration texts and associate procedure types
+        without using faithfulness scores. Simply takes the last three procedure types
+        from documents affirming the consideration.
         """
-        logger.info(
-            "Tagging considerations using faithfulness-based scores..."
-        )
+        logger.info("Tagging considerations based on affirmed documents...")
 
         if (
             not getattr(self, "summary_obj", None)
@@ -530,16 +527,12 @@ class PDFRAG:
             )
         )
 
-        tagged_data = [
-            {
-                "document_id": rag.document.id,
-                "answer": rag.answer.strip(),
-                "citation_context": rag.citation_context
-                or [rag.citation.strip()],
-                "procedure_type": rag.document.procedure_type or "Inconnu",
+        tagged_data = {
+            rag.document.id: {
+                "procedure_type": rag.document.procedure_type or "Inconnu"
             }
             for rag in valid_rags
-        ]
+        }
 
         total_docs = len(tagged_data)
 
@@ -556,84 +549,32 @@ class PDFRAG:
         )
 
         tagged_considerations = []
-        all_doc_ids = {d["document_id"] for d in tagged_data}
-        all_tagged_ids = set()
 
-        async def score_docs_for_consideration(
-            consideration_text: str, docs: list[dict]
-        ) -> list[tuple[float, str, int]]:
-            return [
-                (
-                    await get_faithfulnesswithHHEM_score(
-                        query=consideration_text,
-                        response=doc["answer"],
-                        citation=doc["citation_context"],
-                    ),
-                    doc["procedure_type"],
-                    doc["document_id"],
-                )
-                for doc in docs
+        for consideration in self.summary_obj.considerations:
+            consideration_text = consideration.strip()
+            doc_ids = affirmed_docs.get(consideration_text, [])
+
+            procedure_types = [
+                tagged_data[doc_id]["procedure_type"]
+                for doc_id in doc_ids
+                if doc_id in tagged_data
             ]
 
-        async def tag_all():
-            for consideration in self.summary_obj.considerations:
-                consideration_text = consideration.strip()
-                doc_ids = set(affirmed_docs.get(consideration_text, []))
+            top_procedure_types = procedure_types[:3] or ["Inconnu"]
 
-                filtered_docs = [
-                    {
-                        "document_id": d["document_id"],
-                        "answer": d["answer"].strip(),
-                        "citation_context": d["citation_context"],
-                        "procedure_type": d["procedure_type"],
-                    }
-                    for d in tagged_data
-                    if d["document_id"] in doc_ids
-                ]
+            count = frequencies.get(consideration_text, 0)
+            percent = (
+                round((count / total_docs) * 100, 1) if total_docs else 0.0
+            )
 
-                if not filtered_docs:
-                    logger.debug(f"No affirmed docs for: {consideration_text}")
-                    top_procedure_types = ["Inconnu"]
-                else:
-                    scored = await score_docs_for_consideration(
-                        consideration_text, filtered_docs
-                    )
-
-                    top_items = sorted(scored, reverse=True)[:3]
-                    top_procedure_types = (
-                        [ptype for score, ptype, _ in top_items if score > 0.0]
-                        or [ptype for _, ptype, _ in top_items]
-                        or ["Inconnu"]
-                    )
-
-                    all_tagged_ids.update(doc_id for _, _, doc_id in top_items)
-
-                    for score, proc, doc_id in top_items:
-                        logger.debug(
-                            f"Score={score:.2f} for doc {doc_id} → {proc}"
-                        )
-
-                count = frequencies.get(consideration_text, 0)
-                percent = (
-                    round((count / total_docs) * 100, 1) if total_docs else 0.0
-                )
-
-                tagged_considerations.append(
-                    {
-                        "text": consideration_text,
-                        "procedure_types": top_procedure_types,
-                        "tagged": f"{consideration_text} ({', '.join(top_procedure_types)})",
-                        "frequency": count,
-                        "percent": percent,
-                    }
-                )
-
-        asyncio.run(tag_all())
-
-        untagged_ids = all_doc_ids - all_tagged_ids
-        if untagged_ids:
-            logger.warning(
-                f"{len(untagged_ids)} documents were scored but not tagged in any consideration: {sorted(untagged_ids)}"
+            tagged_considerations.append(
+                {
+                    "text": consideration_text,
+                    "procedure_types": top_procedure_types,
+                    "tagged": f"{consideration_text} ({', '.join(top_procedure_types)})",
+                    "frequency": count,
+                    "percent": percent,
+                }
             )
 
         summary_data = json.loads(self.project_rag.summary_answer)
@@ -641,9 +582,7 @@ class PDFRAG:
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
 
-        logger.info(
-            f"Tagged considerations with stats: {tagged_considerations}"
-        )
+        logger.info(f"Tagged considerations: {tagged_considerations}")
 
     def categorize_closed_answers(self, answers: list[str]) -> list[str]:
         """
