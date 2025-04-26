@@ -6,8 +6,8 @@ on:
     branches: [ main ]
 
 env:
-  HOST_UID: 1001
-  HOST_GID: 1001
+  HOST_UID: 1000
+  HOST_GID: 1000
   DOCKER_CPU_LIMIT: 1.0
   DOCKER_CPU_RESERVATION: 0.5
   LITEREV_USE_MULTIPROCESSING: false
@@ -53,8 +53,28 @@ env:
 jobs:
   check_branch:
     name: Check if branch is ahead of main
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
+      - name: self-hosted setup
+        run: |
+          export HOST_UID=$(id -u)
+          export HOST_GID=$(id -g)
+          sudo mkdir -p /home/ci/actions-runner/_work/literev-legal/literev-legal/
+          sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+          sudo mkdir -p /opt/data/literev
+          sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
+
+      - name: Check if branch is ahead of main
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if ! git merge-base --is-ancestor origin/main ${{ github.event.pull_request.head.sha }};
+          then echo "This branch is not up to date with main";
+          exit 1; fi
+
+      - name: Prune Docker system
+        if: ${{ always() && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && env.ci_enable_debugging != 'true' }}
+        run: docker system prune -a -f
+
       - name: Git checkout
         uses: actions/checkout@v4
         if: ${{ github.event_name == 'pull_request' }}
