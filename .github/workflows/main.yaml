@@ -20,7 +20,7 @@ env:
   DJANGO_SETTINGS_MODULE: config.settings.dev
   DJANGO_SECRET_KEY: "django-insecure-96*q09uh20(^i4sdxqh3n_v#d-o:**7zrri&k-j3@f10hm88)"
   DJANGO_ENV: dev
-  ES_HOST_URL: "http://95.216.201.202:9200"
+  ES_HOST_URL: "http://staging.literev.com:9200"
   ES_PASSWORD: "I39hAE_bvikcbRHNhyvf"
   ES_USERNAME: "elastic"
   MEDIA_ROOT: /tmp/literev/static/media
@@ -65,6 +65,8 @@ jobs:
           sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
           sudo mkdir -p /opt/data/literev
           sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
+          sudo mkdir -p  /tmp/literev/
+          sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev
 
       - name: Prune Docker system
         if: ${{ always() && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && env.ci_enable_debugging != 'true' }}
