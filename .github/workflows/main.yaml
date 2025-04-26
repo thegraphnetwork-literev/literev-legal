@@ -210,22 +210,33 @@ jobs:
         with:
           convention-name: conventionalcommits
 
-  linter:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python_version: ["3.10"]
-    concurrency:
-      group: ci-linter-${{ github.ref }}
-      cancel-in-progress: true
 
+  linter:
+    name: Linter
+    needs: check_branch
+    runs-on: self-hosted
     defaults:
       run:
-        shell: bash -l {0}
+        shell: bash -el {0}
+    timeout-minutes: 60
+    concurrency:
+      group: ci-main-linter-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      pull-requests: write
+      contents: write
+      actions: read
 
     steps:
     - uses: actions/checkout@v4
+
+    - name: self-hosted setup
+      run: |
+        export HOST_UID=$(id -u)
+        export HOST_GID=$(id -g)
+        sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+        sudo mkdir -p /opt/data/literev
+        sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
 
     - name: Install Operating System dependencies
       run: |
@@ -257,77 +268,93 @@ jobs:
       run: makim tests.lint
 
   containers:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Test the container's stack
+    needs: check_branch
+    runs-on: self-hosted
+
     strategy:
       matrix:
-        python_version: ["3.10"]
-    concurrency:
-      group: ci-containers-${{ github.ref }}
-      cancel-in-progress: true
+        env_name:
+          - 'dev'
+          # - 'staging'
 
     defaults:
       run:
-        shell: bash -l {0}
+        shell: bash -el {0}
+    timeout-minutes: 40
+    concurrency:
+      group: ci-main-containers-${{ matrix.env_name }}-${{ github.ref }}
+      cancel-in-progress: true
 
     env:
-      USE_CONTAINER: True
-      SUGAR_ENV: dev
+      DJANGO_ENV: ${{ matrix.env_name }}
+      DJANGO_SETTINGS_MODULE: config.settings.${{ matrix.env_name }}
+      ENV: ${{ matrix.env_name }}
+      POSTGRES_HOST: literev-postgres
+      USE_CONTAINER: true
 
     steps:
-    - uses: actions/checkout@v4
+      - name: self-hosted setup
+        run: |
+          export HOST_UID=$(id -u)
+          export HOST_GID=$(id -g)
+          sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+          sudo mkdir -p /opt/data/literev
+          sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
 
-    - name: Install Operating System dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install gettext-base
+      - uses: actions/checkout@v3
 
-    - uses: conda-incubator/setup-miniconda@v3
-      with:
-        miniconda-version: "latest"
-        environment-file: conda/base.yaml
-        channels: conda-forge,nodefaults
-        activate-environment: literev-legal
-        auto-update-conda: true
-        conda-solver: libmamba
+      - name: Install Operating System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install gettext-base
 
-    - name: Create environment variables files
-      run: |
-        export FRONTEND_HOST_PORT=${FRONTEND_HOST_PORT}
-        export POSTGRES_PORT=${POSTGRES_PORT}
-        export DOCKER_PROJECT_NAME=$RANDOM
-        export HOST_UID=${HOST_UID}
-        export HOST_GID=${HOST_GID}
-        envsubst < .env.tpl > .env
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniconda-version: "latest"
+          environment-file: conda/base.yaml
+          channels: conda-forge,nodefaults
+          activate-environment: literev-legal
+          auto-update-conda: true
+          conda-solver: libmamba
 
-    - name: Install dependencies
-      run: poetry install
+      - name: Create environment variables files
+        run: |
+          export FRONTEND_HOST_PORT=${FRONTEND_HOST_PORT}
+          export POSTGRES_PORT=${POSTGRES_PORT}
+          export DOCKER_PROJECT_NAME=$RANDOM
+          export HOST_UID=${HOST_UID}
+          export HOST_GID=${HOST_GID}
+          envsubst < .env.tpl > .env
 
-    - name: Create volumes
-      run: |
-        mkdir -p ${CONTAINER_VOLUME_DATA_DIR}
-        mkdir -p ${POSTGRES_HOST_BACKUP}
+      - name: Install dependencies
+        run: poetry install
 
-    - name: Clean-up and Setup
-      run: |
-        makim clean.all
-        makim containers.host-setup
+      - name: Create volumes
+        run: |
+          mkdir -p ${CONTAINER_VOLUME_DATA_DIR}
+          mkdir -p ${POSTGRES_HOST_BACKUP}
 
-    - name: Remove old database
-      run: sugar compose down --options --volumes || true
+      - name: Clean-up and Setup
+        run: |
+          makim clean.all
+          makim containers.host-setup
 
-    - name: Build images
-      run: sugar compose build
+      - name: Remove old database
+        run: sugar compose down --options --volumes || true
 
-    - name: Start containers
-      run: sugar compose-ext restart --options -d
+      - name: Build images
+        run: sugar compose build
 
-    - name: Containers' info
-      run: |
-        sleep 30
-        sugar compose ps
+      - name: Start containers
+        run: sugar compose-ext restart --options -d
 
-    - name: Stop services
-      run: |
-        sugar compose stop
-        sugar compose down --options "--volumes"
+      - name: Containers' info
+        run: |
+          sleep 30
+          sugar compose ps
+
+      - name: Stop services
+        run: |
+          sugar compose stop
+          sugar compose down --options "--volumes"
