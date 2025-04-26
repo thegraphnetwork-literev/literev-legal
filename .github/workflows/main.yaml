@@ -309,6 +309,8 @@ jobs:
           sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
           sudo mkdir -p /opt/data/literev
           sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
+          sudo mkdir -p /tmp/literev/backup
+          sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev/backup
 
       - uses: actions/checkout@v3
 
