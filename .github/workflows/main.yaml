@@ -55,6 +55,8 @@ jobs:
     name: Check if branch is ahead of main
     runs-on: self-hosted
     steps:
+      - uses: actions/checkout@v4
+
       - name: self-hosted setup
         run: |
           export HOST_UID=$(id -u)
@@ -101,6 +103,8 @@ jobs:
       actions: read
 
     steps:
+      - uses: actions/checkout@v4
+
       - name: self-hosted setup
         run: |
           export HOST_UID=$(id -u)
@@ -108,8 +112,8 @@ jobs:
           sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
           sudo mkdir -p /opt/data/literev
           sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
-
-      - uses: actions/checkout@v4
+          sudo mkdir -p /tmp/literev/static/media
+          sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev/static/media
 
       - name: Install Operating System dependencies
         run: |
@@ -294,6 +298,8 @@ jobs:
       USE_CONTAINER: true
 
     steps:
+      - uses: actions/checkout@v4
+
       - name: self-hosted setup
         run: |
           export HOST_UID=$(id -u)
