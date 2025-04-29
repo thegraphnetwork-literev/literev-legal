@@ -150,4 +150,4 @@ class TableSelectCheckButtons(TransactionTestCase):
         ).exclude(to_display=False)
 
         for tablechoice in tablechoices:
-            self.assertisNone(tablechoice.is_check)
+            self.assertIsNone(tablechoice.is_check)
