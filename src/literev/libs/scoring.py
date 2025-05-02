@@ -4,12 +4,16 @@ import re
 import joblib
 import spacy
 
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db.models.query import QuerySet
 from langchain_openai import ChatOpenAI
 from ragas.dataset_schema import SingleTurnSample
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import FaithfulnesswithHHEM
+
+llm = ChatOpenAI(model="gpt-4o-mini")
+evaluator_llm = LangchainLLMWrapper(llm)
 
 from literev.libs.data_files import get_dataframe_project, get_es_scores
 from literev.models import (
@@ -382,3 +386,68 @@ def get_topic_and_hdbscan_score(
         }
 
     return topic_scores_dict
+
+
+async def select_most_faithful_chunk(query, answer, context_chunks):
+    """
+    Selects the chunk with the highest faithfulness score.
+
+    Parameters:
+    - query (str): The original user query.
+    - answer (str): The generated answer from the RAG system.
+    - context_chunks (List[str]): List of context chunks retrieved.
+
+    Returns:
+    - Tuple[str, float]: The most faithful chunk and its score.
+    """
+    scorer = FaithfulnesswithHHEM(llm=evaluator_llm)
+    best_chunk = None
+    highest_score = -1.0
+
+    for chunk in context_chunks:
+        sample = SingleTurnSample(
+            user_input=query, response=answer, retrieved_contexts=[chunk]
+        )
+        score = await scorer.single_turn_ascore(sample)
+        if score > highest_score:
+            highest_score = score
+            best_chunk = chunk
+
+    return best_chunk, highest_score
+
+
+async def apply_faithfulnesswithHHEM_scores(project_rag: ProjectRAG) -> None:
+    """
+    Assign faithfulnesswithHHEM scores to RAG answers and store best chunk as highlight.
+
+    Parameters
+    ----------
+    project_rag : ProjectRAG
+        Object used for rag documents answers.
+
+    Notes
+    -----
+    Saves scores in `confidence_score` and sets best highlight in `citation`.
+    """
+    rag_documents = await sync_to_async(
+        lambda: list(
+            ProjectDocumentRAG.objects.filter(project_rag=project_rag)
+        )
+    )()
+
+    query = project_rag.query
+
+    for rag_document in rag_documents:
+        citation_context = (
+            rag_document.citation_context
+            if rag_document.citation_context
+            else [rag_document.citation]
+        )
+
+        best_chunk, score = await select_most_faithful_chunk(
+            query, rag_document.answer, citation_context
+        )
+
+        rag_document.confidence_score = score
+        rag_document.citation = best_chunk or "No highlight found."
+        await sync_to_async(rag_document.save)()

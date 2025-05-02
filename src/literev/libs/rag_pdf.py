@@ -20,6 +20,7 @@ from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.libs.scoring import (
+    apply_faithfulnesswithHHEM_scores,
     assign_faithfulnesswithHHEM_scores,
     sort_documents_by_es_score,
 )
@@ -96,8 +97,6 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
         cache.save(text, result)
         return result
 
-    return wrapper
-
 
 class PDFRAG:
     """Run RAG on documents and generate summaries & statistics."""
@@ -136,12 +135,9 @@ class PDFRAG:
         "Based on the given context, answer the following question: `{query}`. "
         "If no relevant information is found in the context, return exactly: `Réponse non disponible`. "
         "Otherwise, provide a single, concise answer in French that is directly supported by the context.\n\n"
-        "In addition to the answer, extract and return the portion of the context — approximately 5 consecutive sentences — "
-        "from which the answer was derived. This highlight **must** explicitly contain all elements of the answer.\n\n"
         "**Important:**\n"
         "- Do not infer or imagine details.\n"
         "- Do not include information that is not explicitly stated in the context.\n"
-        "- The highlight must fully justify the answer.\n\n"
         "Context:\n`{context}`"
     )
 
@@ -192,8 +188,8 @@ class PDFRAG:
         """
         Run the complete RAG pipeline for a set of documents.
 
-        This method processes documents using (RAG),
-        which generates answers, and updates the project status.
+        This method generates answers and assigns highlight citations,
+        then computes confidence scores for all answers.
         """
         logger.info("Starting RAG processing for documents.")
 
@@ -240,7 +236,6 @@ class PDFRAG:
                                 "frequency_penalty": 0.0,
                                 "presence_penalty": 0.0,
                             },
-                            structured_output=RAGAnswer,
                             cache=GEN_CACHE,
                         ),
                     )
@@ -253,17 +248,17 @@ class PDFRAG:
                     ProjectDocumentRAG.objects.create(
                         project_rag=self.project_rag,
                         document=document,
-                        citation=result.highlight.strip(),
-                        answer=result.answer.strip(),
+                        citation="",  # temporary, will be updated;
+                        answer=result.strip(),
                         citation_context=citation_context,
                     )
 
-                    if "réponse non disponible" not in result.answer.lower():
+                    if "réponse non disponible" not in result.lower():
                         counter += 1
 
                     if max_doc_ans and counter >= max_doc_ans:
                         logger.info("Max document answers reached.")
-                        return
+                        break
 
                 except Exception as e:
                     logger.error(
@@ -272,6 +267,9 @@ class PDFRAG:
                     self._create_empty_response(
                         document, "Error generating response."
                     )
+
+        # Update citation highlights using chunk-level faithfulness
+        asyncio.run(apply_faithfulnesswithHHEM_scores(self.project_rag))
 
         self.question_type = self.check_question_type()
 
