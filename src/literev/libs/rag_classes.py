@@ -184,8 +184,8 @@ class HactarGen(GenerationBase):
                 json=model_params,
             )
             response.raise_for_status()
-
             result = response.json()
+
             self.logs["model_params"] = model_params
             self.logs["raw_response"] = result
 
@@ -195,10 +195,14 @@ class HactarGen(GenerationBase):
             )
             logger.info(f"Token per second : {generation_speed}")
 
-            parsed_dict = json.loads(result.get('message').get('content'))
-            parsed_model = self.structured_output(**parsed_dict)
-            return parsed_model
-        
+            try:
+                content = result['message']['content'].strip()
+                parsed_dict = json.loads(content)
+                return self.structured_output(**parsed_dict)
+            except (KeyError, json.JSONDecodeError) as e:
+                logger.error(f"Failed to parse response: {e}")
+                raise ValueError(f"Invalid response format: {result}")
+            
         if self.system_message:
             messages = [
                 {'role': 'system', 'content': self.system_message},
@@ -222,8 +226,9 @@ class HactarGen(GenerationBase):
                 json=model_params,
             )
             response.raise_for_status()
+            result = response.json()
             self.logs['model_params'] = model_params
-            return cast(str, response.get('message').get('content'))
+            return cast(str, result.get('message', {}).get('content', ''))
         
         model_params = {
             'model': self.model_name,
@@ -237,5 +242,7 @@ class HactarGen(GenerationBase):
                 headers=self.headers,
                 json=model_params,
             )
+        response.raise_for_status()
+        result = response.json()
         self.logs['model_params'] = model_params
-        return cast(str, response.get('message').get('content'))
+        return cast(str, result.get('message', {}).get('content', ''))
