@@ -7,6 +7,7 @@ import logging
 from http import HTTPStatus
 from typing import Any, cast
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.http import (
@@ -351,6 +352,7 @@ def projectpage(
         return redirect(reverse("search"))
 
     context["is_finish"] = project.is_finish
+    context["clustering_min_documents"] = settings.CLUSTERING_MIN_DOCUMENTS
 
     if request.method == "POST":
         if request.POST.get("get-refinement"):
