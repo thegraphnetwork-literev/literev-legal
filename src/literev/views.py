@@ -96,6 +96,8 @@ def search_search(
     dict[str, Any]
         The updated context.
     """
+    context["clustering_min_documents"] = settings.CLUSTERING_MIN_DOCUMENTS
+
     search_form = SearchForm(request.POST)
     context["search_form"] = search_form
 
@@ -143,7 +145,6 @@ def search_search(
 def search_continue(
     request: HttpRequest, context: dict[str, Any]
 ) -> dict[str, Any]:
-    # use when implement login
     user = request.user
     project_name = request.session["project_name"]
     query = request.session["query"]
@@ -352,7 +353,6 @@ def projectpage(
         return redirect(reverse("search"))
 
     context["is_finish"] = project.is_finish
-    context["clustering_min_documents"] = settings.CLUSTERING_MIN_DOCUMENTS
 
     if request.method == "POST":
         if request.POST.get("get-refinement"):
