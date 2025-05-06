@@ -348,7 +348,7 @@ def projectpage(
 
     if not (
         project.is_finish
-        or project.step in ["asking-rag", "clustering", "plotting"]
+        or project.step in ["question-answering", "clustering", "plotting"]
     ):
         return redirect(reverse("search"))
 

@@ -140,7 +140,7 @@
             </div>
           </div>
           <div>
-            {% if project.step == 'clustering' or project.step == 'asking-rag' %}
+            {% if project.step == 'clustering' or project.step == 'question-answering' %}
               <a class="ms-2 fw-bold"
                  href="/project/{{ project.id }}">{{ project.name }}
               </a>
@@ -155,7 +155,7 @@
           {{ project.query }}
         </div>
         <div class="col-2">
-          {% if project.step == 'asking-rag' %}
+          {% if project.step == 'question-answering' %}
             Asking
           {% else %}
             {{ project.step }}
@@ -207,7 +207,7 @@
           <div class="pe-5 col-2">
             Preprocessing
           </div>
-        {% elif project.step == "asking-rag" %}
+        {% elif project.step == "question-answering" %}
           <div class="col-1">
           </div>
           <div class="pe-5 col-2">
