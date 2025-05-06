@@ -327,11 +327,17 @@ def get_filtered_document(
     if not union_documents and not any(
         "filter-union" in key for key in filters
     ):
-        union_documents = set(
-            ClusterElement.objects.filter(
-                cluster__project=project
-            ).values_list("document__pk", flat=True)
-        )
+        documents = Document.objects.filter(project=project).count()
+
+        if documents.count() < settings.CLUSTERING_MIN_DOCUMENTS:
+            union_documents = set(documents.values_list("pk", flat=True))
+
+        else:
+            union_documents = set(
+                ClusterElement.objects.filter(
+                    cluster__project=project
+                ).values_list("document__pk", flat=True)
+            )
 
     filtered_documents = union_documents - excluded_documents
     logging.info(f"Filtered documents: {len(filtered_documents)}")
