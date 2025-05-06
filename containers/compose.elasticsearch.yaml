@@ -124,15 +124,23 @@ services:
         aliases:
           - es-legal-3
 
-  es-legal-1-ilm:
-    image: curlimages/curl-base:8.13.0
-    command: >
-      sh -c "sleep 10 &&
-            until curl -s http://es-legal-1:9200/_cluster/health?wait_for_status=yellow; do sleep 1; done &&
-            curl -s -XPOST http://es-legal-1:9200/_ilm/stop"
+  es-legal-setup:
+    image: curlimages/curl:8.13.0
     depends_on: [es-legal-1]
-    networks: [literev]
-
+    command: >
+      sh -c '
+        echo "[*] Waiting for cluster readiness..." &&
+        until curl -u elastic:${ES_PASSWORD} -s http://es-legal-1:9200/_cluster/health?wait_for_status=yellow; do sleep 2; done &&
+        echo "[*] Disabling ILM..." &&
+        curl -u elastic:${ES_PASSWORD} -X POST http://es-legal-1:9200/_ilm/stop &&
+        echo "[*] Blocking write/deletion on core indexes..." &&
+        for idx in civil_court penal_court administrative_court; do
+          curl -u elastic:${ES_PASSWORD} -X PUT http://es-legal-1:9200/$$idx/_settings -H "Content-Type: application/json" \
+            -d "{\"index.blocks.write\": true, \"index.blocks.read_only_allow_delete\": false}"
+        done
+      '
+    networks:
+      - literev
 
 volumes:
   esdata1:
