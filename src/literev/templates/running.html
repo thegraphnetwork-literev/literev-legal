@@ -155,7 +155,11 @@
           {{ project.query }}
         </div>
         <div class="col-2">
-          {{ project.step }}
+          {% if project.step == 'asking-rag' %}
+            Asking
+          {% else %}
+            {{ project.step }}
+          {% endif %}
         </div>
         {% if project.step == "getting_documents" %}
           <div class="col-1">
