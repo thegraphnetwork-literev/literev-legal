@@ -9,6 +9,7 @@ services:
     environment:
       - node.name=es-legal-1
       - cluster.name=docker-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
@@ -54,6 +55,7 @@ services:
     environment:
       - node.name=es-legal-2
       - cluster.name=docker-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
@@ -94,6 +96,7 @@ services:
     environment:
       - node.name=es-legal-3
       - cluster.name=docker-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
