@@ -12,6 +12,8 @@ from literev.models import (
     ClusterElement,
     Document,
     Project,
+    ProjectDocumentRAG,
+    ProjectRAG,
 )
 from literev.tasks import get_shared_projects_ids
 
@@ -245,3 +247,21 @@ def document_id_by_procedure_type(procedure_type):
         )
     except AttributeError:
         return None
+
+
+@register.filter
+def count_valid_answered_documents(project_rag: ProjectRAG) -> int:
+    return (
+        ProjectDocumentRAG.objects.filter(
+            project_rag=project_rag,
+            confidence_score__gt=0,
+        )
+        .exclude(
+            answer__in=[
+                "No content available",
+                "Error generating response",
+                "Réponse non disponible",
+            ]
+        )
+        .count()
+    )
