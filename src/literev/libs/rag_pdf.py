@@ -36,7 +36,6 @@ TMP_DIR = Path("/tmp") / "rago"
 RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
 AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
-RAG_CACHE = CacheFile(target_dir=TMP_DIR / "rag")
 SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
 
 # TODO:update for contenttext instead fo pdf document
@@ -59,14 +58,12 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
     return wrapper
 
 
-def compute_summary_hash(query: str, answers: list[str]) -> str:
-    """Return a stable hash for a summary based on the query and ordered answers."""
-    normalized = {
-        "query": query.strip(),
-        "answers": sorted(a.strip() for a in answers),
-    }
-    key = json.dumps(normalized, ensure_ascii=False, sort_keys=True)
-    return sha256(key.encode("utf-8")).hexdigest()
+def compute_summary_cache_key(query: str, document_ids: list[int]) -> str:
+    """
+    Compute a deterministic hash key for summary caching based on query and document IDs.
+    """
+    base = f"{query.strip()}::{','.join(map(str, sorted(document_ids)))}"
+    return sha256(base.encode("utf-8")).hexdigest()
 
 
 class RAGAnswer(BaseModel):
@@ -336,7 +333,9 @@ class PDFRAG:
             }
             logger.info("No valid answers found. Using default summary.")
         else:
-            cache_key = compute_summary_hash(self.project_rag.query, answers)
+            cache_key = compute_summary_cache_key(
+                self.project_rag.query, self.document_ids
+            )
             cached = SUMMARY_CACHE.load(cache_key)
 
             if cached:
