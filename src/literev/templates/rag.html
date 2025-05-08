@@ -84,31 +84,6 @@
               Question:
               <span id="questionText"></span>
             </h1>
-            {% if project_rag.status %}
-              <div class="text-center mb-3">
-                <span class="badge
-                             {% if project_rag.status == 'completed' %}
-                               bg-success
-                             {% elif project_rag.status == 'failed' %}
-                               bg-danger
-                             {% elif project_rag.status == 'questioning_documents' %}
-                               bg-primary
-                             {% elif project_rag.status == 'generating_scores' %}
-                               bg-info
-                             {% elif project_rag.status == 'generating_summary' %}
-                               bg-secondary
-                             {% elif project_rag.status == 'generating_statistics' %}
-                               bg-warning
-                             {% elif project_rag.status == 'tagging_considerations' %}
-                               bg-dark
-                             {% else %}
-                               bg-light text-dark
-                             {% endif %}
-                             text-uppercase">
-                  Status: {{ project_rag.get_status_display }}
-                </span>
-              </div>
-            {% endif %}
           </div>
         </div>
       </div>
@@ -313,9 +288,10 @@
       </thead>
       <tbody>
         {% for rag in project_rags %}
-          <tr>
+          <tr id="rag-row-{{ rag.id }}">
             <td>
-              <span class="badge
+              <span id="status-{{ rag.id }}"
+                    class="badge text-uppercase small history-status-badge
                            {% if rag.status == 'completed' %}
                              bg-success
                            {% elif rag.status == 'failed' %}
@@ -332,8 +308,7 @@
                              bg-dark
                            {% else %}
                              bg-light text-dark
-                           {% endif %}
-                           text-uppercase small">
+                           {% endif %}">
                 {{ rag.get_status_display }}
               </span>
             </td>
@@ -525,51 +500,40 @@
       const getResponse = await axios.get(urlStatus);
       const ragStatus = getResponse.data.status;
 
-      // Always update query and badge (even during processing)
-      document.getElementById("questionText").textContent = getResponse.data.query;
-
-      const statusBadge = document.querySelector("span.badge.text-uppercase");
-      if (statusBadge) {
-        const status = getResponse.data.status;
-        statusBadge.textContent = `Status: ${getResponse.data.status_display}`;
-
-        statusBadge.className = "badge text-uppercase";  // reset classes
-        switch (status) {
-          case "completed":
-            statusBadge.classList.add("bg-success");
-            break;
-          case "failed":
-            statusBadge.classList.add("bg-danger");
-            break;
-          case "questioning_documents":
-            statusBadge.classList.add("bg-primary");
-            break;
-          case "generating_scores":
-            statusBadge.classList.add("bg-info");
-            break;
-          case "generating_summary":
-            statusBadge.classList.add("bg-secondary");
-            break;
-          case "generating_statistics":
-            statusBadge.classList.add("bg-warning");
-            break;
-          case "tagging_considerations":
-            statusBadge.classList.add("bg-dark");
-            break;
-          default:
-            statusBadge.classList.add("bg-light", "text-dark");
+      // Update question text and header badge
+      const historyRow = document.querySelector(`#rag-row-${getResponse.data.id}`);
+      if (historyRow) {
+        const statusSpan = historyRow.querySelector(".history-status-badge");
+        if (statusSpan) {
+          const displayText = getResponse.data.status_display || 'In progress';
+          statusSpan.textContent = displayText;
+          statusSpan.className = "badge text-uppercase small history-status-badge";
+          // Add color class
+          const classMap = {
+            completed: "bg-success",
+            failed: "bg-danger",
+            questioning_documents: "bg-primary",
+            generating_scores: "bg-info",
+            generating_summary: "bg-secondary",
+            generating_statistics: "bg-warning",
+            tagging_considerations: "bg-dark",
+          };
+          statusSpan.classList.add(classMap[getResponse.data.status] || "bg-light", "text-dark");
         }
       }
 
+      // If completed, load results
       if (ragStatus === "completed") {
-        const documentsResponse = await axios.get(urlDocRagList,
-          { params: { project_rag: getResponse.data.id } }
-        );
-        const generalAns = document.getElementById("general-ans");
+        document.getElementById("questionText").textContent = getResponse.data.query;
+        const documentsResponse = await axios.get(urlDocRagList, {
+          params: { project_rag: getResponse.data.id }
+        });
 
+        const generalAns = document.getElementById("general-ans");
         if (generalAns == null) {
           window.location.reload();
         }
+
         renderResults(documentsResponse.data);
         return;
       }
@@ -579,7 +543,7 @@
           document.getElementById("ask-button").disabled = false;
         }
       } else {
-        show_loading(); // will show spinner during any other step
+        show_loading(); // show spinner during any other step
       }
 
       setTimeout(checkStatus, 1000);

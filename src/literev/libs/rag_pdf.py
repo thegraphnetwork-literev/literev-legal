@@ -200,7 +200,10 @@ class PDFRAG:
         self, max_doc_ans: int | None = None, batch_size: int = 10
     ) -> None:
         """
-        Run the complete RAG pipeline for a set of documents, updating status throughout.
+        Run the complete RAG pipeline for a set of documents.
+
+        This method processes documents using (RAG),
+        which generates answers, and updates the project status.
         """
         logger.info("Starting RAG processing for documents.")
 
