@@ -21,7 +21,7 @@ from rago.augmented import OpenAIAug
 from rago.retrieval import StringRet
 
 from literev.libs.scoring import (
-    assign_faithfulnesswithHHEM_scores,
+    assign_faithfulness_scores,
     sort_documents_by_es_score,
 )
 from literev.models import (
@@ -323,9 +323,7 @@ class PDFRAG:
         self.project_rag.save()
 
         loop = asyncio.get_event_loop()
-        loop.run_until_complete(
-            assign_faithfulnesswithHHEM_scores(self.project_rag)
-        )
+        loop.run_until_complete(assign_faithfulness_scores(self.project_rag))
 
         self.project_rag.status = "generating_summary"
         self.project_rag.save()
