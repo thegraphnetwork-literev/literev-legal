@@ -10,7 +10,6 @@ import tiktoken
 
 from django.conf import settings
 
-<<<<<<< HEAD
 from literev.libs.rag_pdf import PDFRAG
 from literev.models import (
     Cluster,
@@ -22,10 +21,7 @@ from literev.models import (
 )
 
 # Pour mes tests
-from .models import ClusterSummary
-=======
-from literev.models import Cluster, Document
->>>>>>> d6cc19a (Ajout de Ragas, module projet12, et intégration multi-LLM + CSV)
+# from .models import ClusterSummary
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
