@@ -63,7 +63,7 @@ class HactarAug(AugmentedBase):
         url = f"{self.api_base_url}/ollama/api/embed"
         data = {"model": self.model_name, "input": content}
 
-        logger.info("Requesting embeddings from Hactar...")
+        #logger.info("Requesting embeddings from Hactar...")
         response = requests.post(url, headers=self.headers, json=data)
         response.raise_for_status()
         result_json = response.json()
