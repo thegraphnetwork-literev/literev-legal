@@ -8194,7 +8194,11 @@ files = [
 
 [[package]]
 name = "torch"
+<<<<<<< HEAD
 version = "2.7.0+cpu"
+=======
+version = "2.6.0+cpu"
+>>>>>>> 11d3880 (Call Hactar with Open WebUI)
 description = "Tensors and Dynamic neural networks in Python with strong GPU acceleration"
 optional = false
 python-versions = ">=3.9.0"
@@ -9277,4 +9281,4 @@ cffi = ["cffi (>=1.11)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.11"
-content-hash = "7c18cbc82eadd0d381437eae8c222a11c642252c6f021aad70988004266d5438"
+content-hash = "5ee4dd513e72cbabb54e62d7a514532508c33c742baf98a0ee3027bd55af90b1"
