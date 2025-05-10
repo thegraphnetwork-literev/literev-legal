@@ -8194,11 +8194,7 @@ files = [
 
 [[package]]
 name = "torch"
-<<<<<<< HEAD
 version = "2.7.0+cpu"
-=======
-version = "2.6.0+cpu"
->>>>>>> 11d3880 (Call Hactar with Open WebUI)
 description = "Tensors and Dynamic neural networks in Python with strong GPU acceleration"
 optional = false
 python-versions = ">=3.9.0"
