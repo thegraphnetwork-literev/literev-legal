@@ -160,3 +160,6 @@ docs/notebooks/judiciary_data.jsonl
 tmp/
 *.whl
 *.csv
+*~
+.#*
+.~lock.*#
