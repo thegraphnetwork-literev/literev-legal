@@ -56,8 +56,10 @@ class HactarAug(AugmentedBase):
         """
 
         cache_key = sha256("".join(content).encode("utf-8")).hexdigest()
+        logging.info(cache_key)
         cached = self._get_cache(cache_key)
         if cached is not None:
+            logging.info("Got the cache!")
             return cast(EmbeddingType, cached)
 
         url = f"{self.api_base_url}/ollama/api/embed"
@@ -65,6 +67,7 @@ class HactarAug(AugmentedBase):
 
         #logger.info("Requesting embeddings from Hactar...")
         response = requests.post(url, headers=self.headers, json=data)
+        logging.info("Sending POST request to HACTAR's servers...")
         response.raise_for_status()
         result_json = response.json()
 
