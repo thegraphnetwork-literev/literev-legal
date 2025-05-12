@@ -38,15 +38,6 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 logger = logging.getLogger(__name__)
 
-from pathlib import Path
-
-from rago.extensions.cache import CacheFile
-
-TMP_DIR = Path("/tmp") / "rago"
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
-
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-
 
 # TODO: Move this somewhere else
 def split_text_into_chunks(text: str) -> list[str]:
@@ -120,105 +111,6 @@ def get_top_documents_from_cluster(
         )
         logger.error(e)
         return Document.objects.filter(clusterelement__cluster=cluster)[:n]
-
-
-# Available models from hactar.unige.ch
-MODEL_SPECS = {
-    "mistral-small3.1:24b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
-    "qwen2.5:32b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
-    "gemma3:27b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
-    "yi:34b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
-    "phi3:14b": {
-        "context_size": 128000,
-        "encoding": "cl100k_base",
-    },
-}
-
-# TODO: Move this somewhere else
-def split_text_into_chunks(text: str) -> list[str]:
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000, chunk_overlap=200
-    )
-    return splitter.split_text(text)
-
-
-def get_top_documents_from_cluster(
-    cluster: Cluster, n: int = 10
-) -> list[Document]:
-    """
-    Get the n most relevant documents from a cluster based on HDBSCAN probabilities.
-
-    Parameters
-    ----------
-    cluster : Cluster
-        The cluster to analyze
-    n : int, optional
-        Number of documents to return, by default 10
-
-    Returns
-    -------
-    list[Document]
-        List of the n most relevant Document objects
-    """
-    try:
-        # Load saved HDBSCAN scores and document IDs
-        hdbscan_scores = joblib.load(
-            settings.ARTICLE_DATA
-            / f"hdbscan_scores_project_{cluster.project.id}.pkl"
-        )
-        list_id_docs = joblib.load(
-            settings.ARTICLE_DATA / f"id_list_project_{cluster.project.id}.pkl"
-        )
-
-        # Get documents in this cluster
-        cluster_elements = ClusterElement.objects.filter(cluster=cluster)
-        cluster_doc_ids = [elem.document.id for elem in cluster_elements]
-
-        # Get indices of documents in this cluster
-        cluster_indices = [
-            list_id_docs.index(doc_id) for doc_id in cluster_doc_ids
-        ]
-
-        # Get probabilities for documents in this cluster
-        cluster_probs = hdbscan_scores[cluster_indices]
-
-        # Sort by probability and get top n
-        top_indices = np.argsort(cluster_probs)[-n:][::-1]
-        top_doc_ids = [cluster_doc_ids[i] for i in top_indices]
-
-        # Get Document objects
-        top_documents = Document.objects.filter(id__in=top_doc_ids)
-
-        # Sort documents by their probability
-        prob_dict = dict(zip(top_doc_ids, cluster_probs[top_indices]))
-        sorted_documents = sorted(
-            top_documents, key=lambda x: prob_dict[x.id], reverse=True
-        )
-
-        logger.info(
-            f"Found {len(sorted_documents)} relevant documents for cluster {cluster.id}"
-        )
-        return sorted_documents
-
-    except FileNotFoundError as e:
-        logger.error(
-            f"Could not load HDBSCAN data for project {cluster.project.id}"
-        )
-        logger.error(e)
-        return Document.objects.filter(clusterelement__cluster=cluster)[:n]
-
 
 # Available models from hactar.unige.ch
 MODEL_SPECS = {
@@ -522,6 +414,7 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     full_prompt = (
         prompt + "\n".join(prompt_fragments) + "\n" + prompt_constraints
     )
+    
     logger.info(
         f"full prompt ({len(enc.encode(full_prompt))}) : {full_prompt}"
     )

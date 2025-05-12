@@ -11,6 +11,7 @@ services:
       DEBUG: 1
     volumes:
       - ../src/:/opt/services/literev/src/
+      - ../../data:/opt/data
 
   literev-postgres:
     environment:

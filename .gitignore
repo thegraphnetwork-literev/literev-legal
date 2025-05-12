@@ -159,3 +159,7 @@ docs/notebooks/judiciary_data.jsonl
 # temporary data
 tmp/
 *.whl
+*.csv
+*~
+.#*
+.~lock.*#
