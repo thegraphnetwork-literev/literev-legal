@@ -326,18 +326,8 @@ class PDFRAG:
         loop = asyncio.get_event_loop()
         loop.run_until_complete(assign_faithfulness_scores(self.project_rag))
 
-        INVALID_ANSWERS = [
-            "no content available",
-            "réponse non disponible",
-            "error generating response",
-        ]
         self.project_rag.valid_answer_count = (
-            ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag,
-                confidence_score__gt=0,
-            )
-            .exclude(answer__iregex="|".join(INVALID_ANSWERS))
-            .count()
+            self.count_valid_answered_documents(self.project_rag)
         )
 
         self.project_rag.status = "generating_summary"
@@ -774,3 +764,19 @@ class PDFRAG:
             for c in summary_obj.considerations
             if frequencies.get(c.strip(), 0) > 0
         ]
+
+    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+        return (
+            ProjectDocumentRAG.objects.filter(
+                project_rag=project_rag,
+                confidence_score__gt=0,
+            )
+            .exclude(
+                answer__in=[
+                    "No content available",
+                    "Error generating response",
+                    "Réponse non disponible",
+                ]
+            )
+            .count()
+        )
