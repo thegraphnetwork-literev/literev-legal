@@ -214,9 +214,7 @@ class PDFRAG:
         self.project_rag.save()
 
         documents = list(Document.objects.filter(id__in=self.document_ids))
-        self.project_rag.num_documents = len(
-            documents
-        )  # Save total selected docs early
+        self.project_rag.num_documents = len(documents)
 
         if max_doc_ans:
             documents = sort_documents_by_es_score(
@@ -319,7 +317,6 @@ class PDFRAG:
             if stop_processing:
                 break
 
-        # Save valid answer count
         self.project_rag.status = "generating_scores"
         self.project_rag.save()
 
