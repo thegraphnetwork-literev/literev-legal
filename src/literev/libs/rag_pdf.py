@@ -375,11 +375,8 @@ class PDFRAG:
         """Generate a one-sentence summary and considerations, cached using a hash key."""
         logger.info("Generating general summary...")
 
-        valid_rags = [
-            doc
-            for doc in self.get_valid_document_rags()
-            if doc.confidence_score and doc.confidence_score > 0
-        ]
+        valid_rags = valid_rags = self.get_valid_document_rags()
+
         answers = [f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags]
 
         if not answers:
@@ -502,6 +499,7 @@ class PDFRAG:
             return
 
         valid_docs = self.get_valid_document_rags()
+
         if not valid_docs:
             logger.warning("No valid documents available for evaluation.")
             return
@@ -582,18 +580,7 @@ class PDFRAG:
             logger.warning("No summary or considerations available.")
             return
 
-        valid_rags = (
-            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
-            .select_related("document")
-            .exclude(
-                answer__in=(
-                    "no content available.",
-                    "réponse non disponible",
-                    "error generating response.",
-                )
-            )
-            .exclude(confidence_score=0.0)
-        )
+        valid_rags = self.get_valid_document_rags()
 
         tagged_data = {
             rag.document.id: {
@@ -728,15 +715,18 @@ class PDFRAG:
         }
 
     def _fetch_valid_document_answers(self) -> list[str]:
-        """Retrieve valid document answers, excluding placeholders and errors."""
+        """Retrieve valid answers from the selected document_ids."""
         return list(
-            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
+            ProjectDocumentRAG.objects.filter(
+                project_rag=self.project_rag,
+                document_id__in=self.document_ids,
+            )
             .exclude(
-                answer__in=(
+                answer__in=[
                     "No content available.",
                     "Error generating response.",
                     "Réponse non disponible",
-                )
+                ]
             )
             .exclude(confidence_score=0.0)
             .values_list("answer", flat=True)
@@ -744,22 +734,23 @@ class PDFRAG:
 
     def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
         """
-        Retrieve ProjectDocumentRAG objects with non-empty, valid answers.
+        Retrieve valid RAG answers for the current project_rag and selected document_ids.
         """
-        return [
-            doc
-            for doc in ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag
+        return list(
+            ProjectDocumentRAG.objects.filter(
+                project_rag=self.project_rag,
+                document_id__in=self.document_ids,
             )
             .exclude(confidence_score=0.0)
-            .select_related("document")
-            if doc.answer.strip().lower()
-            not in (
-                "no content available.",
-                "réponse non disponible",
-                "error generating response.",
+            .exclude(
+                answer__in=[
+                    "No content available.",
+                    "Error generating response.",
+                    "Réponse non disponible",
+                ]
             )
-        ]
+            .select_related("document")
+        )
 
     def clean_considerations_with_frequencies(self, summary_obj, frequencies):
         return [
@@ -769,9 +760,11 @@ class PDFRAG:
         ]
 
     def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+        """Count valid RAG answers for selected document_ids."""
         return (
             ProjectDocumentRAG.objects.filter(
                 project_rag=project_rag,
+                document_id__in=self.document_ids,
                 confidence_score__gt=0,
             )
             .exclude(
