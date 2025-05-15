@@ -11,6 +11,7 @@ import numpy as np
 import openai
 import requests
 import tiktoken
+import os
 
 from django.conf import settings
 from openai import OpenAI
@@ -25,8 +26,9 @@ from literev.models import (
     Document,
 )
 
-TMP_DIR = Path("/tmp") / "rago"
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
+TMP_DIR = settings.CACHE_DIR / "aug"
+AUG_CACHE = CacheFile(target_dir=TMP_DIR)
+os.makedirs(TMP_DIR, exist_ok=True)
 
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 
@@ -376,7 +378,7 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
                 top_k=5,
-                model_name="mxbai-embed-large:latest",
+                model_name="nomic-embed-text",
                 cache=AUG_CACHE,
             )
         else:

@@ -35,7 +35,10 @@ from literev.models import (
 TMP_DIR = Path("/tmp") / "rago"
 
 RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
+
+LLM_CACHE_DIR = settings.CACHE_DIR / "aug"
+AUG_CACHE = CacheFile(target_dir=LLM_CACHE_DIR)
+
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
 SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
 
@@ -267,7 +270,7 @@ class PDFRAG:
                             augmented=HactarAug(
                                 api_key=settings.HACTAR_API_KEY,
                                 top_k=5,
-                                model_name="mxbai-embed-large:latest",
+                                model_name="nomic-embed-text",
                                 cache=AUG_CACHE,
                             ),
                             generation=HactarGen(

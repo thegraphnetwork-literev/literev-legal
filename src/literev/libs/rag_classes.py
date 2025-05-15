@@ -54,20 +54,17 @@ class HactarAug(AugmentedBase):
         - https://docs.openwebui.com/getting-started/api-endpoints/
         - https://github.com/ollama/ollama/blob/main/docs/api.md#generate-embeddings
         """
-
         cache_key = sha256("".join(content).encode("utf-8")).hexdigest()
-        logging.info(cache_key)
         cached = self._get_cache(cache_key)
         if cached is not None:
-            logging.info("Got the cache!")
+            # logging.info("Got the cache!")
             return cast(EmbeddingType, cached)
 
         url = f"{self.api_base_url}/ollama/api/embed"
         data = {"model": self.model_name, "input": content}
 
-        #logger.info("Requesting embeddings from Hactar...")
         response = requests.post(url, headers=self.headers, json=data)
-        logging.info("Sending POST request to HACTAR's servers...")
+        # logging.info("Sending POST request to HACTAR's servers...")
         response.raise_for_status()
         result_json = response.json()
 
@@ -77,6 +74,8 @@ class HactarAug(AugmentedBase):
         result = np.array(result_json["embeddings"], dtype=np.float32)
         if result.ndim == 1:
             result = result.reshape(1, -1)
+
+        # logging.info(result.shape[1]) --> 768
 
         self._save_cache(cache_key, result)
 
