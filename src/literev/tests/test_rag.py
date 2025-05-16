@@ -483,7 +483,6 @@ def test_document_level_cache(project_factory, document_factory):
 
     document_ids = [document.id]
 
-    # Generate cache key
     cache_key = compute_document_cache_key(
         query=project_rag.query,
         document_id=document.id,
@@ -495,7 +494,6 @@ def test_document_level_cache(project_factory, document_factory):
     rag = PDFRAG(project_rag_id=project_rag.id, document_ids=document_ids)
     rag.run()
 
-    # Assert data was saved to cache
     cached = DOCUMENT_CACHE.load(cache_key)
     assert cached is not None
     assert "citation" in cached

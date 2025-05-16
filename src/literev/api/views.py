@@ -210,14 +210,14 @@ class ProjectRAGbyProjectIdAPIView(APIView):
             )
 
         normalized_query = normalize_query(query)
-        candidate_rags = (
+        matching_rags = (
             ProjectRAG.objects.filter(project=project)
             .annotate(normalized_query_db=Lower(Trim("query")))
             .filter(normalized_query_db=normalized_query)
         )
 
         doc_id_set = set(document_ids)
-        for rag in candidate_rags:
+        for rag in matching_rags:
             existing_doc_ids = set(
                 ProjectDocumentRAG.objects.filter(project_rag=rag).values_list(
                     "document_id", flat=True
@@ -228,7 +228,6 @@ class ProjectRAGbyProjectIdAPIView(APIView):
                 serializer = ProjectRAGSerializer(rag)
                 return Response(serializer.data, status=status.HTTP_200_OK)
 
-        # Else: create a new RAG
         project_rag = ProjectRAG.objects.create(
             query=query.strip(),
             project=project,

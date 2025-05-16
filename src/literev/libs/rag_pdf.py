@@ -37,7 +37,6 @@ TMP_DIR = Path("/tmp") / "rago"
 RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
 AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
-SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
 DOCUMENT_CACHE = CacheFile(target_dir=TMP_DIR / "documents")
 
 # TODO:update for contenttext instead of pdf document
@@ -489,7 +488,7 @@ class PDFRAG:
                     if not summary_only
                     else [],
                 }
-                logger.info("Summary generated and cached.")
+                logger.info("Summary generated.")
             except Exception as e:
                 logger.error(f"Failed to generate summary: {e}")
                 summary_data = {
