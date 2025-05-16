@@ -3,34 +3,31 @@ from __future__ import annotations
 import json
 import logging
 
+from pathlib import Path
 from typing import cast
 
 import joblib
 import numpy as np
-import requests
 import openai
+import requests
 import tiktoken
+import os
 
 from openai import OpenAI
-
-from django.conf import settings
+from rago.augmented import OpenAIAug
+from rago.extensions.cache import CacheFile
 from rago.retrieval import StringRet
 
+from literev.libs.rag_classes import HactarAug
 from literev.models import (
     Cluster,
     ClusterElement,
     Document,
 )
 
-from literev.libs.rag_classes import HactarAug
-from rago.augmented import OpenAIAug
-
-from pathlib import Path
-
-from rago.extensions.cache import CacheFile
-
-TMP_DIR = Path("/tmp") / "rago"
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
+TMP_DIR = settings.CACHE_DIR / "aug"
+AUG_CACHE = CacheFile(target_dir=TMP_DIR)
+os.makedirs(TMP_DIR, exist_ok=True)
 
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 
@@ -146,7 +143,9 @@ MAX_TOKENS_RESPONSE = 250
 current_model = MODEL_SPECS.get(
     LLM_MODEL, {"context_size": 128000, "encoding": "cl100k_base"}
 )
-LLM_MODEL_MAX_TOKENS = current_model["context_size"] if USE_HACTAR_LLM else GPT_MODEL_MAX_TOKENS
+LLM_MODEL_MAX_TOKENS = (
+    current_model["context_size"] if USE_HACTAR_LLM else GPT_MODEL_MAX_TOKENS
+)
 TOKEN_LIMIT = LLM_MODEL_MAX_TOKENS - MAX_TOKENS_RESPONSE - 200
 RELEVANT_K = 10  # Number of relevant documents to consider when asking RAG
 
@@ -217,7 +216,8 @@ def call_model(prompt: str, api_key: str):
         logger.error(f"Failed to decode API response: {e}")
         return ""
 
-def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
+
+def call_model(prompt: str, api_key: str):
     """
     Call chosen LLM model via Open WebUI API endpoints.
 
@@ -248,7 +248,7 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
     'The capital of France is Paris.'
     """
 
-    url = 'https://hactar.unige.ch/api/chat/completions'
+    url = "https://hactar.unige.ch/api/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -282,6 +282,9 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
     except json.JSONDecodeError as e:
         logger.error(f"Failed to decode API response: {e}")
         return ""
+
+    return cast(str, response.choices[0].message.content)
+
 
 def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     """
@@ -330,7 +333,6 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
         "the search in this context. Your response must be only the"
         "query — no explanation, no commentary, nothing else."
     )
-    enc = tiktoken.get_encoding(MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base"))
 
     prompt_template = (
         "Provide a clear and concise general description based on the following "
@@ -361,7 +363,7 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     documents = get_top_documents_from_cluster(cluster, n=doc_num)
 
     # Generate a better RAG query based on the cluster keywords
-    if USE_HACTAR_LLM :
+    if USE_HACTAR_LLM:
         rag_query = call_model(
             retrieval_prompt.format(keywords=cluster.topic),
             settings.HACTAR_API_KEY,
@@ -380,14 +382,14 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
 
         retrieval = StringRet(chunks)
 
-        if USE_HACTAR_LLM : 
+        if USE_HACTAR_LLM:
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
                 top_k=5,
-                model_name="mxbai-embed-large:latest",
+                model_name="nomic-embed-text",
                 cache=AUG_CACHE,
             )
-        else :
+        else:
             augmented = OpenAIAug(
                 api_key=settings.OPENAI_API_KEY,
                 top_k=5,
@@ -414,7 +416,6 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     full_prompt = (
         prompt + "\n".join(prompt_fragments) + "\n" + prompt_constraints
     )
-    
     logger.info(
         f"full prompt ({len(enc.encode(full_prompt))}) : {full_prompt}"
     )
@@ -460,7 +461,7 @@ def nlp_topic_description(
 
     prompt = build_prompt(cluster, USE_HACTAR_LLM)
 
-    if USE_HACTAR_LLM :
+    if USE_HACTAR_LLM:
         return call_model(prompt=prompt, api_key=api_key)
-    else :
+    else:
         return call_chatgpt(prompt, api_key=settings.OPENAI_API_KEY)

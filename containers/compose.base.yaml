@@ -23,6 +23,7 @@ services:
         - MEDIA_ROOT=${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
         - HTTP_PROXY=${http_proxy}
         - HTTPS_PROXY=${https_proxy}
+        - CACHE_DIR=${CACHE_DIR:-/opt/data/literev/cache}
     user: "literev:literev"
 
 
@@ -41,6 +42,7 @@ services:
       - container_data_dir:${CONTAINER_VOLUME_DATA_DIR}
       - static_root:${STATIC_ROOT:-/tmp/literev/static}
       - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
+      - llm_cache:${LITEREV_CACHE_DIR:-/opt/data/literev/cache}
     networks:
       - literev
     healthcheck:
@@ -88,6 +90,7 @@ services:
       - container_data_dir:${CONTAINER_VOLUME_DATA_DIR}
       - static_root:${STATIC_ROOT:-/tmp/literev/static}
       - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
+      - llm_cache:${LITEREV_CACHE_DIR:-/opt/data/literev/cache}
     networks:
       - literev
 
@@ -112,6 +115,7 @@ volumes:
   container_data_dir:
   static_root:
   media_root:
+  llm_cache:
 
 networks:
   literev:

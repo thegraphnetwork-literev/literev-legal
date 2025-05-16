@@ -7,6 +7,7 @@ import json
 import logging
 
 from functools import wraps
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable, Literal, cast
 
@@ -19,8 +20,9 @@ from rago.generation import OpenAIGen
 from rago.augmented import OpenAIAug
 from rago.retrieval import StringRet
 
+from literev.libs.rag_classes import HactarAug, HactarGen
 from literev.libs.scoring import (
-    assign_faithfulnesswithHHEM_scores,
+    assign_faithfulness_scores,
     sort_documents_by_es_score,
 )
 from literev.models import (
@@ -35,14 +37,42 @@ from literev.libs.rag_classes import HactarAug, HactarGen
 TMP_DIR = Path("/tmp") / "rago"
 
 RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
+
+LLM_CACHE_DIR = settings.CACHE_DIR / "aug"
+AUG_CACHE = CacheFile(target_dir=LLM_CACHE_DIR)
+
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
+SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
 
 # TODO:update for contenttext instead of pdf document
 logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
 
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
+
+
+@wraps
+def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
+    cache = RET_CACHE
+
+    def wrapper(text: str) -> list[str]:
+        cached = cache.load(text)
+        if cached is not None:
+            return cast(list[str], cached)
+        result = func(text)
+        cache.save(text, result)
+        return result
+
+    return wrapper
+
+
+def compute_summary_cache_key(query: str, document_ids: list[int]) -> str:
+    """
+    Compute a deterministic hash key for summary caching based on query and document IDs.
+    """
+    base = f"{query.strip()}::{','.join(map(str, sorted(document_ids)))}"
+    return sha256(base.encode("utf-8")).hexdigest()
+
 
 class RAGAnswer(BaseModel):
     """Model for RAG Answers."""
@@ -87,23 +117,30 @@ class QuestionTypeClassification(BaseModel):
     question_type: Literal["open", "closed"]
 
 
-@wraps
-def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
-    cache = RET_CACHE
-
-    def wrapper(text: str) -> list[str]:
-        cached = cache.load(text)
-        if cached is not None:
-            return cast(list[str], cached)
-        result = func(text)
-        cache.save(text, result)
-        return result
-
-    return wrapper
-
-
 class PDFRAG:
-    """Run RAG on documents and generate summaries & statistics."""
+    """
+    Run the complete RAG pipeline for a subset of selected documents.
+
+    This includes:
+    - RAG answer generation
+    - Faithfulness scoring
+    - General summary generation
+    - Answer classification
+    - Consideration tagging
+
+    Parameters
+    ----------
+    max_doc_ans : int or None, optional
+        Maximum number of documents to answer, by default None.
+    batch_size : int, optional
+        Number of documents to process per batch, by default 10.
+
+    Notes
+    -----
+    Only documents from `self.document_ids` are processed.
+    `project_rag.num_documents` reflects total answered documents.
+    `project_rag.valid_answer_count` counts valid and confident responses.
+    """
 
     evaluate_consideration_template_prompt = (
         "You are a legal assistant reviewing a summarized legal answer.\n\n"
@@ -200,7 +237,11 @@ class PDFRAG:
         """
         logger.info("Starting RAG processing for documents.")
 
+        self.project_rag.status = "questioning_documents"
+        self.project_rag.save()
+
         documents = list(Document.objects.filter(id__in=self.document_ids))
+        self.project_rag.num_documents = len(documents)
 
         if max_doc_ans:
             documents = sort_documents_by_es_score(
@@ -224,14 +265,14 @@ class PDFRAG:
                             document, "No content available."
                         )
                         continue
-                    
-                    if USE_HACTAR_LLM :
+
+                    if USE_HACTAR_LLM:
                         rag = Rago(
                             retrieval=StringRet(chunks),
                             augmented=HactarAug(
                                 api_key=settings.HACTAR_API_KEY,
                                 top_k=5,
-                                model_name="mxbai-embed-large:latest",
+                                model_name="nomic-embed-text",
                                 cache=AUG_CACHE,
                             ),
                             generation=HactarGen(
@@ -293,6 +334,7 @@ class PDFRAG:
                     if max_doc_ans and counter >= max_doc_ans:
                         logger.info("Max document answers reached.")
                         stop_processing = True
+
                         break
 
                 except Exception as e:
@@ -306,26 +348,63 @@ class PDFRAG:
             if stop_processing:
                 break
 
+        self.project_rag.num_documents = counter
+
+        self.project_rag.status = "generating_scores"
+        self.project_rag.save()
+
         loop = asyncio.get_event_loop()
-        loop.run_until_complete(
-            assign_faithfulnesswithHHEM_scores(self.project_rag)
+        loop.run_until_complete(assign_faithfulness_scores(self.project_rag))
+
+        self.project_rag.valid_answer_count = (
+            self.count_valid_answered_documents(self.project_rag)
         )
+
+        self.project_rag.status = "generating_summary"
+        self.project_rag.save()
 
         self.question_type = self.check_question_type()
 
         if self.question_type == "closed":
             self.generate_general_summary(summary_only=True)
+
+            self.project_rag.status = "generating_statistics"
+            self.project_rag.save()
+
             self.generate_closed_answer_statistics()
+
         else:
             self.generate_general_summary(summary_only=False)
+
+            self.project_rag.status = "generating_statistics"
+            self.project_rag.save()
+
             self.generate_open_answer_statistics()
+
+            self.project_rag.status = "tagging_considerations"
+            self.project_rag.save()
+
             self.tag_answers_considerations()
 
         self.project_rag.status = "completed"
         self.project_rag.save()
 
     def _create_empty_response(self, document, message: str) -> None:
-        """Create a fallback response for a document when processing fails."""
+        """
+        Create a fallback placeholder response for a document.
+
+        Parameters
+        ----------
+        document : Document
+            Document object for which RAG failed.
+        message : str
+            Fallback answer text to store.
+
+        Notes
+        -----
+        These responses are excluded from summary and statistics.
+        """
+
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
             document=document,
@@ -335,23 +414,23 @@ class PDFRAG:
 
     def generate_general_summary(self, summary_only: bool = False) -> None:
         """
-        Generate a general summary from all document-level RAG answers.
+        Generate a general summary and optional considerations.
 
-        This method combines the answers from all documents and generates a
-        summary using the OpenAI GPT-4o-mini model. The summary is stored in the
-        `ProjectRAG` model.
+        Parameters
+        ----------
+        summary_only : bool, optional
+            If True, exclude considerations from summary.
+
+        Notes
+        -----
+        Uses only valid responses from `self.document_ids`.
+        Caches the result based on the query and documents.
         """
         logger.info("Generating general summary...")
 
-        valid_rags = [
-            doc
-            for doc in self.get_valid_document_rags()
-            if doc.confidence_score is not None and doc.confidence_score > 0.0
-        ]
+        valid_rags = self.get_valid_document_rags()
 
-        answers: list[str] = [
-            f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags
-        ]
+        answers = [f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags]
 
         if not answers:
             summary_data = {
@@ -360,46 +439,64 @@ class PDFRAG:
             }
             logger.info("No valid answers found. Using default summary.")
         else:
-            logger.info(f"Combining {len(answers)} answers for summarization.")
-            try:
-                summary_gen = OpenAIGen(
-                    api_key=self.api_key,
-                    model_name="gpt-4o-mini",
-                    prompt_template=self.summary_template_prompt,
-                    temperature=0,
-                    output_max_length=2048,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
-                    structured_output=SummaryGeneralAnswer,
-                )
+            cache_key = compute_summary_cache_key(
+                self.project_rag.query, self.document_ids
+            )
+            cached = SUMMARY_CACHE.load(cache_key)
 
-                self.summary_obj: SummaryGeneralAnswer = summary_gen.generate(
-                    query=self.project_rag.query,
-                    context=["\n".join(answers)],
-                )
-
-                summary_data = {
-                    "summary": self.summary_obj.summary.strip(),
-                    "considerations": self.summary_obj.considerations
-                    if not summary_only
-                    else [],
-                }
-            except Exception as e:
-                logger.error(f"Failed to generate general summary: {e}")
-                summary_data = {
-                    "summary": "Résumé non disponible",
-                    "considerations": [],
-                }
+            if cached:
+                logger.info("Summary loaded from cache.")
+                summary_data = cached
+                self.summary_obj = SummaryGeneralAnswer(**summary_data)
+            else:
+                try:
+                    summary_gen = OpenAIGen(
+                        api_key=self.api_key,
+                        model_name="gpt-4o-mini",
+                        prompt_template=self.summary_template_prompt,
+                        temperature=0,
+                        output_max_length=2048,
+                        api_params={
+                            "top_p": 0.0,
+                            "frequency_penalty": 0.0,
+                            "presence_penalty": 0.0,
+                        },
+                        structured_output=SummaryGeneralAnswer,
+                    )
+                    self.summary_obj = summary_gen.generate(
+                        query=self.project_rag.query,
+                        context=["\n".join(answers)],
+                    )
+                    summary_data = {
+                        "summary": self.summary_obj.summary.strip(),
+                        "considerations": self.summary_obj.considerations
+                        if not summary_only
+                        else [],
+                    }
+                    SUMMARY_CACHE.save(cache_key, summary_data)
+                    logger.info("Summary generated and cached.")
+                except Exception as e:
+                    logger.error(f"Failed to generate summary: {e}")
+                    summary_data = {
+                        "summary": "Résumé non disponible",
+                        "considerations": [],
+                    }
 
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
-        logger.info(f"Summary saved: {summary_data}")
+
+        logger.info("Completed summary generation.")
 
     def check_question_type(self) -> str:
-        """Classify whether the question is closed (yes/no) or open-ended."""
+        """
+        Determine whether the user query is open or closed.
+
+        Returns
+        -------
+        str
+            Either "open" or "closed", based on LLM classification.
+        """
+
         logger.info("Classifying the question type...")
 
         classification_gen = OpenAIGen(
@@ -418,17 +515,21 @@ class PDFRAG:
 
         result = result_obj.question_type
 
-        logger.info(f"Question classified as: {result}")
+        logger.info("Completed question type classification.")
 
         return result
 
     def generate_closed_answer_statistics(self) -> None:
         """
-        Generate classification statistics for closed-ended questions.
+        Generate classification stats for closed-ended answers.
 
-        This computes counts and percentages of 'oui', 'non', 'peut_etre', and 'mixte' labels,
-        and stores them in the `ProjectRAGStats` model.
+        Notes
+        -----
+        Only valid answers from `self.document_ids` are classified.
+        Categories: 'oui', 'non', 'peut_etre', and 'mixte'.
+        Stores results in ProjectRAGStats.
         """
+
         logger.info("Generating closed-ended statistics...")
 
         answers = self._fetch_valid_document_answers()
@@ -449,11 +550,14 @@ class PDFRAG:
 
     def generate_open_answer_statistics(self) -> None:
         """
-        Generate evaluation statistics for open-ended answers.
+        Evaluate support for considerations across valid RAG answers.
 
-        This method runs evaluation using OpenAI's GPT-4o model for each document
-        answer, and stores the results in the `ProjectRAGStats` model.
+        Notes
+        -----
+        Uses structured output format to detect affirmed considerations.
+        Results include frequencies and supporting document IDs.
         """
+
         logger.info("Generating open-ended answer statistics...")
 
         if (
@@ -464,6 +568,7 @@ class PDFRAG:
             return
 
         valid_docs = self.get_valid_document_rags()
+
         if not valid_docs:
             logger.warning("No valid documents available for evaluation.")
             return
@@ -531,10 +636,14 @@ class PDFRAG:
 
     def tag_answers_considerations(self) -> None:
         """
-        Tag RAG answers with consideration texts and associate procedure types
-        without using faithfulness scores. Simply takes the last three procedure types
-        from documents affirming the consideration.
+        Associate considerations with top procedure types.
+
+        Notes
+        -----
+        Tags up to 3 procedure types from valid affirming documents.
+        Updates `summary_answer` with enriched considerations.
         """
+
         logger.info("Tagging considerations based on affirmed documents...")
 
         if (
@@ -544,18 +653,7 @@ class PDFRAG:
             logger.warning("No summary or considerations available.")
             return
 
-        valid_rags = (
-            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
-            .select_related("document")
-            .exclude(
-                answer__in=(
-                    "no content available.",
-                    "réponse non disponible",
-                    "error generating response.",
-                )
-            )
-            .exclude(confidence_score=0.0)
-        )
+        valid_rags = self.get_valid_document_rags()
 
         tagged_data = {
             rag.document.id: {
@@ -612,12 +710,23 @@ class PDFRAG:
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
 
-        logger.info(f"Tagged considerations: {tagged_considerations}")
+        logger.info("Completed tagging considerations.")
 
     def categorize_closed_answers(self, answers: list[str]) -> list[str]:
         """
-        Classify a list of answers into closed categories using (RAG).
+        Classify answers into closed categories using LLM.
+
+        Parameters
+        ----------
+        answers : list of str
+            Valid answer texts.
+
+        Returns
+        -------
+        list of str
+            Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
+
         logger.info("Classifying answers with LLM and structured output...")
 
         classification_gen = OpenAIGen(
@@ -648,14 +757,27 @@ class PDFRAG:
                 )
                 categories.append("error")  # fallback category
 
+        logger.info("Completed answer classification.")
+
         return categories
 
     def compute_polar_answer_stats(
         self, classified_labels: list[str]
     ) -> dict[str, Any]:
         """
-        Compute count and percentage statistics for classified labels.
+        Compute statistics for closed classification labels.
+
+        Parameters
+        ----------
+        classified_labels : list of str
+            List of labels returned by LLM classification.
+
+        Returns
+        -------
+        dict of str to Any
+            Includes counts, percentages, and total size.
         """
+
         logger.info("Computing statistics...")
 
         error_count = 0
@@ -683,6 +805,8 @@ class PDFRAG:
             for k, v in counts.items()
         }
 
+        logger.info("Completed statistics computation.")
+
         return {
             "counts": counts,
             "percentages": percentages,
@@ -690,15 +814,26 @@ class PDFRAG:
         }
 
     def _fetch_valid_document_answers(self) -> list[str]:
-        """Retrieve valid document answers, excluding placeholders and errors."""
+        """
+        Retrieve valid RAG answers for selected documents.
+
+        Returns
+        -------
+        list of str
+            List of answers excluding errors and zero-confidence cases.
+        """
+
         return list(
-            ProjectDocumentRAG.objects.filter(project_rag=self.project_rag)
+            ProjectDocumentRAG.objects.filter(
+                project_rag=self.project_rag,
+                document_id__in=self.document_ids,
+            )
             .exclude(
-                answer__in=(
+                answer__in=[
                     "No content available.",
                     "Error generating response.",
                     "Réponse non disponible",
-                )
+                ]
             )
             .exclude(confidence_score=0.0)
             .values_list("answer", flat=True)
@@ -706,26 +841,80 @@ class PDFRAG:
 
     def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
         """
-        Retrieve ProjectDocumentRAG objects with non-empty, valid answers.
+        Return valid ProjectDocumentRAG entries from selected documents.
+
+        Returns
+        -------
+        list of ProjectDocumentRAG
+            Entries with confidence > 0 and valid answer content.
         """
-        return [
-            doc
-            for doc in ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag
+
+        return list(
+            ProjectDocumentRAG.objects.filter(
+                project_rag=self.project_rag,
+                document_id__in=self.document_ids,
             )
             .exclude(confidence_score=0.0)
-            .select_related("document")
-            if doc.answer.strip().lower()
-            not in (
-                "no content available.",
-                "réponse non disponible",
-                "error generating response.",
+            .exclude(
+                answer__in=[
+                    "No content available.",
+                    "Error generating response.",
+                    "Réponse non disponible",
+                ]
             )
-        ]
+            .select_related("document")
+        )
 
     def clean_considerations_with_frequencies(self, summary_obj, frequencies):
+        """
+        Filter considerations with non-zero frequency values.
+
+        Parameters
+        ----------
+        summary_obj : SummaryGeneralAnswer
+            The parsed summary object.
+        frequencies : dict
+            Frequency data from RAG statistics.
+
+        Returns
+        -------
+        list of str
+            Considerations with frequency > 0.
+        """
+
         return [
             c
             for c in summary_obj.considerations
             if frequencies.get(c.strip(), 0) > 0
         ]
+
+    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+        """
+        Count valid answered documents within the selected subset.
+
+        Parameters
+        ----------
+        project_rag : ProjectRAG
+            The RAG project to evaluate.
+
+        Returns
+        -------
+        int
+            Count of valid and confident RAG answers.
+        """
+
+        return (
+            ProjectDocumentRAG.objects.filter(
+                project_rag=project_rag,
+                document_id__in=self.document_ids,
+                confidence_score__gt=0,
+            )
+            .exclude(
+                answer__in=[
+                    "No content available",
+                    "Error generating response",
+                    "Réponse non disponible",
+                ]
+            )
+            .count()
+        )
