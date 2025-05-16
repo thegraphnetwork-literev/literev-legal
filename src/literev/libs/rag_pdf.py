@@ -63,21 +63,7 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
 
 
 def compute_document_cache_key(query: str, document_id: int) -> str:
-    """
-    Compute a stable cache key per document, tied to a specific query.
-
-    Parameters
-    ----------
-    query : str
-        The natural language question.
-    document_id : int
-        The document being answered.
-
-    Returns
-    -------
-    str
-        A unique cache key based on query and document.
-    """
+    """Compute a stable cache key per document, tied to a specific query."""
     return sha256(f"{query.strip()}::{document_id}".encode()).hexdigest()
 
 
