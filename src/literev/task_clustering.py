@@ -27,7 +27,7 @@ from literev.libs.projet12 import summarize_and_compare_models_for_cluster
 logger = logging.getLogger(__name__)
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
-
+GENERATE_CSV = settings.GENERATE_CSV
 
 @app.task(bind=True)
 def back_clustering_documents(self, project_id: int):
@@ -212,11 +212,7 @@ def back_clustering_documents(self, project_id: int):
                 pos_y=pos_y,
             )
 
-            # After the clustering is done, we generate the topic description
-            # topic_summary_text = (
-            # nlp_topic_description(cluster) if cluster_num != -1 else ""
-            #     )
-        if cluster_num != -1:
+        if cluster_num != -1 and GENERATE_CSV:
             logger.info(f"Génération et comparaison des résumés pour le cluster ID: {cluster.id}")
             # L'appel à la fonction principale de projet12
             results_from_projet12 = summarize_and_compare_models_for_cluster(
@@ -240,6 +236,14 @@ def back_clustering_documents(self, project_id: int):
                 logger.error(f"Erreur lors du traitement du cluster {cluster.id} par projet12: {results_from_projet12.get('error')}")
                 cluster.summary = "[Erreur lors de la génération du résumé]"
                 cluster.save()
+
+        else:
+            topic_summary_text = (
+            nlp_topic_description(cluster) if cluster_num != -1 else ""
+                )
+                  
+            cluster.summary = topic_summary_text
+            cluster.save()
 
         clusters_in_project = Cluster.objects.filter(project=project)
 
