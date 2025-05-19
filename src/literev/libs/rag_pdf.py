@@ -453,9 +453,7 @@ class PDFRAG:
         """
         logger.info("Generating general summary...")
 
-        valid_rags = self.get_valid_document_rags()
-
-        answers = [f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags]
+        answers = self._fetch_valid_document_answers()
 
         if not answers:
             summary_data = {
@@ -827,58 +825,6 @@ class PDFRAG:
             "total": total,
         }
 
-    def _fetch_valid_document_answers(self) -> list[str]:
-        """
-        Retrieve valid RAG answers for selected documents.
-
-        Returns
-        -------
-        list of str
-            List of answers excluding errors and zero-confidence cases.
-        """
-
-        return list(
-            ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag,
-                document_id__in=self.document_ids,
-            )
-            .exclude(
-                answer__in=[
-                    "No content available.",
-                    "Error generating response.",
-                    "Réponse non disponible",
-                ]
-            )
-            .exclude(confidence_score=0.0)
-            .values_list("answer", flat=True)
-        )
-
-    def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
-        """
-        Return valid ProjectDocumentRAG entries from selected documents.
-
-        Returns
-        -------
-        list of ProjectDocumentRAG
-            Entries with confidence > 0 and valid answer content.
-        """
-
-        return list(
-            ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag,
-                document_id__in=self.document_ids,
-            )
-            .exclude(confidence_score=0.0)
-            .exclude(
-                answer__in=[
-                    "No content available.",
-                    "Error generating response.",
-                    "Réponse non disponible",
-                ]
-            )
-            .select_related("document")
-        )
-
     def clean_considerations_with_frequencies(self, summary_obj, frequencies):
         """
         Filter considerations with non-zero frequency values.
@@ -902,33 +848,53 @@ class PDFRAG:
             if frequencies.get(c.strip(), 0) > 0
         ]
 
-    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+    def _get_base_valid_document_rags_queryset(self):
         """
-        Count valid answered documents within the selected subset.
-
-        Parameters
-        ----------
-        project_rag : ProjectRAG
-            The RAG project to evaluate.
+        Base queryset for valid ProjectDocumentRAG entries associated with this project_rag.
 
         Returns
         -------
-        int
-            Count of valid and confident RAG answers.
+        QuerySet
+            Common queryset with standard filters and exclusions applied.
+        """
+        return ProjectDocumentRAG.objects.filter(
+            project_rag=self.project_rag,
+            document_id__in=self.document_ids,
+            confidence_score__gt=0,
+        ).exclude(
+            answer__in=[
+                "No content available.",
+                "Error generating response.",
+                "Réponse non disponible",
+                "No content available",
+                "Réponse non disponible",
+            ]
+        )
+
+    def _fetch_valid_document_answers(self) -> list[str]:
+        """
+        Retrieve valid RAG answers for selected documents.
         """
 
-        return (
-            ProjectDocumentRAG.objects.filter(
-                project_rag=project_rag,
-                document_id__in=self.document_ids,
-                confidence_score__gt=0,
+        return list(
+            self._get_base_valid_document_rags_queryset().values_list(
+                "answer", flat=True
             )
-            .exclude(
-                answer__in=[
-                    "No content available",
-                    "Error generating response",
-                    "Réponse non disponible",
-                ]
-            )
-            .count()
         )
+
+    def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
+        """
+        Return valid ProjectDocumentRAG entries from selected documents.
+        """
+
+        return list(
+            self._get_base_valid_document_rags_queryset().select_related(
+                "document"
+            )
+        )
+
+    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+        """
+        Count valid answered documents within the selected subset.
+        """
+        return self._get_base_valid_document_rags_queryset().count()
