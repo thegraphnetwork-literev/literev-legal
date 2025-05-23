@@ -1,12 +1,12 @@
-import requests
-import json
 import sys
+
 from datetime import datetime
 
-# === CONFIGURATION ===
+import requests
+
 ES_URL = "http://staging.literev.com:9200"
 SNAPSHOT_REPO = "literev_backup"
-DISCORD_WEBHOOK_URL = ""  # Optional: Add your Discord webhook URL
+DISCORD_WEBHOOK_URL = ""
 
 REQUIRED_INDICES = [
     "civil_court",
@@ -14,7 +14,6 @@ REQUIRED_INDICES = [
     "administrative_court",
 ]
 
-# === FUNCTIONS ===
 
 def check_index_exists(index):
     url = f"{ES_URL}/{index}"
@@ -32,7 +31,9 @@ def get_latest_snapshot():
     if not snapshots:
         raise Exception("No snapshots found!")
 
-    latest = sorted(snapshots, key=lambda x: x["start_time_in_millis"], reverse=True)[0]
+    latest = sorted(
+        snapshots, key=lambda x: x["start_time_in_millis"], reverse=True
+    )[0]
     return latest["snapshot"]
 
 
@@ -56,8 +57,6 @@ def notify_discord(message):
     requests.post(DISCORD_WEBHOOK_URL, json=payload)
 
 
-# === MAIN EXECUTION ===
-
 if __name__ == "__main__":
     try:
         print(f"[{datetime.now()}] Checking indices...")
@@ -75,7 +74,9 @@ if __name__ == "__main__":
             sys.exit(0)
 
         print(f"Missing indices detected: {missing}")
-        notify_discord(f"*Elasticsearch Alert*: Missing indices detected: {', '.join(missing)}. Starting restore...")
+        notify_discord(
+            f"*Elasticsearch Alert*: Missing indices detected: {', '.join(missing)}. Starting restore..."
+        )
 
         latest_snapshot = get_latest_snapshot()
         print(f"Latest snapshot: {latest_snapshot}")
@@ -83,7 +84,9 @@ if __name__ == "__main__":
         result = restore_indices(missing, latest_snapshot)
         print(f"Restore triggered: {result}")
 
-        notify_discord(f"*Restore completed* for indices: {', '.join(missing)} from snapshot `{latest_snapshot}`")
+        notify_discord(
+            f"*Restore completed* for indices: {', '.join(missing)} from snapshot `{latest_snapshot}`"
+        )
 
     except Exception as e:
         error_message = f"*Restore script error:* {e}"
