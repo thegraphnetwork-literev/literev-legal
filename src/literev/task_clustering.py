@@ -15,15 +15,12 @@ from literev.libs.utils import (
     get_study_name,
     update_task_code,
 )
+from literev.libs.local_metrics import prepare_csv_file
 from literev.models import Cluster, ClusterElement, Document, Project
 from literev_core.clustering import cluster_corpuses
 
 import os
-from django.conf import settings # Pour accéder aux configurations Django
-logger = logging.getLogger(__name__) # Assurez-vous que logger est défini
-
-from literev.libs.projet12 import summarize_and_compare_models_for_cluster
-
+from literev.libs.local_metrics import summarize_and_compare_models_for_cluster
 logger = logging.getLogger(__name__)
 
 UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
@@ -40,36 +37,10 @@ def back_clustering_documents(self, project_id: int):
         The ID of the project for which documents are clustered.
     """
     
-    default_data_dir_in_container = '/opt/data/literev'
-    data_dir_in_container = os.environ.get(
-        'CONTAINER_VOLUME_DATA_DIR',
-        getattr(settings, 'CONTAINER_VOLUME_DATA_DIR', default_data_dir_in_container)
-    )
+    # --School_Project--
+    if GENERATE_CSV:
+        summaries_csv_file_path = prepare_csv_file()
 
-    # CSV filename, can also be sourced from settings
-    csv_filename = getattr(settings, 'SUMMARIES_CSV_FILENAME', "cluster_summaries.csv")
-
-    # Full path for the CSV file inside the container
-    summaries_csv_file_path = os.path.join(data_dir_in_container, csv_filename)
-
-    logger.info(f"Summaries CSV file will be generated at (in container): {summaries_csv_file_path}")
-
-    # Ensure the destination directory exists within the container
-    try:
-        # The 'exist_ok=True' argument prevents an error if the directory already exists.
-        os.makedirs(os.path.dirname(summaries_csv_file_path), exist_ok=True)
-    except OSError as e: # Catching OSError which is more specific for file system errors
-        logger.error(f"Could not create directory for CSV file {os.path.dirname(summaries_csv_file_path)}: {e}")
-        # Decide on further error handling if directory creation is critical
-
-    # Delete the old CSV file if it exists to start fresh for this execution
-    if os.path.exists(summaries_csv_file_path):
-        try:
-            os.remove(summaries_csv_file_path)
-            logger.info(f"Old summaries file {summaries_csv_file_path} deleted (in container).")
-        except OSError as e:
-            logger.error(f"Error deleting old file {summaries_csv_file_path}: {e}")
-        
     project = Project.objects.get(id=project_id)
     project.step = "clustering"
     project.save()
@@ -212,38 +183,20 @@ def back_clustering_documents(self, project_id: int):
                 pos_y=pos_y,
             )
 
+        # --School_Project--
         if cluster_num != -1 and GENERATE_CSV:
-            logger.info(f"Génération et comparaison des résumés pour le cluster ID: {cluster.id}")
-            # L'appel à la fonction principale de projet12
-            results_from_projet12 = summarize_and_compare_models_for_cluster(
+            logger.info(f"Start logging pipepline for cluster id : {cluster.id}")
+            _ = summarize_and_compare_models_for_cluster(
                 cluster_id=cluster.id,
                 output_csv_path=summaries_csv_file_path
             )
 
-            if results_from_projet12 and not results_from_projet12.get("error"):
-                selected_summary_text = ""
-                if results_from_projet12.get("detailed_results"):
-                    first_result = results_from_projet12["detailed_results"][0]
-                    selected_summary_text = first_result["summary"]
-                    logger.info(f"Selected summary from the first tested model '{first_result['model_name']}' for cluster {cluster.id}.")
-                else:
-                    selected_summary_text = "[No summary generated]"
-                    logger.warning(f"No detailed results found to select a summary for cluster {cluster.id}.")
-                
-                cluster.summary = selected_summary_text
-                cluster.save()
-            else:
-                logger.error(f"Erreur lors du traitement du cluster {cluster.id} par projet12: {results_from_projet12.get('error')}")
-                cluster.summary = "[Erreur lors de la génération du résumé]"
-                cluster.save()
-
-        else:
-            topic_summary_text = (
+        topic_summary_text = (
             nlp_topic_description(cluster) if cluster_num != -1 else ""
-                )
-                  
-            cluster.summary = topic_summary_text
-            cluster.save()
+        )
+                
+        cluster.summary = topic_summary_text
+        cluster.save()
 
         clusters_in_project = Cluster.objects.filter(project=project)
 

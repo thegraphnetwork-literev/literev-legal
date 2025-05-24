@@ -26,11 +26,14 @@ from literev.models import (
     Document,
 )
 
-TMP_DIR = settings.CACHE_DIR / "aug"
-AUG_CACHE = CacheFile(target_dir=TMP_DIR)
-os.makedirs(TMP_DIR, exist_ok=True)
-
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
+TMP_DIR = Path("/tmp") / "rago"
+
+if USE_HACTAR_LLM:
+    LLM_CACHE_DIR = settings.CACHE_DIR / "aug"
+    AUG_CACHE = CacheFile(target_dir=LLM_CACHE_DIR)
+else:
+    AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
@@ -153,8 +156,7 @@ LLM_MODEL_MAX_TOKENS = (
 TOKEN_LIMIT = LLM_MODEL_MAX_TOKENS - MAX_TOKENS_RESPONSE - 200
 RELEVANT_K = 10  # Number of relevant documents to consider when asking RAG
 
-
-def call_model(prompt: str, api_key: str):
+def call_model(prompt: str, api_key: str, model_name = LLM_MODEL):
     """
     Call chosen LLM model via Open WebUI API endpoints.
 
@@ -220,7 +222,6 @@ def call_model(prompt: str, api_key: str):
         logger.error(f"Failed to decode API response: {e}")
         return ""
 
-
 def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
     """
     Call ChatGPT via the OpenAI Python package.
@@ -277,8 +278,77 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
 
     return cast(str, response.choices[0].message.content)
 
+def retrieve_context(cluster: Cluster, doc_num: int, prompt: str, USE_HACTAR_LLM: bool) -> list:
+    """
+    returns the most relevant chunks of a cluster
+    """
+    retrieval_prompt = (
+        "You are a legal assistant specialized in generating queries for a RAG system."
+        "Your role is to generate a single query in French that will be used to search"
+        "a vector database containing legal documents from the canton of Geneva."
+        "The following keywords represent the topic of a document cluster:\n{keywords}.\n"
+        "Your task is to formulate a RAG query in French that maximizes the relevance of"
+        "the search in this context. Your response must be only the"
+        "query — no explanation, no commentary, nothing else."
+    )
 
-def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
+    enc = tiktoken.get_encoding(
+    MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base")
+    )
+
+    # Get the most relevant documents from the cluster
+    documents = get_top_documents_from_cluster(cluster, n=doc_num)
+
+    # Generate a better RAG query based on the cluster keywords
+    if USE_HACTAR_LLM:
+        rag_query = call_model(
+            retrieval_prompt.format(keywords=cluster.topic),
+            settings.HACTAR_API_KEY,
+        )
+    else:
+        rag_query = call_chatgpt(
+            retrieval_prompt.format(keywords=cluster.topic),
+            settings.OPENAI_API_KEY,
+        )
+
+    context = []
+
+    for i, document in enumerate(documents, start=1):
+        chunks = split_text_into_chunks(document.raw_document_text)
+
+        retrieval = StringRet(chunks)
+
+        if USE_HACTAR_LLM:
+            augmented = HactarAug(
+                api_key=settings.HACTAR_API_KEY,
+                top_k=5,
+                model_name="nomic-embed-text",
+                cache=AUG_CACHE,
+            )
+        else:
+            augmented = OpenAIAug(
+                api_key=settings.OPENAI_API_KEY,
+                top_k=5,
+                model_name="text-embedding-ada-002",
+                cache=AUG_CACHE,
+            )
+
+        # Getting relevant chunks
+        ret_data = retrieval.get(rag_query)
+        document_context = augmented.search(rag_query, ret_data)
+
+        # For now only get the chunk which got the best score
+        context.append(document_context[-1].replace("\n", ""))
+
+        if (len(enc.encode(prompt + "".join(context)))) > TOKEN_LIMIT:
+            logger.warning(
+                "Reached token limit; stopping addition of further documents."
+            )
+            break
+
+    return context
+
+def build_prompt(cluster: Cluster) -> str:
     """
     Build a prompt for summarizing a cluster of law cases.
 
@@ -311,21 +381,6 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     >>> print(prompt)
     """
 
-    prompt_fragments: list[str] = []
-    enc = tiktoken.get_encoding(
-        MODEL_SPECS.get(LLM_MODEL, {}).get("encoding", "cl100k_base")
-    )
-
-    retrieval_prompt = (
-        "You are a legal assistant specialized in generating queries for a RAG system."
-        "Your role is to generate a single query in French that will be used to search"
-        "a vector database containing legal documents from the canton of Geneva."
-        "The following keywords represent the topic of a document cluster:\n{keywords}.\n"
-        "Your task is to formulate a RAG query in French that maximizes the relevance of"
-        "the search in this context. Your response must be only the"
-        "query — no explanation, no commentary, nothing else."
-    )
-
     prompt_template = (
         "Provide a clear and concise general description based on the following "
         "most important keywords: {keywords} from a cluster containing "
@@ -351,69 +406,19 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
     )
 
     doc_num = min(RELEVANT_K, len(cluster_documents))
-    # Get the most relevant documents from the cluster
-    documents = get_top_documents_from_cluster(cluster, n=doc_num)
 
-    # Generate a better RAG query based on the cluster keywords
-    if USE_HACTAR_LLM:
-        rag_query = call_model(
-            retrieval_prompt.format(keywords=cluster.topic),
-            settings.HACTAR_API_KEY,
-        )
-    else:
-        rag_query = call_chatgpt(
-            retrieval_prompt.format(keywords=cluster.topic),
-            settings.OPENAI_API_KEY,
-        )
-
-    logger.info(f"rag_query : {rag_query}")
     prompt = prompt_template.format(keywords=cluster.topic)
 
-    for i, document in enumerate(documents, start=1):
-        chunks = split_text_into_chunks(document.raw_document_text)
+    context = retrieve_context(cluster, doc_num, prompt, USE_HACTAR_LLM)
 
-        retrieval = StringRet(chunks)
-
-        if USE_HACTAR_LLM:
-            augmented = HactarAug(
-                api_key=settings.HACTAR_API_KEY,
-                top_k=5,
-                model_name="nomic-embed-text",
-                cache=AUG_CACHE,
-            )
-        else:
-            augmented = OpenAIAug(
-                api_key=settings.OPENAI_API_KEY,
-                top_k=5,
-                model_name="text-embedding-ada-002",
-                cache=AUG_CACHE,
-            )
-
-        # Getting relevant chunks
-        ret_data = retrieval.get(rag_query)
-        document_context = augmented.search(rag_query, ret_data)
-
-        # For now only get the chunk which got the best score
-        document_context = document_context[-1].replace("\n", "")
-        logger.info(f"document context : {document_context}")
-
-        prompt_fragments.append(f"\ndocument {i} : " + document_context)
-
-        if (len(enc.encode(prompt + "".join(prompt_fragments)))) > TOKEN_LIMIT:
-            logger.warning(
-                "Reached token limit; stopping addition of further documents."
-            )
-            break
+    prompt_context = '\n**Document chunk**:' + '\n**Document chunk**: '.join(context)
 
     full_prompt = (
-        prompt + "\n".join(prompt_fragments) + "\n" + prompt_constraints
-    )
-    logger.info(
-        f"full prompt ({len(enc.encode(full_prompt))}) : {full_prompt}"
+        prompt + prompt_context + "\n" + prompt_constraints
     )
 
+    # logging.info(full_prompt)
     return full_prompt
-
 
 def nlp_topic_description(
     cluster: Cluster, api_key: str = settings.HACTAR_API_KEY
@@ -451,7 +456,7 @@ def nlp_topic_description(
             f"{cluster.topic}."
         )
 
-    prompt = build_prompt(cluster, USE_HACTAR_LLM)
+    prompt = build_prompt(cluster)
 
     if USE_HACTAR_LLM:
         return call_model(prompt=prompt, api_key=api_key)

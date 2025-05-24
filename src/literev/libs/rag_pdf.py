@@ -34,12 +34,15 @@ from literev.models import (
 
 from literev.libs.rag_classes import HactarAug, HactarGen
 
+USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 TMP_DIR = Path("/tmp") / "rago"
-
 RET_CACHE = CacheFile(target_dir=TMP_DIR / "ret")
 
-LLM_CACHE_DIR = settings.CACHE_DIR / "aug"
-AUG_CACHE = CacheFile(target_dir=LLM_CACHE_DIR)
+if USE_HACTAR_LLM:
+    LLM_CACHE_DIR = settings.CACHE_DIR / "aug"
+    AUG_CACHE = CacheFile(target_dir=LLM_CACHE_DIR)
+else:
+    AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
 SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
@@ -47,8 +50,6 @@ SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
 # TODO:update for contenttext instead of pdf document
 logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
-
-USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 
 
 @wraps
@@ -278,6 +279,7 @@ class PDFRAG:
                             generation=HactarGen(
                                 api_key=settings.HACTAR_API_KEY,
                                 model_name="mistral-small3.1:latest",
+                                # model_name="llama3:latest",
                                 prompt_template=self.template_prompt,
                                 temperature=0,
                                 output_max_length=16384,

@@ -101,7 +101,7 @@ class HactarAug(AugmentedBase):
             "top_k": top_k,
         }
 
-        logger.info(f"Confidence : {scores}")
+        # logger.info(f"Confidence : {scores}")
         retrieved_docs = [documents[i] for i in indices if i >= 0]
 
         return retrieved_docs
@@ -181,9 +181,6 @@ class HactarGen(GenerationBase):
                 "format": self.structured_output.model_json_schema(),
             }
 
-            logger.info(
-                f"Requesting chat completion from Hactar... with following prompt : {messages}"
-            )
             response = requests.post(
                 f"{self.api_base_url}/ollama/api/chat",
                 headers=self.headers,
