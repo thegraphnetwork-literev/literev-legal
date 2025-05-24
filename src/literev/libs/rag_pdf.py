@@ -45,7 +45,7 @@ else:
     AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / "gen")
-SUMMARY_CACHE = CacheFile(target_dir=TMP_DIR / "summary")
+DOCUMENT_CACHE = CacheFile(target_dir=TMP_DIR / "documents")
 
 # TODO:update for contenttext instead of pdf document
 logging.basicConfig(level=settings.LOGGING_LEVEL)
@@ -67,12 +67,9 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
     return wrapper
 
 
-def compute_summary_cache_key(query: str, document_ids: list[int]) -> str:
-    """
-    Compute a deterministic hash key for summary caching based on query and document IDs.
-    """
-    base = f"{query.strip()}::{','.join(map(str, sorted(document_ids)))}"
-    return sha256(base.encode("utf-8")).hexdigest()
+def compute_document_cache_key(query: str, document_id: int) -> str:
+    """Compute a stable cache key per document, tied to a specific query."""
+    return sha256(f"{query.strip()}::{document_id}".encode()).hexdigest()
 
 
 class RAGAnswer(BaseModel):
@@ -233,11 +230,10 @@ class PDFRAG:
         """
         Run the complete RAG pipeline for a set of documents.
 
-        This method processes documents using (RAG),
-        which generates answers, and updates the project status.
+        This method processes documents using RAG, generates answers,
+        and updates the project status throughout the pipeline.
         """
         logger.info("Starting RAG processing for documents.")
-
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
 
@@ -252,106 +248,21 @@ class PDFRAG:
         counter = 0
         stop_processing = False
 
-        for batch_start in range(0, len(documents), batch_size):
-            batch = documents[batch_start : batch_start + batch_size]
-
+        for i in range(0, len(documents), batch_size):
+            batch = documents[i : i + batch_size]
             for document in batch:
-                try:
-                    chunks = self.split_text_into_chunks(
-                        document.raw_document_text
-                    )
-
-                    if not chunks:
-                        self._create_empty_response(
-                            document, "No content available."
-                        )
-                        continue
-
-                    if USE_HACTAR_LLM:
-                        rag = Rago(
-                            retrieval=StringRet(chunks),
-                            augmented=HactarAug(
-                                api_key=settings.HACTAR_API_KEY,
-                                top_k=5,
-                                model_name="nomic-embed-text",
-                                cache=AUG_CACHE,
-                            ),
-                            generation=HactarGen(
-                                api_key=settings.HACTAR_API_KEY,
-                                model_name="mistral-small3.1:latest",
-                                # model_name="llama3:latest",
-                                prompt_template=self.template_prompt,
-                                temperature=0,
-                                output_max_length=16384,
-                                api_params={
-                                    "top_p": 0.0,
-                                    "frequency_penalty": 0.0,
-                                    "presence_penalty": 0.0,
-                                },
-                                structured_output=RAGAnswer,
-                                cache=GEN_CACHE,
-                            ),
-                        )
-                    else:
-                        rag = Rago(
-                            retrieval=StringRet(chunks),
-                            augmented=OpenAIAug(
-                                api_key=self.api_key,
-                                top_k=5,
-                                model_name="text-embedding-ada-002",
-                                cache=AUG_CACHE,
-                            ),
-                            generation=OpenAIGen(
-                                api_key=self.api_key,
-                                model_name="gpt-4o-mini",
-                                prompt_template=self.template_prompt,
-                                temperature=0,
-                                output_max_length=16384,
-                                api_params={
-                                    "top_p": 0.0,
-                                    "frequency_penalty": 0.0,
-                                    "presence_penalty": 0.0,
-                                },
-                                structured_output=RAGAnswer,
-                                cache=GEN_CACHE,
-                            ),
-                        )
-
-                    result = rag.prompt(self.project_rag.query)
-                    citation_context = rag.logs.get("augmented", {}).get(
-                        "result", []
-                    )
-
-                    ProjectDocumentRAG.objects.create(
-                        project_rag=self.project_rag,
-                        document=document,
-                        citation=result.highlight.strip(),
-                        answer=result.answer.strip(),
-                        citation_context=citation_context,
-                    )
-
-                    if "réponse non disponible" not in result.answer.lower():
-                        counter += 1
-
+                success = self._process_document(document)
+                if success:
+                    counter += 1
                     if max_doc_ans and counter >= max_doc_ans:
                         logger.info("Max document answers reached.")
                         stop_processing = True
-
                         break
-
-                except Exception as e:
-                    logger.error(
-                        f"Error processing document {document.id}: {e}"
-                    )
-                    self._create_empty_response(
-                        document, "Error generating response."
-                    )
 
             if stop_processing:
                 break
 
         self.project_rag.num_documents = counter
-
         self.project_rag.status = "generating_scores"
         self.project_rag.save()
 
@@ -361,35 +272,147 @@ class PDFRAG:
         self.project_rag.valid_answer_count = (
             self.count_valid_answered_documents(self.project_rag)
         )
-
         self.project_rag.status = "generating_summary"
         self.project_rag.save()
 
         self.question_type = self.check_question_type()
 
+        self.project_rag.status = "generating_statistics"
+        self.project_rag.save()
+
         if self.question_type == "closed":
             self.generate_general_summary(summary_only=True)
-
             self.project_rag.status = "generating_statistics"
             self.project_rag.save()
-
             self.generate_closed_answer_statistics()
-
         else:
             self.generate_general_summary(summary_only=False)
-
             self.project_rag.status = "generating_statistics"
             self.project_rag.save()
-
             self.generate_open_answer_statistics()
-
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
-
             self.tag_answers_considerations()
-
         self.project_rag.status = "completed"
         self.project_rag.save()
+
+    def _process_document(self, document: Document) -> bool:
+        try:
+            cache_key = compute_document_cache_key(
+                self.project_rag.query, document.id
+            )
+            cached_result = DOCUMENT_CACHE.load(cache_key)
+
+            if cached_result:
+                logger.info(
+                    f"[RAG] Loaded cached result for doc #{document.id}"
+                )
+                ProjectDocumentRAG.objects.create(
+                    project_rag=self.project_rag,
+                    document=document,
+                    citation=cached_result["citation"],
+                    answer=cached_result["answer"],
+                    citation_context=cached_result.get("citation_context", []),
+                )
+                return (
+                    "réponse non disponible"
+                    not in cached_result["answer"].lower()
+                )
+
+        except Exception as e:
+            logger.warning(
+                f"[RAG] Failed to load cache for doc #{document.id}: {e}"
+            )
+
+        try:
+            chunks = self.split_text_into_chunks(document.raw_document_text)
+            if not chunks:
+                self._create_empty_response(document, "No content available.")
+                return False
+
+            rag = self._get_rag_instance(chunks)
+            result = rag.prompt(self.project_rag.query)
+
+            citation = result.highlight.strip()
+            answer = result.answer.strip()
+            citation_context = rag.logs.get("augmented", {}).get("result", [])
+
+            ProjectDocumentRAG.objects.create(
+                project_rag=self.project_rag,
+                document=document,
+                citation=citation,
+                answer=answer,
+                citation_context=citation_context,
+            )
+
+            DOCUMENT_CACHE.save(
+                cache_key,
+                {
+                    "citation": citation,
+                    "answer": answer,
+                    "citation_context": citation_context,
+                },
+            )
+            logger.info(f"[RAG] Saved result to cache for doc #{document.id}")
+
+            return "réponse non disponible" not in answer.lower()
+
+        except Exception as e:
+            logger.error(
+                f"[RAG] Error generating result for doc #{document.id}: {e}"
+            )
+            self._create_empty_response(document, "Error generating response.")
+            return False
+
+    def _get_rag_instance(self, chunks: list[str]):
+        if settings.USE_HACTAR_LLM:
+            return Rago(
+                retrieval=StringRet(chunks),
+                augmented=HactarAug(
+                    api_key=settings.HACTAR_API_KEY,
+                    top_k=5,
+                    model_name="mxbai-embed-large:latest",
+                    cache=AUG_CACHE,
+                ),
+                generation=HactarGen(
+                    api_key=settings.HACTAR_API_KEY,
+                    model_name="mistral-small3.1:latest",
+                    prompt_template=self.template_prompt,
+                    temperature=0,
+                    output_max_length=16384,
+                    api_params={
+                        "top_p": 0.0,
+                        "frequency_penalty": 0.0,
+                        "presence_penalty": 0.0,
+                    },
+                    structured_output=RAGAnswer,
+                    cache=GEN_CACHE,
+                ),
+            )
+        else:
+            return Rago(
+                retrieval=StringRet(chunks),
+                augmented=OpenAIAug(
+                    api_key=self.api_key,
+                    top_k=5,
+                    model_name="text-embedding-ada-002",
+                    cache=AUG_CACHE,
+                ),
+                generation=OpenAIGen(
+                    api_key=self.api_key,
+                    model_name="gpt-4o-mini",
+                    prompt_template=self.template_prompt,
+                    temperature=0,
+                    output_max_length=16384,
+                    api_params={
+                        "top_p": 0.0,
+                        "frequency_penalty": 0.0,
+                        "presence_penalty": 0.0,
+                    },
+                    structured_output=RAGAnswer,
+                    cache=GEN_CACHE,
+                ),
+            )
 
     def _create_empty_response(self, document, message: str) -> None:
         """
@@ -430,9 +453,7 @@ class PDFRAG:
         """
         logger.info("Generating general summary...")
 
-        valid_rags = self.get_valid_document_rags()
-
-        answers = [f"- {doc_rag.answer.strip()}" for doc_rag in valid_rags]
+        answers = self._fetch_valid_document_answers()
 
         if not answers:
             summary_data = {
@@ -441,48 +462,37 @@ class PDFRAG:
             }
             logger.info("No valid answers found. Using default summary.")
         else:
-            cache_key = compute_summary_cache_key(
-                self.project_rag.query, self.document_ids
-            )
-            cached = SUMMARY_CACHE.load(cache_key)
-
-            if cached:
-                logger.info("Summary loaded from cache.")
-                summary_data = cached
-                self.summary_obj = SummaryGeneralAnswer(**summary_data)
-            else:
-                try:
-                    summary_gen = OpenAIGen(
-                        api_key=self.api_key,
-                        model_name="gpt-4o-mini",
-                        prompt_template=self.summary_template_prompt,
-                        temperature=0,
-                        output_max_length=2048,
-                        api_params={
-                            "top_p": 0.0,
-                            "frequency_penalty": 0.0,
-                            "presence_penalty": 0.0,
-                        },
-                        structured_output=SummaryGeneralAnswer,
-                    )
-                    self.summary_obj = summary_gen.generate(
-                        query=self.project_rag.query,
-                        context=["\n".join(answers)],
-                    )
-                    summary_data = {
-                        "summary": self.summary_obj.summary.strip(),
-                        "considerations": self.summary_obj.considerations
-                        if not summary_only
-                        else [],
-                    }
-                    SUMMARY_CACHE.save(cache_key, summary_data)
-                    logger.info("Summary generated and cached.")
-                except Exception as e:
-                    logger.error(f"Failed to generate summary: {e}")
-                    summary_data = {
-                        "summary": "Résumé non disponible",
-                        "considerations": [],
-                    }
+            try:
+                summary_gen = OpenAIGen(
+                    api_key=self.api_key,
+                    model_name="gpt-4o-mini",
+                    prompt_template=self.summary_template_prompt,
+                    temperature=0,
+                    output_max_length=2048,
+                    api_params={
+                        "top_p": 0.0,
+                        "frequency_penalty": 0.0,
+                        "presence_penalty": 0.0,
+                    },
+                    structured_output=SummaryGeneralAnswer,
+                )
+                self.summary_obj = summary_gen.generate(
+                    query=self.project_rag.query,
+                    context=["\n".join(answers)],
+                )
+                summary_data = {
+                    "summary": self.summary_obj.summary.strip(),
+                    "considerations": self.summary_obj.considerations
+                    if not summary_only
+                    else [],
+                }
+                logger.info("Summary generated.")
+            except Exception as e:
+                logger.error(f"Failed to generate summary: {e}")
+                summary_data = {
+                    "summary": "Résumé non disponible",
+                    "considerations": [],
+                }
 
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
@@ -815,58 +825,6 @@ class PDFRAG:
             "total": total,
         }
 
-    def _fetch_valid_document_answers(self) -> list[str]:
-        """
-        Retrieve valid RAG answers for selected documents.
-
-        Returns
-        -------
-        list of str
-            List of answers excluding errors and zero-confidence cases.
-        """
-
-        return list(
-            ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag,
-                document_id__in=self.document_ids,
-            )
-            .exclude(
-                answer__in=[
-                    "No content available.",
-                    "Error generating response.",
-                    "Réponse non disponible",
-                ]
-            )
-            .exclude(confidence_score=0.0)
-            .values_list("answer", flat=True)
-        )
-
-    def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
-        """
-        Return valid ProjectDocumentRAG entries from selected documents.
-
-        Returns
-        -------
-        list of ProjectDocumentRAG
-            Entries with confidence > 0 and valid answer content.
-        """
-
-        return list(
-            ProjectDocumentRAG.objects.filter(
-                project_rag=self.project_rag,
-                document_id__in=self.document_ids,
-            )
-            .exclude(confidence_score=0.0)
-            .exclude(
-                answer__in=[
-                    "No content available.",
-                    "Error generating response.",
-                    "Réponse non disponible",
-                ]
-            )
-            .select_related("document")
-        )
-
     def clean_considerations_with_frequencies(self, summary_obj, frequencies):
         """
         Filter considerations with non-zero frequency values.
@@ -890,33 +848,53 @@ class PDFRAG:
             if frequencies.get(c.strip(), 0) > 0
         ]
 
-    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+    def _get_base_valid_document_rags_queryset(self):
         """
-        Count valid answered documents within the selected subset.
-
-        Parameters
-        ----------
-        project_rag : ProjectRAG
-            The RAG project to evaluate.
+        Base queryset for valid ProjectDocumentRAG entries associated with this project_rag.
 
         Returns
         -------
-        int
-            Count of valid and confident RAG answers.
+        QuerySet
+            Common queryset with standard filters and exclusions applied.
+        """
+        return ProjectDocumentRAG.objects.filter(
+            project_rag=self.project_rag,
+            document_id__in=self.document_ids,
+            confidence_score__gt=0,
+        ).exclude(
+            answer__in=[
+                "No content available.",
+                "Error generating response.",
+                "Réponse non disponible",
+                "No content available",
+                "Réponse non disponible",
+            ]
+        )
+
+    def _fetch_valid_document_answers(self) -> list[str]:
+        """
+        Retrieve valid RAG answers for selected documents.
         """
 
-        return (
-            ProjectDocumentRAG.objects.filter(
-                project_rag=project_rag,
-                document_id__in=self.document_ids,
-                confidence_score__gt=0,
+        return list(
+            self._get_base_valid_document_rags_queryset().values_list(
+                "answer", flat=True
             )
-            .exclude(
-                answer__in=[
-                    "No content available",
-                    "Error generating response",
-                    "Réponse non disponible",
-                ]
-            )
-            .count()
         )
+
+    def get_valid_document_rags(self) -> list[ProjectDocumentRAG]:
+        """
+        Return valid ProjectDocumentRAG entries from selected documents.
+        """
+
+        return list(
+            self._get_base_valid_document_rags_queryset().select_related(
+                "document"
+            )
+        )
+
+    def count_valid_answered_documents(self, project_rag: ProjectRAG) -> int:
+        """
+        Count valid answered documents within the selected subset.
+        """
+        return self._get_base_valid_document_rags_queryset().count()
