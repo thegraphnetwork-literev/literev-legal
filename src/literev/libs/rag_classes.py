@@ -19,6 +19,8 @@ from typeguard import typechecked
 
 logger = logging.getLogger(__name__)
 
+HACTAR_VERIFY_SSL = settings.HACTAR_VERIFY_SSL
+
 
 class HactarConnectionHelper:
     def check_hactar_api_connection(
@@ -56,7 +58,7 @@ class HactarAug(HactarConnectionHelper, AugmentedBase):
         self.check_hactar_api_connection(
             self.api_base_url,
             self.headers,
-            verify_ssl=settings.HACTAR_VERIFY_SSL,
+            verify_ssl=HACTAR_VERIFY_SSL,
         )
 
     def get_embedding(self, content: list[str]) -> EmbeddingType:
@@ -148,7 +150,7 @@ class HactarGen(HactarConnectionHelper, GenerationBase):
         self.check_hactar_api_connection(
             self.api_base_url,
             self.headers,
-            verify_ssl=settings.HACTAR_VERIFY_SSL,
+            verify_ssl=HACTAR_VERIFY_SSL,
         )
 
     def generate(self, query: str, context: list[str]) -> str | BaseModel:
