@@ -65,8 +65,6 @@ jobs:
           export HOST_GID=$(id -g)
           sudo mkdir -p /home/ci/actions-runner/_work/literev-legal/literev-legal/
           sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
-          sudo mkdir -p /opt/data/literev
-          sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
           sudo mkdir -p  /tmp/literev/
           sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev
 
@@ -109,11 +107,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: self-hosted setup
+      - name: Self-hosted setup
         run: |
           export HOST_UID=$(id -u)
           export HOST_GID=$(id -g)
-          sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+          sudo chown -R "${HOST_UID}:${HOST_GID}" /home/ci/actions-runner/_work/literev-legal/literev-legal/
+
+          BASE_DIR=/tmp/literev
+
+          # Create directories
+          for dir in articles plot pkl static; do
+            sudo mkdir -p "${BASE_DIR}/${dir}"
+          done
+
+          sudo mkdir -p /opt/data/literev
+          sudo chown -R "${HOST_UID}:${HOST_GID}" "${BASE_DIR}" /opt/data/literev
 
       - name: Install Operating System dependencies
         run: |
@@ -149,10 +157,9 @@ jobs:
       - name: Install dependencies
         run: poetry install
 
-      - name: Clean-up and Setup
+      - name: Clean-up
         run: |
           makim clean.all
-          makim containers.host-setup
 
       - name: Remove old database
         run: sugar compose down --options --volumes || true
@@ -300,10 +307,8 @@ jobs:
           export HOST_UID=$(id -u)
           export HOST_GID=$(id -g)
           sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
-          sudo mkdir -p /opt/data/literev
-          sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
-          sudo mkdir -p /tmp/literev/backup
-          sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev/backup
+          sudo mkdir -p /opt/data/literev /tmp/literev
+          sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev /tmp/literev
 
       - uses: actions/checkout@v3
 
@@ -332,11 +337,6 @@ jobs:
 
       - name: Install dependencies
         run: poetry install
-
-      - name: Create volumes
-        run: |
-          mkdir -p ${CONTAINER_VOLUME_DATA_DIR}
-          mkdir -p ${POSTGRES_HOST_BACKUP}
 
       - name: Clean-up and Setup
         run: |
