@@ -538,21 +538,16 @@ class PDFRAG:
 
         logger.debug("Classifying the question type...")
 
-        classification_gen = OpenAIGen(
-            api_key=self.api_key,
-            model_name="gpt-4o-mini",
+        question_type_gen = self._get_rag_generator(
             prompt_template=self.prompt_check_question_type,
-            temperature=0,
-            output_max_length=64,
-            cache=GEN_CACHE,
             structured_output=QuestionTypeClassification,
         )
 
-        result_obj = classification_gen.generate(
+        question_type_obj = question_type_gen.generate(
             query="", context=[self.project_rag.query]
         )
 
-        result = result_obj.question_type
+        result = question_type_obj.question_type
 
         logger.debug("Completed question type classification.")
 
@@ -636,13 +631,15 @@ class PDFRAG:
                     output_max_length=1024,
                 )
 
-                evaluation = consideration_gen.generate(
+                consideration_obj = consideration_gen.generate(
                     query=self.project_rag.query,
                     context=[context_block],
                 )
 
                 for idx, cons_text in enumerate(considerations):
-                    if getattr(evaluation, f"argument_{idx + 1}", False):
+                    if getattr(
+                        consideration_obj, f"argument_{idx + 1}", False
+                    ):
                         results[cons_text] += 1
                         docs_affirmed[cons_text].add(doc_rag.document.id)
 
@@ -760,7 +757,7 @@ class PDFRAG:
 
         logger.debug("Classifying answers with LLM and structured output...")
 
-        classification_gen = self._get_rag_generator(
+        closed_answer_gen = self._get_rag_generator(
             prompt_template=self.classification_template_prompt,
             structured_output=ClosedAnswerClassification,
             output_max_length=64,
@@ -769,13 +766,11 @@ class PDFRAG:
 
         for answer in answers:
             try:
-                classification_obj: ClosedAnswerClassification = (
-                    classification_gen.generate(
-                        query=self.project_rag.query, context=[answer]
-                    )
+                closed_answer_obj = closed_answer_gen.generate(
+                    query=self.project_rag.query, context=[answer]
                 )
 
-                label = classification_obj.category
+                label = closed_answer_obj.category
                 categories.append(label)
             except Exception as e:
                 logger.error(
