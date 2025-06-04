@@ -302,7 +302,7 @@ class PDFRAG:
             cached_result = DOCUMENT_CACHE.load(cache_key)
 
             if cached_result:
-                logger.info(
+                logger.debug(
                     f"[RAG] Loaded cached result for doc #{document.id}"
                 )
                 ProjectDocumentRAG.objects.create(
@@ -363,7 +363,7 @@ class PDFRAG:
                     "citation_context": citation_context,
                 },
             )
-            logger.info(f"[RAG] Saved result to cache for doc #{document.id}")
+            logger.debug(f"[RAG] Saved result to cache for doc #{document.id}")
 
         except Exception as e:
             logger.error(
@@ -422,32 +422,38 @@ class PDFRAG:
                 ),
             )
 
-    def _get_rag_generator(self):
+    def _get_rag_generator(
+        self,
+        prompt_template: str,
+        structured_output: type[BaseModel],
+        output_max_length: int = 2048,
+        model_name: str | None = None,
+    ) -> HactarGen | OpenAIGen:
         """
-        Returns the LLM generator for the general summary, using either Hactar or OpenAI.
+        Returns an LLM generator (OpenAI or Hactar) for the given prompt and output schema.
         """
         common_params = dict(
-            prompt_template=self.summary_template_prompt,
+            prompt_template=prompt_template,
             temperature=0,
-            output_max_length=2048,
+            output_max_length=output_max_length,
             api_params={
                 "top_p": 0.0,
                 "frequency_penalty": 0.0,
                 "presence_penalty": 0.0,
             },
-            structured_output=SummaryGeneralAnswer,
+            structured_output=structured_output,
         )
 
         if settings.USE_HACTAR_LLM:
             return HactarGen(
                 api_key=settings.HACTAR_API_KEY,
-                model_name="mistral-small3.1:latest",
+                model_name=model_name or "mistral-small3.1:latest",
                 **common_params,  # type: ignore
             )
         else:
             return OpenAIGen(
                 api_key=self.api_key,
-                model_name="gpt-4o-mini",
+                model_name=model_name or "gpt-4o-mini",
                 **common_params,  # type: ignore
             )
 
@@ -491,7 +497,10 @@ class PDFRAG:
             }
         else:
             try:
-                summary_gen = self._get_rag_generator()
+                summary_gen = self._get_rag_generator(
+                    prompt_template=self.summary_template_prompt,
+                    structured_output=SummaryGeneralAnswer,
+                )
 
                 self.summary_obj = summary_gen.generate(
                     query=self.project_rag.query,
@@ -527,7 +536,7 @@ class PDFRAG:
             Either "open" or "closed", based on LLM classification.
         """
 
-        logger.info("Classifying the question type...")
+        logger.debug("Classifying the question type...")
 
         classification_gen = OpenAIGen(
             api_key=self.api_key,
@@ -539,13 +548,13 @@ class PDFRAG:
             structured_output=QuestionTypeClassification,
         )
 
-        result_obj: QuestionTypeClassification = classification_gen.generate(
+        result_obj = classification_gen.generate(
             query="", context=[self.project_rag.query]
         )
 
         result = result_obj.question_type
 
-        logger.info("Completed question type classification.")
+        logger.debug("Completed question type classification.")
 
         return result
 
@@ -621,21 +630,13 @@ class PDFRAG:
                     f"Considerations:\n{arguments_block}"
                 )
 
-                prompt = OpenAIGen(
-                    api_key=self.api_key,
-                    model_name="gpt-4o-mini",
+                consideration_gen = self._get_rag_generator(
                     prompt_template=self.evaluate_consideration_template_prompt,
-                    temperature=0,
-                    output_max_length=1024,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
                     structured_output=EvaluationModel,
+                    output_max_length=1024,
                 )
 
-                evaluation = prompt.generate(
+                evaluation = consideration_gen.generate(
                     query=self.project_rag.query,
                     context=[context_block],
                 )
@@ -740,7 +741,7 @@ class PDFRAG:
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
 
-        logger.info("Completed tagging considerations.")
+        logger.debug("Completed tagging considerations.")
 
     def categorize_closed_answers(self, answers: list[str]) -> list[str]:
         """
@@ -757,18 +758,13 @@ class PDFRAG:
             Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
 
-        logger.info("Classifying answers with LLM and structured output...")
+        logger.debug("Classifying answers with LLM and structured output...")
 
-        classification_gen = OpenAIGen(
-            api_key=self.api_key,
-            model_name="gpt-4o-mini",
+        classification_gen = self._get_rag_generator(
             prompt_template=self.classification_template_prompt,
-            temperature=0,
-            output_max_length=64,
-            cache=GEN_CACHE,
             structured_output=ClosedAnswerClassification,
+            output_max_length=64,
         )
-
         categories = []
 
         for answer in answers:
@@ -787,7 +783,7 @@ class PDFRAG:
                 )
                 categories.append("error")  # fallback category
 
-        logger.info("Completed answer classification.")
+        logger.debug("Completed answer classification.")
 
         return categories
 
@@ -808,7 +804,7 @@ class PDFRAG:
             Includes counts, percentages, and total size.
         """
 
-        logger.info("Computing statistics...")
+        logger.debug("Computing statistics...")
 
         error_count = 0
         total = len(classified_labels)
@@ -835,7 +831,7 @@ class PDFRAG:
             for k, v in counts.items()
         }
 
-        logger.info("Completed statistics computation.")
+        logger.debug("Completed statistics computation.")
 
         return {
             "counts": counts,
