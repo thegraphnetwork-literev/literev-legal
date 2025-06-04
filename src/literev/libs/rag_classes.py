@@ -41,7 +41,7 @@ class HactarAug(AugmentedBase):
         # Test connection
         try:
             response = requests.get(
-                f"{self.api_base_url}/models", headers=self.headers
+                f"{self.api_base_url}/api/models", headers=self.headers, verify=False
             )
             response.raise_for_status()
         except requests.exceptions.RequestException as e:
@@ -62,7 +62,7 @@ class HactarAug(AugmentedBase):
         url = f"{self.api_base_url}/ollama/api/embed"
         data = {"model": self.model_name, "input": content}
 
-        response = requests.post(url, headers=self.headers, json=data)
+        response = requests.post(url, headers=self.headers, json=data, verify=False)
         # logging.info("Sending POST request to HACTAR's servers...")
         response.raise_for_status()
         result_json = response.json()
@@ -132,7 +132,7 @@ class HactarGen(GenerationBase):
         # Test connection
         try:
             response = requests.get(
-                f"{self.api_base_url}/models", headers=self.headers
+                f"{self.api_base_url}/api/models", headers=self.headers, verify=False
             )
             response.raise_for_status()
         except requests.exceptions.RequestException as e:
@@ -185,6 +185,7 @@ class HactarGen(GenerationBase):
                 f"{self.api_base_url}/ollama/api/chat",
                 headers=self.headers,
                 json=model_params,
+                verify=False
             )
             response.raise_for_status()
             result = response.json()
@@ -231,6 +232,7 @@ class HactarGen(GenerationBase):
                 f"{self.api_base_url}/ollama/api/chat",
                 headers=self.headers,
                 json=model_params,
+                verify=False
             )
             response.raise_for_status()
             result = response.json()
@@ -248,6 +250,7 @@ class HactarGen(GenerationBase):
             f"{self.api_base_url}/ollama/api/chat",
             headers=self.headers,
             json=model_params,
+            verify=False
         )
         response.raise_for_status()
         result = response.json()

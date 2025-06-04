@@ -16,7 +16,9 @@ from ragas import evaluate as ragas_evaluate
 from ragas.metrics import (
     faithfulness,
     answer_relevancy,
+    context_precision,
 )
+from ragas.dataset_schema import SingleTurnSample
 from datasets import Dataset
 
 from literev.models import Cluster, Document
@@ -77,6 +79,7 @@ class SummaryData:
         self.peak_memory_mb: Optional[float] = None
         self.ragas_faithfulness: Optional[float] = None
         self.ragas_answer_relevancy: Optional[float] = None
+        self.ragas_context_precision: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -92,6 +95,7 @@ class SummaryData:
             "readability_score": self.readability_score,
             "ragas_faithfulness": self.ragas_faithfulness,
             "ragas_answer_relevancy": self.ragas_answer_relevancy,
+            "ragas_context_precision": self.ragas_context_precision,
         }
 
 #-----------------HELPER_FUNCTIONS-----------------#
@@ -307,8 +311,14 @@ def build_prompt_for_cluster_summary_internal(
 def calculate_ragas_eval_metrics(
         question_prompt: str, summary_text: str, contexts_list: List[str]
         ) -> Dict[str, Optional[float]]:
+    """
+    Uses Ragas metrics given the prompt, contexts and generated summary.
     
-    scores = { "faithfulness": None, "answer_relevancy": None }
+    References:
+    https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/
+    """
+    
+    scores = {"faithfulness": None, "answer_relevancy": None, "context_precision": None}
     if not summary_text or not question_prompt:
         logger.warning("RAGAS Metrics: summary_text or question_prompt is empty." \
                     " Returning None for all scores.")
@@ -316,19 +326,23 @@ def calculate_ragas_eval_metrics(
  
     dataset_contexts = [contexts_list if contexts_list else [""]]
     try:
+        reference = " ".join(contexts_list) if contexts_list else ""
+        
         dataset_dict = {
             "question": [question_prompt],
             "answer": [summary_text],
             "contexts": dataset_contexts,
+            "reference": [reference]
         }
         dataset = Dataset.from_dict(dataset_dict)
-        metrics_to_run = [faithfulness, answer_relevancy]
+        metrics_to_run = [faithfulness, answer_relevancy, context_precision]
         results = ragas_evaluate(dataset, metrics=metrics_to_run)
 
         logger.info(f"RAGAS evaluation results: {results}")
 
         scores["faithfulness"] = round(results["faithfulness"][0], 4) if results["faithfulness"] is not None else None
         scores["answer_relevancy"] = round(results["answer_relevancy"][0], 4) if results["answer_relevancy"] is not None else None
+        scores["context_precision"] = round(results["context_precision"][0], 4) if results["context_precision"] is not None else None
 
     except Exception as e:
         logger.error(f"RAGAS Metrics calculation failed. Error type: {type(e)}, Error: {e}")
@@ -359,10 +373,33 @@ def prepare_csv_file() -> str:
             logger.error(f"Error deleting old file {summaries_csv_file_path}: {e}")
     return summaries_csv_file_path
 
+def save_summaries_to_csv(summary_data_list: List[SummaryData], output_csv_path: str):
+    if not summary_data_list: logger.info("No summary data to save."); return
+    try:
+        os.makedirs(os.path.dirname(output_csv_path), exist_ok=True)
+        file_exists = os.path.isfile(output_csv_path)
+        with open(output_csv_path, mode='a', newline='', encoding='utf-8') as csvfile:
+            fieldnames = [
+                "cluster_id", "model_name", "cluster_topic", "prompt_strategy", "prompt_text", 
+                "summary", "length", "execution_time_sec", "peak_memory_mb", 
+                "readability_score", "ragas_faithfulness", "ragas_answer_relevancy",
+                "ragas_context_precision"
+            ]
+            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+            if not file_exists: writer.writeheader()
+            for summary_obj in summary_data_list: writer.writerow(summary_obj.to_dict())
+
+        logger.info(f"{len(summary_data_list)} summary/summaries saved to {output_csv_path}")
+
+    except Exception as e: logger.error(f"Unexpected error saving to CSV {output_csv_path}: {e}")
+
 #-------------------MAIN_FUNCTIONS-------------------#
 
 @measure_performance
 def generate_summary_with_model(cluster: Cluster, model_name: str, prompt_strategy: str) -> SummaryData:
+    """
+    Calls `model_name` with specified `prompt_strategy` to generate the summmary of `cluster`.
+    """
     prompt_text = ""
     contexts = []
     enc = get_tokenizer_for_model(model_name)
@@ -412,9 +449,11 @@ def generate_summary_with_model(cluster: Cluster, model_name: str, prompt_strate
         )
         summary_obj.ragas_faithfulness = ragas_scores["faithfulness"]
         summary_obj.ragas_answer_relevancy = ragas_scores["answer_relevancy"]
+        summary_obj.ragas_context_precision = ragas_scores["context_precision"]
     else:
         summary_obj.ragas_faithfulness = None
         summary_obj.ragas_answer_relevancy = None
+        summary_obj.ragas_context_precision = None
         
     return summary_obj
 
@@ -422,6 +461,9 @@ def generate_and_evaluate_summaries(
         cluster: Cluster,
         models_to_test: List[str]
     ) -> List[SummaryData]:
+    """
+    Loop through all the selected models and prompt strategies and generate summaries
+    """
     summary_objects: List[SummaryData] = []
     prompt_strategies = ["internal", "external"]
 
@@ -436,25 +478,6 @@ def generate_and_evaluate_summaries(
                 summary_obj.readability_score = None
             summary_objects.append(summary_obj)
     return summary_objects
-
-def save_summaries_to_csv(summary_data_list: List[SummaryData], output_csv_path: str):
-    if not summary_data_list: logger.info("No summary data to save."); return
-    try:
-        os.makedirs(os.path.dirname(output_csv_path), exist_ok=True)
-        file_exists = os.path.isfile(output_csv_path)
-        with open(output_csv_path, mode='a', newline='', encoding='utf-8') as csvfile:
-            fieldnames = [
-                "cluster_id", "model_name", "cluster_topic", "prompt_strategy", "prompt_text", 
-                "summary", "length", "execution_time_sec", "peak_memory_mb", 
-                "readability_score", "ragas_faithfulness", "ragas_answer_relevancy"
-            ]
-            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-            if not file_exists: writer.writeheader()
-            for summary_obj in summary_data_list: writer.writerow(summary_obj.to_dict())
-
-        logger.info(f"{len(summary_data_list)} summary/summaries saved to {output_csv_path}")
-
-    except Exception as e: logger.error(f"Unexpected error saving to CSV {output_csv_path}: {e}")
 
 def summarize_and_compare_models_for_cluster(
         cluster_id: int,

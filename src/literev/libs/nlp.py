@@ -26,6 +26,11 @@ from literev.models import (
     Document,
 )
 
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+logger = logging.getLogger(__name__)
+openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
+
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 TMP_DIR = Path("/tmp") / "rago"
 
@@ -35,20 +40,12 @@ if USE_HACTAR_LLM:
 else:
     AUG_CACHE = CacheFile(target_dir=TMP_DIR / "aug")
 
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-
-logger = logging.getLogger(__name__)
-
-openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
-
-
 # TODO: Move this somewhere else
 def split_text_into_chunks(text: str) -> list[str]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=1000, chunk_overlap=200
     )
     return splitter.split_text(text)
-
 
 def get_top_documents_from_cluster(
     cluster: Cluster, n: int = 10
@@ -78,31 +75,22 @@ def get_top_documents_from_cluster(
             settings.ARTICLE_DATA / f"id_list_project_{cluster.project.id}.pkl"
         )
 
-        # Get documents in this cluster
         cluster_elements = ClusterElement.objects.filter(cluster=cluster)
         cluster_doc_ids = [elem.document.id for elem in cluster_elements]
 
-        # Get indices of documents in this cluster
         cluster_indices = [
             list_id_docs.index(doc_id) for doc_id in cluster_doc_ids
         ]
 
-        # Get probabilities for documents in this cluster
         cluster_probs = hdbscan_scores[cluster_indices]
-
-        # Sort by probability and get top n
         top_indices = np.argsort(cluster_probs)[-n:][::-1]
         top_doc_ids = [cluster_doc_ids[i] for i in top_indices]
 
-        # Get Document objects
         top_documents = Document.objects.filter(id__in=top_doc_ids)
-
-        # Sort documents by their probability
         prob_dict = dict(zip(top_doc_ids, cluster_probs[top_indices]))
         sorted_documents = sorted(
             top_documents, key=lambda x: prob_dict[x.id], reverse=True
         )
-
         logger.info(
             f"Found {len(sorted_documents)} relevant documents for cluster {cluster.id}"
         )
@@ -146,7 +134,6 @@ GPT_MODEL_MAX_TOKENS = 128000
 LLM_MODEL = "mistral-small3.1:24b"
 MAX_TOKENS_RESPONSE = 250
 
-# Get model specs with fallback values
 current_model = MODEL_SPECS.get(
     LLM_MODEL, {"context_size": 128000, "encoding": "cl100k_base"}
 )
@@ -205,7 +192,7 @@ def call_model(prompt: str, api_key: str, model_name = LLM_MODEL):
     }
 
     try:
-        response = requests.post(url, headers=headers, json=data)
+        response = requests.post(url, headers=headers, json=data, verify=False)
         response.raise_for_status()
         result = response.json()
 
@@ -280,7 +267,7 @@ def call_chatgpt(prompt: str, api_key: str = settings.OPENAI_API_KEY) -> str:
 
 def retrieve_context(cluster: Cluster, doc_num: int, prompt: str, USE_HACTAR_LLM: bool) -> list:
     """
-    returns the most relevant chunks of a cluster
+    returns a list of the most relevant chunks of a cluster
     """
     retrieval_prompt = (
         "You are a legal assistant specialized in generating queries for a RAG system."
@@ -313,7 +300,7 @@ def retrieve_context(cluster: Cluster, doc_num: int, prompt: str, USE_HACTAR_LLM
 
     context = []
 
-    for i, document in enumerate(documents, start=1):
+    for document in documents:
         chunks = split_text_into_chunks(document.raw_document_text)
 
         retrieval = StringRet(chunks)
@@ -337,7 +324,7 @@ def retrieve_context(cluster: Cluster, doc_num: int, prompt: str, USE_HACTAR_LLM
         ret_data = retrieval.get(rag_query)
         document_context = augmented.search(rag_query, ret_data)
 
-        # For now only get the chunk which got the best score
+        #! For now only get the chunk which got the best score
         context.append(document_context[-1].replace("\n", ""))
 
         if (len(enc.encode(prompt + "".join(context)))) > TOKEN_LIMIT:
@@ -411,7 +398,8 @@ def build_prompt(cluster: Cluster) -> str:
 
     context = retrieve_context(cluster, doc_num, prompt, USE_HACTAR_LLM)
 
-    prompt_context = '\n**Document chunk**:' + '\n**Document chunk**: '.join(context)
+    # This can be improved
+    prompt_context = '**Document chunk **:' + f'\n**Document chunk **: '.join(context)
 
     full_prompt = (
         prompt + prompt_context + "\n" + prompt_constraints

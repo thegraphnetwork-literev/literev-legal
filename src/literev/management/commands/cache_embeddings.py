@@ -1,13 +1,10 @@
 import logging
-import pickle
-import faiss
 import os
 from pathlib import Path
 from typing import List, Dict, Any, Tuple, cast
 import numpy as np
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 import tiktoken
-from datetime import datetime
 import concurrent.futures
 
 from rago.extensions.cache import CacheFile
@@ -16,8 +13,6 @@ from literev.libs.rag_classes import HactarAug
 from literev.libs.collectors import ElasticSearchCollector
 from django.conf import settings
 from django.core.management.base import BaseCommand
-
-from literev.libs.rag_pdf import PDFRAG
 
 from tqdm.auto import tqdm # progress bar
 import time
@@ -40,7 +35,6 @@ MAX_WORKERS = 5
 TMP_DIR = settings.CACHE_DIR / "aug"
 AUG_CACHE = CacheFile(target_dir=TMP_DIR)
 os.makedirs(TMP_DIR, exist_ok=True)
-
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -98,8 +92,8 @@ def process_document_worker(doc: Any, embedder_instance: HactarAug) -> Tuple[str
         chunks = split_text_into_chunks(doc.document_text)
 
         if not chunks:
-             logging.warning(f"Document {doc_id} resulted in zero chunks after splitting.")
-             return doc_id, True, "Processed (no chunks)", 0, 0
+            logging.warning(f"Document {doc_id} resulted in zero chunks after splitting.")
+            return doc_id, True, "Processed (no chunks)", 0, 0
 
         num_tokens = count_tokens(''.join(chunks))
         get_embeddings_with_retry(embedder_instance, chunks)
@@ -138,6 +132,9 @@ def _process_documents_with_threadpool(documents: list, embedder: HactarAug, max
 
 def _handle_future(future, original_doc_id: str, 
                     failed_docs_info: list, pbar) -> tuple:
+    """
+    Handles a completed future object
+    """
     try:
         doc_id, success, message, num_chunks, num_tokens = future.result()
         if not success:
@@ -184,7 +181,7 @@ def _log_results(duration: float, total_docs: int,
 
 
 class Command(BaseCommand):
-    help = "Generate and cache FAISS index for document embeddings"
+    help = "Generate and cache all document embeddings for a specified chamber"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -203,7 +200,6 @@ class Command(BaseCommand):
         )
     
     def handle(self, *args, **options):
-        
         index_name = options["index_name"]
         if index_name not in CHAMBERS_NAME :
             logging.error(f"index_name must be one of the following : {str(CHAMBERS_NAME)}")
@@ -241,5 +237,5 @@ class Command(BaseCommand):
             )
 
         except Exception as e:
-            logging.error(f"An critical error occurred during the process: {e}", exc_info=True)
+            logging.error(f"A critical error occurred during the process: {e}", exc_info=True)
             raise
