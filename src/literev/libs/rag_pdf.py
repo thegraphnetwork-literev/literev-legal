@@ -229,29 +229,35 @@ class PDFRAG:
         This method processes documents using RAG, generates answers,
         and updates the project status throughout the pipeline.
         """
-        logger.info("Starting RAG processing for documents.")
-        self.project_rag.status = "questioning_documents"
-        self.project_rag.save()
+        logger.debug("Starting RAG processing for documents.")
 
-        documents = list(Document.objects.filter(id__in=self.document_ids))
-        self.project_rag.num_documents = len(documents)
+        queryset = Document.objects.filter(id__in=self.document_ids).order_by(
+            "id"
+        )
 
         if max_doc_ans:
-            documents = sort_documents_by_es_score(
-                self.project_rag.project, documents
+            queryset = sort_documents_by_es_score(
+                self.project_rag.project, queryset
             )
+
+        self.project_rag.num_documents = len(self.document_ids)
+
+        self.project_rag.status = "questioning_documents"
+        self.project_rag.save()
 
         counter = 0
         stop_processing = False
 
-        for i in range(0, len(documents), batch_size):
-            batch = documents[i : i + batch_size]
+        queryset_count = queryset.count()
+
+        for batch_start in range(0, queryset_count, batch_size):
+            batch = queryset[batch_start : batch_start + batch_size]
             for document in batch:
                 success = self._process_document(document)
                 if success:
                     counter += 1
                     if max_doc_ans and counter >= max_doc_ans:
-                        logger.info("Max document answers reached.")
+                        logger.debug("Max document answers reached.")
                         stop_processing = True
                         break
 
@@ -271,9 +277,6 @@ class PDFRAG:
         self.project_rag.save()
 
         self.question_type = self.check_question_type()
-
-        self.project_rag.status = "generating_statistics"
-        self.project_rag.save()
 
         if self.question_type == "closed":
             self.generate_general_summary(summary_only=True)
@@ -476,12 +479,12 @@ class PDFRAG:
         Generate a general summary and optional considerations.
         Uses only valid responses from `self.document_ids`.
         """
-        logger.info("Generating general summary...")
+        logger.debug("Generating general summary...")
 
         answers = self._fetch_valid_document_answers()
 
         if not answers:
-            logger.info("No valid answers found. Using default summary.")
+            logger.debug("No valid answers found. Using default summary.")
             summary_data = {
                 "summary": "Résumé non disponible",
                 "considerations": [],
@@ -502,7 +505,7 @@ class PDFRAG:
                         else []
                     ),
                 }
-                logger.info("Summary generated.")
+                logger.debug("Summary generated.")
             except Exception as e:
                 logger.error(f"Failed to generate summary: {e}")
                 summary_data = {
@@ -512,7 +515,7 @@ class PDFRAG:
 
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
-        logger.info("Completed summary generation.")
+        logger.debug("Completed summary generation.")
 
     def check_question_type(self) -> str:
         """
