@@ -419,6 +419,35 @@ class PDFRAG:
                 ),
             )
 
+    def _get_rag_generator(self):
+        """
+        Returns the LLM generator for the general summary, using either Hactar or OpenAI.
+        """
+        common_params = dict(
+            prompt_template=self.summary_template_prompt,
+            temperature=0,
+            output_max_length=2048,
+            api_params={
+                "top_p": 0.0,
+                "frequency_penalty": 0.0,
+                "presence_penalty": 0.0,
+            },
+            structured_output=SummaryGeneralAnswer,
+        )
+
+        if settings.USE_HACTAR_LLM:
+            return HactarGen(
+                api_key=settings.HACTAR_API_KEY,
+                model_name="mistral-small3.1:latest",
+                **common_params,  # type: ignore
+            )
+        else:
+            return OpenAIGen(
+                api_key=self.api_key,
+                model_name="gpt-4o-mini",
+                **common_params,  # type: ignore
+            )
+
     def _create_empty_response(self, document, message: str) -> None:
         """
         Create a fallback placeholder response for a document.
@@ -445,51 +474,33 @@ class PDFRAG:
     def generate_general_summary(self, summary_only: bool = False) -> None:
         """
         Generate a general summary and optional considerations.
-
-        Parameters
-        ----------
-        summary_only : bool, optional
-            If True, exclude considerations from summary.
-
-        Notes
-        -----
         Uses only valid responses from `self.document_ids`.
-        Caches the result based on the query and documents.
         """
         logger.info("Generating general summary...")
 
         answers = self._fetch_valid_document_answers()
 
         if not answers:
+            logger.info("No valid answers found. Using default summary.")
             summary_data = {
                 "summary": "Résumé non disponible",
                 "considerations": [],
             }
-            logger.info("No valid answers found. Using default summary.")
         else:
             try:
-                summary_gen = OpenAIGen(
-                    api_key=self.api_key,
-                    model_name="gpt-4o-mini",
-                    prompt_template=self.summary_template_prompt,
-                    temperature=0,
-                    output_max_length=2048,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
-                    structured_output=SummaryGeneralAnswer,
-                )
+                summary_gen = self._get_rag_generator()
+
                 self.summary_obj = summary_gen.generate(
                     query=self.project_rag.query,
-                    context=["\n".join(answers)],
+                    context=answers,  # keep as list[str] for chunk-aware processing
                 )
                 summary_data = {
                     "summary": self.summary_obj.summary.strip(),
-                    "considerations": self.summary_obj.considerations
-                    if not summary_only
-                    else [],
+                    "considerations": (
+                        self.summary_obj.considerations
+                        if not summary_only
+                        else []
+                    ),
                 }
                 logger.info("Summary generated.")
             except Exception as e:
@@ -501,7 +512,6 @@ class PDFRAG:
 
         self.project_rag.summary_answer = json.dumps(summary_data)
         self.project_rag.save()
-
         logger.info("Completed summary generation.")
 
     def check_question_type(self) -> str:
