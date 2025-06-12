@@ -258,7 +258,6 @@ class PDFRAG:
             if stop_processing:
                 break
 
-        self.project_rag.num_documents = counter
         self.project_rag.status = "generating_scores"
         self.project_rag.save()
 
