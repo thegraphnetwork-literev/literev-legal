@@ -479,7 +479,7 @@ class PDFRAG:
         if self.use_hactar_llm:
             return HactarGen(
                 api_key=self.hactar_api_key,
-                model_name=model_name or "mistral-small3.1:latest",
+                model_name=model_name or "mistral-small3.1:24b",
                 **common_params,  # type: ignore
             )
         else:
