@@ -36,12 +36,10 @@ logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
 
 
-USE_HACTAR_LLM = settings.USE_HACTAR_LLM
+USE_HACTAR_LLM: bool = getattr(settings, "USE_HACTAR_LLM", False)
 
 TMP_DIR = Path("/tmp") / "rago"
-
 MODULE_NAME = "hactar" if USE_HACTAR_LLM else "openai"
-
 RET_CACHE = CacheFile(target_dir=TMP_DIR / f"ret_{MODULE_NAME}")
 AUG_CACHE = CacheFile(target_dir=TMP_DIR / f"aug_{MODULE_NAME}")
 GEN_CACHE = CacheFile(target_dir=TMP_DIR / f"gen_{MODULE_NAME}")
@@ -136,19 +134,28 @@ class PDFRAG:
     `project_rag.valid_answer_count` counts valid and confident responses.
     """
 
-    evaluate_consideration_template_prompt = (
-        "You are a legal assistant reviewing a summarized legal answer.\n\n"
-        "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
-        "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
-        "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
-        "{context}\n\n"
-        "**Return Format:**\n"
-        "argument_1: true\n"
-        "argument_2: false\n"
-        "... and so on."
+    document_answering_system_prompt = (
+        "You are a factual legal assistant. "
+        "Always answer in French based solely on the provided context. "
+        "If you are absolutely certain the context has no relevant information, "
+        'return exactly the string "Réponse non disponible".'
     )
 
-    summary_template_prompt = (
+    document_answering_user_prompt = (
+        'Question: "{query}"\n\n'
+        "Context:\n{context}\n\n"
+        "Please respond in JSON format with two fields:\n"
+        "{{\n"
+        '  "answer": "<your concise answer here>",\n'
+        '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+        "}}\n\n"
+        "Rules:\n"
+        "- Do not infer or imagine details.\n"
+        "- Do not include information that is not explicitly stated in the context.\n"
+        "- The highlight must fully justify the answer.\n"
+    )
+
+    general_summary_prompt = (
         "Based on ALL of the given answers extracted from the documents, "
         "write a concise and coherent summary as a single sentence, in French. "
         "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
@@ -166,20 +173,26 @@ class PDFRAG:
         "{context}"
     )
 
-    template_prompt = (
-        "Based on the given context, answer the following question: `{query}`. "
-        "If no relevant information is found in the context, return exactly: `Réponse non disponible`. "
-        "Otherwise, provide a single, concise answer in French that is directly supported by the context.\n\n"
-        "In addition to the answer, extract and return the portion of the context — approximately 5 consecutive sentences — "
-        "from which the answer was derived. This highlight **must** explicitly contain all elements of the answer.\n\n"
-        "**Important:**\n"
-        "- Do not infer or imagine details.\n"
-        "- Do not include information that is not explicitly stated in the context.\n"
-        "- The highlight must fully justify the answer.\n\n"
-        "Context:\n`{context}`"
+    question_type_classification_prompt = (
+        "You are a legal expert. Given the following query, classify it as either:\n"
+        "- 'closed' if it requires a yes/no (polar) given answer\n"
+        "- 'open' otherwise.\n\n"
+        "Query:\n{context}"
     )
 
-    classification_template_prompt = (
+    evaluate_consideration_prompt = (
+        "You are a legal assistant reviewing a summarized legal answer.\n\n"
+        "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
+        "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
+        "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
+        "{context}\n\n"
+        "**Return Format:**\n"
+        "argument_1: true\n"
+        "argument_2: false\n"
+        "... and so on."
+    )
+
+    polar_question_classification_prompt = (
         "You are a legal assistant. Classify the given answer to a closed-ended question "
         "into one of the following categories:\n\n"
         "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
@@ -192,16 +205,11 @@ class PDFRAG:
         "Given Answer: {context}"
     )
 
-    prompt_check_question_type = (
-        "You are a legal expert. Given the following query, classify it as either:\n"
-        "- 'closed' if it requires a yes/no (polar) given answer\n"
-        "- 'open' otherwise.\n\n"
-        "Query:\n{context}"
-    )
-
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
         """Initialize PDFRAG with project_rag_id and document_ids."""
-        self.api_key: str = getattr(settings, "OPENAI_API_KEY", "")
+        self.use_hactar_llm = USE_HACTAR_LLM
+        self.openai_api_key: str = getattr(settings, "OPENAI_API_KEY", "")
+        self.hactar_api_key: str = getattr(settings, "HACTAR_API_KEY", "")
 
         self.project_rag: ProjectRAG = ProjectRAG.objects.get(
             id=project_rag_id
@@ -221,7 +229,9 @@ class PDFRAG:
         return splitter.split_text(text)
 
     def run(
-        self, max_doc_ans: int | None = None, batch_size: int = 10
+        self,
+        max_doc_ans: int | None = None,
+        batch_size: int = 10,
     ) -> None:
         """
         Run the complete RAG pipeline for a set of documents.
@@ -389,54 +399,60 @@ class PDFRAG:
             return False
 
     def _get_rag_instance(self, chunks: list[str]):
-        if settings.USE_HACTAR_LLM:
-            return Rago(
-                retrieval=StringRet(chunks),
-                augmented=HactarAug(
-                    api_key=settings.HACTAR_API_KEY,
-                    top_k=5,
-                    model_name="mxbai-embed-large:latest",
-                    cache=AUG_CACHE,
-                ),
-                generation=HactarGen(
-                    api_key=settings.HACTAR_API_KEY,
-                    model_name="mistral-small3.1:latest",
-                    prompt_template=self.template_prompt,
-                    temperature=0,
-                    output_max_length=16384,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
-                    structured_output=RAGAnswer,
-                    cache=GEN_CACHE,
-                ),
+        RETRIEVAL = StringRet(chunks)
+        aug_cache = AUG_CACHE
+        gen_cache = GEN_CACHE
+
+        if self.use_hactar_llm:
+            gen = HactarGen(
+                api_key=self.hactar_api_key,
+                model_name="mistral-small3.1:24b",
+                system_message=self.document_answering_system_prompt,
+                prompt_template=self.document_answering_user_prompt,
+                temperature=0.0,
+                output_max_length=16384,
+                api_params={
+                    "top_p": 0.0,
+                    "frequency_penalty": 0.0,
+                    "presence_penalty": 0.0,
+                },
+                structured_output=RAGAnswer,
+                cache=gen_cache,
+            )
+            aug = HactarAug(
+                api_key=self.hactar_api_key,
+                top_k=5,
+                model_name="mxbai-embed-large:latest",
+                cache=aug_cache,
             )
         else:
-            return Rago(
-                retrieval=StringRet(chunks),
-                augmented=OpenAIAug(
-                    api_key=self.api_key,
-                    top_k=5,
-                    model_name="text-embedding-ada-002",
-                    cache=AUG_CACHE,
-                ),
-                generation=OpenAIGen(
-                    api_key=self.api_key,
-                    model_name="gpt-4o-mini",
-                    prompt_template=self.template_prompt,
-                    temperature=0,
-                    output_max_length=16384,
-                    api_params={
-                        "top_p": 0.0,
-                        "frequency_penalty": 0.0,
-                        "presence_penalty": 0.0,
-                    },
-                    structured_output=RAGAnswer,
-                    cache=GEN_CACHE,
-                ),
+            gen = OpenAIGen(
+                api_key=self.openai_api_key,
+                model_name="gpt-4o-mini",
+                system_message=self.document_answering_system_prompt,
+                prompt_template=self.document_answering_user_prompt,
+                temperature=0.0,
+                output_max_length=16384,
+                api_params={
+                    "top_p": 0.0,
+                    "frequency_penalty": 0.0,
+                    "presence_penalty": 0.0,
+                },
+                structured_output=RAGAnswer,
+                cache=gen_cache,
             )
+            aug = OpenAIAug(
+                api_key=self.openai_api_key,
+                top_k=5,
+                model_name="text-embedding-ada-002",
+                cache=aug_cache,
+            )
+
+        return Rago(
+            retrieval=RETRIEVAL,
+            augmented=aug,
+            generation=gen,
+        )
 
     def _get_rag_generator(
         self,
@@ -460,15 +476,15 @@ class PDFRAG:
             structured_output=structured_output,
         )
 
-        if settings.USE_HACTAR_LLM:
+        if self.use_hactar_llm:
             return HactarGen(
-                api_key=settings.HACTAR_API_KEY,
+                api_key=self.hactar_api_key,
                 model_name=model_name or "mistral-small3.1:latest",
                 **common_params,  # type: ignore
             )
         else:
             return OpenAIGen(
-                api_key=self.api_key,
+                api_key=self.openai_api_key,
                 model_name=model_name or "gpt-4o-mini",
                 **common_params,  # type: ignore
             )
@@ -514,7 +530,7 @@ class PDFRAG:
         else:
             try:
                 summary_gen = self._get_rag_generator(
-                    prompt_template=self.summary_template_prompt,
+                    prompt_template=self.general_summary_prompt,
                     structured_output=SummaryGeneralAnswer,
                 )
 
@@ -555,7 +571,7 @@ class PDFRAG:
         logger.debug("Classifying the question type...")
 
         question_type_gen = self._get_rag_generator(
-            prompt_template=self.prompt_check_question_type,
+            prompt_template=self.question_type_classification_prompt,
             structured_output=QuestionTypeClassification,
         )
 
@@ -642,7 +658,7 @@ class PDFRAG:
                 )
 
                 consideration_gen = self._get_rag_generator(
-                    prompt_template=self.evaluate_consideration_template_prompt,
+                    prompt_template=self.evaluate_consideration_prompt,
                     structured_output=EvaluationModel,
                     output_max_length=1024,
                 )
@@ -774,7 +790,7 @@ class PDFRAG:
         logger.debug("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = self._get_rag_generator(
-            prompt_template=self.classification_template_prompt,
+            prompt_template=self.polar_question_classification_prompt,
             structured_output=ClosedAnswerClassification,
             output_max_length=64,
         )
