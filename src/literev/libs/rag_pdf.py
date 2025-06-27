@@ -231,14 +231,16 @@ class PDFRAG:
         """
         logger.debug("Starting RAG processing for documents.")
 
-        queryset = Document.objects.filter(id__in=self.document_ids).order_by(
-            "id"
+        queryset = list(
+            Document.objects.filter(id__in=self.document_ids).order_by("id")
         )
 
         if max_doc_ans:
             queryset = sort_documents_by_es_score(
                 self.project_rag.project, queryset
             )
+
+        queryset_count = len(queryset)
 
         self.project_rag.num_documents = len(self.document_ids)
 
@@ -247,8 +249,6 @@ class PDFRAG:
 
         counter = 0
         stop_processing = False
-
-        queryset_count = queryset.count()
 
         for batch_start in range(0, queryset_count, batch_size):
             batch = queryset[batch_start : batch_start + batch_size]

@@ -275,8 +275,6 @@ def back_get_early_results(self, project_id: int) -> None:
     cluster and cluster elements objects
     """
     project = Project.objects.get(id=project_id)
-    update_task_code(project, self.request.id)
-
     documents = (
         Document.objects.filter(project=project)
         .exclude(preprocessed_document__isnull=True)
@@ -291,9 +289,15 @@ def back_get_early_results(self, project_id: int) -> None:
         for pp_doc in documents.values_list("preprocessed_document", flat=True)
     ]
 
+    if not pp_documents:
+        logger.info("There are no preprocessed documents for research")
+        return
+
     list_doc_ids = [
         id_doc for id_doc in documents.values_list("id", flat=True)
     ]
+
+    update_task_code(project, self.request.id)
 
     cluster = Cluster.objects.create(
         project=project, topic="Cluster from early results"
