@@ -255,7 +255,7 @@ def get_nl_rag_ans(self, project_id: int) -> int | None:
     documents = Document.objects.filter(project=project)
     number_documents = documents.count()
 
-    upper_limit = min(number_documents, 50)
+    upper_limit = number_documents  # min(number_documents, 50)
 
     top_docs = get_top_docs_by_es(project, documents, upper_limit)
     docs_ids = [doc.id for doc in top_docs]
@@ -265,7 +265,7 @@ def get_nl_rag_ans(self, project_id: int) -> int | None:
         document_ids=docs_ids,
     )
 
-    rag.run(max_doc_ans=10)
+    rag.run(max_doc_ans=3)
 
 
 @app.task(bind=True)

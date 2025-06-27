@@ -241,7 +241,6 @@ class PDFRAG:
             )
 
         queryset_count = len(queryset)
-
         self.project_rag.num_documents = len(self.document_ids)
 
         self.project_rag.status = "questioning_documents"
@@ -291,8 +290,11 @@ class PDFRAG:
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
             self.tag_answers_considerations()
+
         self.project_rag.status = "completed"
         self.project_rag.save()
+
+        logger.info("RAG pipeline completed for articles.")
 
     def _process_document(self, document: Document) -> bool:
         try:
@@ -364,6 +366,8 @@ class PDFRAG:
                 },
             )
             logger.debug(f"[RAG] Saved result to cache for doc #{document.id}")
+
+            return True
 
         except Exception as e:
             logger.error(
