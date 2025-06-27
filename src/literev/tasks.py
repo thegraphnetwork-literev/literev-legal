@@ -265,7 +265,7 @@ def get_nl_rag_ans(self, project_id: int) -> int | None:
         document_ids=docs_ids,
     )
 
-    rag.run(max_doc_ans=3)
+    rag.run(max_doc_ans=10)
 
 
 @app.task(bind=True)
