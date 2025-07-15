@@ -134,6 +134,36 @@ class PDFRAG:
     `project_rag.valid_answer_count` counts valid and confident responses.
     """
 
+    evaluate_consideration_template_prompt = (
+        "You are a legal assistant reviewing a summarized legal answer.\n\n"
+        "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
+        "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
+        "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
+        "{context}\n\n"
+        "**Return Format:**\n"
+        "argument_1: true\n"
+        "argument_2: false\n"
+        "... and so on."
+    )
+
+    summary_template_prompt = (
+        "Based on ALL of the given answers extracted from the documents, "
+        "write a concise and coherent summary as a single sentence, in French. "
+        "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
+        "Do not invent or infer arguments that are not explicitly stated. "
+        "Avoid vague or emotional expressions. Focus on legal arguments and facts. "
+        "If there is absolutely no relevant information, return exactly: `Résumé non disponible`. "
+        "\n\n"
+        "**Instructions:**\n"
+        "1. Do NOT mention specific names or individual cases.\n"
+        "2. If all answers agree on one idea, return a single-sentence summary.\n"
+        "3. If there are multiple legal arguments or points of view:\n"
+        "   - Provide a short summary sentence.\n"
+        "The original question is: `{query}`\n\n"
+        "Given Answers:\n"
+        "{context}"
+    )
+
     document_answering_system_prompt = (
         "You are a factual legal assistant. "
         "Always answer in French based solely on the provided context. "
@@ -155,44 +185,7 @@ class PDFRAG:
         "- The highlight must fully justify the answer.\n"
     )
 
-    general_summary_prompt = (
-        "Based on ALL of the given answers extracted from the documents, "
-        "write a concise and coherent summary as a single sentence, in French. "
-        "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
-        "Do not invent or infer arguments that are not explicitly stated. "
-        "Avoid vague or emotional expressions. Focus on legal arguments and facts. "
-        "If there is absolutely no relevant information, return exactly: `Résumé non disponible`. "
-        "\n\n"
-        "**Instructions:**\n"
-        "1. Do NOT mention specific names or individual cases.\n"
-        "2. If all answers agree on one idea, return a single-sentence summary.\n"
-        "3. If there are multiple legal arguments or points of view:\n"
-        "   - Provide a short summary sentence.\n"
-        "The original question is: `{query}`\n\n"
-        "Given Answers:\n"
-        "{context}"
-    )
-
-    question_type_classification_prompt = (
-        "You are a legal expert. Given the following query, classify it as either:\n"
-        "- 'closed' if it requires a yes/no (polar) given answer\n"
-        "- 'open' otherwise.\n\n"
-        "Query:\n{context}"
-    )
-
-    evaluate_consideration_prompt = (
-        "You are a legal assistant reviewing a summarized legal answer.\n\n"
-        "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
-        "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
-        "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
-        "{context}\n\n"
-        "**Return Format:**\n"
-        "argument_1: true\n"
-        "argument_2: false\n"
-        "... and so on."
-    )
-
-    polar_question_classification_prompt = (
+    classification_template_prompt = (
         "You are a legal assistant. Classify the given answer to a closed-ended question "
         "into one of the following categories:\n\n"
         "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
@@ -203,6 +196,13 @@ class PDFRAG:
         "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations.\n\n"
         "Question: {query}\n"
         "Given Answer: {context}"
+    )
+
+    prompt_check_question_type = (
+        "You are a legal expert. Given the following query, classify it as either:\n"
+        "- 'closed' if it requires a yes/no (polar) given answer\n"
+        "- 'open' otherwise.\n\n"
+        "Query:\n{context}"
     )
 
     def __init__(self, project_rag_id: int, document_ids: list[int]) -> None:
@@ -530,7 +530,7 @@ class PDFRAG:
         else:
             try:
                 summary_gen = self._get_rag_generator(
-                    prompt_template=self.general_summary_prompt,
+                    prompt_template=self.summary_template_prompt,
                     structured_output=SummaryGeneralAnswer,
                 )
 
@@ -571,7 +571,7 @@ class PDFRAG:
         logger.debug("Classifying the question type...")
 
         question_type_gen = self._get_rag_generator(
-            prompt_template=self.question_type_classification_prompt,
+            prompt_template=self.prompt_check_question_type,
             structured_output=QuestionTypeClassification,
         )
 
@@ -658,7 +658,7 @@ class PDFRAG:
                 )
 
                 consideration_gen = self._get_rag_generator(
-                    prompt_template=self.evaluate_consideration_prompt,
+                    prompt_template=self.evaluate_consideration_template_prompt,
                     structured_output=EvaluationModel,
                     output_max_length=1024,
                 )
@@ -790,7 +790,7 @@ class PDFRAG:
         logger.debug("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = self._get_rag_generator(
-            prompt_template=self.polar_question_classification_prompt,
+            prompt_template=self.classification_template_prompt,
             structured_output=ClosedAnswerClassification,
             output_max_length=64,
         )

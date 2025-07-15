@@ -66,48 +66,33 @@ class HactarFaithfulnessLLM:
         )
 
 
-# async def get_faithfulness_score(
-#     query: str, response: str, citation: list[str], use_HHEM=False
-# ) -> float:
-#     """
-#     Evaluates a sample and returns faithfulnesswithHHEM score
-#     given a simple sample. To generate the score uses a
-#     OpenAI as LLM evaluator.
-
-#     Parameters
-#     ----------
-#     query : str
-#         question or query used in RAG.
-#     response : str
-#         a string response from rag response
-#     citation : list[str]
-#         A portion from document which is used to generate the response
-#         in RAG.
-
-#     Returns
-#     -------
-#     float
-#         faithfulnesswithHHEM score between string_A and string_B
-#     """
-#     sample = SingleTurnSample(
-#         user_input=query, response=response, retrieved_contexts=citation
-#     )
-#     if use_HHEM:
-#         scorer = FaithfulnesswithHHEM(llm=evaluator_llm)
-#     else:
-#         scorer = Faithfulness(llm=evaluator_llm)
-
-#     faithfulnesswh_score = await scorer.single_turn_ascore(sample)
-
-#     return faithfulnesswh_score
-
-
 async def get_faithfulness_score(
     query: str,
     response: str,
     citation: list[str],
     use_HHEM: bool = False,
 ) -> float:
+    """
+    Evaluates a sample and returns faithfulnesswithHHEM score
+    given a simple sample. To generate the score uses a
+    OpenAI as LLM evaluator.
+
+    Parameters
+    ----------
+    query : str
+        question or query used in RAG.
+    response : str
+        a string response from rag response
+    citation : list[str]
+        A portion from document which is used to generate the response
+        in RAG.
+
+    Returns
+    -------
+    float
+        faithfulnesswithHHEM score between string_A and string_B
+    """
+
     if settings.USE_HACTAR_LLM:
         api_key = settings.HACTAR_API_KEY
         base_url = "https://hactar.unige.ch/api"
