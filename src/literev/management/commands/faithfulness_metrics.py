@@ -201,7 +201,6 @@ class Command(BaseCommand):
             for idx in range(len(docs)):
                 documents.append(
                     {
-                        "doc": idx + 1,  # sequential index for readability
                         "document_id": docs[idx]["document_id"],
                         "score": round(scores[idx], 3),
                         "time_spent_s": times[idx],  # non-cumulative
