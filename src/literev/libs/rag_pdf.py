@@ -289,10 +289,14 @@ class PDFRAG:
         loop = asyncio.get_event_loop()
         loop.run_until_complete(assign_faithfulness_scores(self.project_rag))
 
+        self.project_rag.refresh_from_db()
+
         self.project_rag.valid_answer_count = (
             self.count_valid_answered_documents(self.project_rag)
         )
+
         self.project_rag.status = "generating_summary"
+
         self.project_rag.save()
 
         self.question_type = self.check_question_type()
