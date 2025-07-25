@@ -10,10 +10,8 @@ from django.conf import settings
 from django.db.models.query import QuerySet
 from langchain.schema import Generation, LLMResult
 from langchain_core.prompt_values import StringPromptValue
-from langchain_openai import ChatOpenAI
 from openai import OpenAI as OpenAIClient
 from ragas.dataset_schema import SingleTurnSample
-from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, FaithfulnesswithHHEM
 
 from literev.libs.data_files import get_dataframe_project, get_es_scores
@@ -107,7 +105,7 @@ async def get_faithfulness_score(
     llm = HactarFaithfulnessLLM(
         api_key=api_key, base_url=base_url, model=model
     )
-    
+
     sample = SingleTurnSample(
         user_input=query,
         response=response,

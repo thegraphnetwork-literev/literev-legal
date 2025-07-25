@@ -713,8 +713,9 @@ class RagAnswersManager:
         self.query_classifier = QuestionClassifier(self.api_key)
         self.stats_generator = StatsGenerator(self.api_key)
 
-    def save_rag_answer(
+    def save_and_cache_rag_answer(
         self,
+        cache_key: str,
         document: Document,
         answer_dict: dict[str, Any],
     ):
@@ -725,9 +726,21 @@ class RagAnswersManager:
             answer=answer_dict["answer"],
             citation_context=answer_dict["citation_context"],
         )
+        DOCUMENT_CACHE.save(
+            cache_key,
+            {
+                "citation": answer_dict["citation"],
+                "answer": answer_dict["answer"],
+                "citation_context": answer_dict["citation_context"],
+            },
+        )
+        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
 
-    def _create_empty_response(
-        self, document: Document, reason: str = "Réponse non disponible"
+    def _create_and_save_empty_response(
+        self,
+        cache_key: str,
+        document: Document,
+        reason: str = "Réponse non disponible",
     ) -> None:
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
@@ -735,6 +748,15 @@ class RagAnswersManager:
             citation=reason,
             answer=reason,
         )
+        DOCUMENT_CACHE.save(
+            cache_key,
+            {
+                "citation": reason,
+                "answer": reason,
+                "citation_context": [],
+            },
+        )
+        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
 
     def get_and_save_answers_from_documents(
         self, documents: list[Document], max_doc_ans: int | None = None
@@ -751,7 +773,39 @@ class RagAnswersManager:
         ans_counter = 0
 
         for document in documents:
-            # TODO: check cache, creating answers
+            cache_key = compute_document_cache_key(
+                self.project_rag.query, document.id
+            )
+            cached_result = DOCUMENT_CACHE.load(cache_key)
+
+            if cached_result:
+                logger.debug(
+                    f"[RAG] Loaded cached result for doc #{document.id}"
+                )
+                ProjectDocumentRAG.objects.create(
+                    project_rag=self.project_rag,
+                    document=document,
+                    citation=cached_result["citation"],
+                    answer=cached_result["answer"],
+                    citation_context=cached_result.get("citation_context", []),
+                )
+
+                documents_asked += 1
+                cached_answer = cached_result["answer"].lower()
+                not_valid_answers = [
+                    "réponse non disponible",
+                    "no content available.",
+                    "error generating response.",
+                    "No content available",
+                ]
+
+                if cached_answer and any(
+                    cached_answer.startswith(not_valid_answer)
+                    for not_valid_answer in not_valid_answers
+                ):
+                    ans_counter += 1
+                continue
+
             chunks = prepare_chunks(document.raw_document_text)
 
             if not chunks:
@@ -764,13 +818,15 @@ class RagAnswersManager:
             documents_asked += 1
 
             if rag_answer_dict:
-                self.save_rag_answer(document, rag_answer_dict)
+                self.save_and_cache_rag_answer(
+                    cache_key, document, rag_answer_dict
+                )
                 ans_counter += 1
             else:
                 logger.info(
                     f"There is no answer for query: {self.project_rag.query}, document: {document.id}"
                 )
-                self._create_empty_response(document)
+                self._create_and_save_empty_response(cache_key, document)
 
             if max_doc_ans and documents_asked > max_doc_ans:
                 self.project_rag.num_documents = documents_asked
