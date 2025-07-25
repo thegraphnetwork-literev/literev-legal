@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 
-from literev.libs.rag_pdf import PDFRAG
+from literev.libs.rag_pdf import RagAnswersManager
 from literev.models import (
     Cluster,
     ClusterElement,
@@ -391,7 +391,7 @@ class ProjectRAGTests(TestCase):
         )
 
     def test_pdf_rag_run_method(self):
-        pdf_rag = PDFRAG(
+        pdf_rag = RagAnswersManager(
             project_rag_id=self.project_rag.id, document_ids=[self.document.id]
         )
         pdf_rag.run()
