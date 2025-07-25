@@ -102,6 +102,25 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
         "quel est le montant du minimum vital en France dans le cadre d'un "
         "divorce avec enfants?"
     )
+    document_answering_system_prompt = (
+        "You are a factual legal assistant. "
+        "Always answer in French based solely on the provided context. "
+        "If you are absolutely certain the context has no relevant information, "
+        'return exactly the string "Réponse non disponible".'
+    )
+    document_answering_user_prompt = (
+        'Question: "{query}"\n\n'
+        "Context:\n{context}\n\n"
+        "Please respond in JSON format with two fields:\n"
+        "{{\n"
+        '  "answer": "<your concise answer here>",\n'
+        '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+        "}}\n\n"
+        "Rules:\n"
+        "- Do not infer or imagine details.\n"
+        "- Do not include information that is not explicitly stated in the context.\n"
+        "- The highlight must fully justify the answer.\n"
+    )
     augmented = rago.augmented.OpenAIAug(
         api_key=settings.OPENAI_API_KEY,
         top_k=5,
@@ -111,8 +130,8 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
     generation = rago.generation.OpenAIGen(
         api_key=settings.OPENAI_API_KEY,
         model_name="gpt-4o-mini",
-        system_message=RagAnswersManager.answer_generator.document_answering_system_prompt,
-        prompt_template=RagAnswersManager.answer_generator.document_answering_user_prompt,
+        system_message=document_answering_system_prompt,
+        prompt_template=document_answering_user_prompt,
         temperature=0,
         output_max_length=16384,
         structured_output=RAGAnswer,
@@ -216,7 +235,7 @@ def test_generate_general_summary_with_valid_answers(project_rag):
     )
 
     rag_processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[doc1.id, doc2.id]
+        project_rag_id=project_rag.id, documents_ids=[doc1.id, doc2.id]
     )
 
     rag_processor.generate_general_summary()
@@ -260,7 +279,7 @@ def test_generate_general_summary_no_valid_answers(project_rag):
     )
 
     rag_processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[doc2.id]
+        project_rag_id=project_rag.id, documents_ids=[doc2.id]
     )
 
     rag_processor.generate_general_summary()
@@ -293,7 +312,7 @@ def test_generate_general_summary_strips_whitespace(project_rag):
     )
 
     rag_processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[]
+        project_rag_id=project_rag.id, documents_ids=[]
     )
     rag_processor.generate_general_summary()
 
@@ -324,7 +343,7 @@ def test_generate_open_answer_statistics(project_rag, document_real):
     )
 
     processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[doc.id]
+        project_rag_id=project_rag.id, documents_ids=[doc.id]
     )
 
     processor.summary_obj = SummaryGeneralAnswer(
@@ -376,7 +395,7 @@ def test_check_question_type_open_and_closed(project_rag):
     project_rag.query = "Est-ce que la garde partagée est accordée ?"
     project_rag.save()
     processor_closed = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[]
+        project_rag_id=project_rag.id, documents_ids=[]
     )
     processor_closed.project_rag = project_rag
     assert processor_closed.check_question_type() == "closed"
@@ -386,7 +405,7 @@ def test_check_question_type_open_and_closed(project_rag):
     )
     project_rag.save()
     processor_open = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[]
+        project_rag_id=project_rag.id, documents_ids=[]
     )
     processor_open.project_rag = project_rag
     assert processor_open.check_question_type() == "open"
@@ -410,7 +429,7 @@ def test_fetch_valid_document_answers(project_rag, document_real):
     )
 
     processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[document_real.id]
+        project_rag_id=project_rag.id, documents_ids=[document_real.id]
     )
     valid = processor._fetch_valid_document_answers()
     assert valid == ["Réponse pertinente"]
@@ -440,7 +459,7 @@ def test_tag_answers_considerations(project_rag, document_real):
     )
 
     processor = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=[]
+        project_rag_id=project_rag.id, documents_ids=[]
     )
     processor.summary_obj = SummaryGeneralAnswer(
         summary="Résumé général",
@@ -493,7 +512,7 @@ def test_document_level_cache(project_factory, document_factory):
         status="in-progress",
     )
 
-    document_ids = [document.id]
+    documents_ids = [document.id]
 
     cache_key = compute_document_cache_key(
         query=project_rag.query,
@@ -504,7 +523,7 @@ def test_document_level_cache(project_factory, document_factory):
 
     # First run: triggers generation and saves to cache
     rag = RagAnswersManager(
-        project_rag_id=project_rag.id, document_ids=document_ids
+        project_rag_id=project_rag.id, documents_ids=documents_ids
     )
     rag.run_pipeline()
 
@@ -521,7 +540,7 @@ def test_document_level_cache(project_factory, document_factory):
     )
 
     rag2 = RagAnswersManager(
-        project_rag_id=project_rag_2.id, document_ids=document_ids
+        project_rag_id=project_rag_2.id, documents_ids=documents_ids
     )
     rag2.run_pipeline()
 

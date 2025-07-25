@@ -392,9 +392,10 @@ class ProjectRAGTests(TestCase):
 
     def test_pdf_rag_run_method(self):
         pdf_rag = RagAnswersManager(
-            project_rag_id=self.project_rag.id, document_ids=[self.document.id]
+            project_rag_id=self.project_rag.id,
+            documents_ids=[self.document.id],
         )
-        pdf_rag.run()
+        pdf_rag.run_pipeline()
 
         self.project_rag.refresh_from_db()
 
