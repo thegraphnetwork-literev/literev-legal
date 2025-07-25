@@ -290,7 +290,10 @@ class OpenAISummaryGenerator:
     ) -> dict[str, Any]:
         if not answers:
             logger.error(f"Empty valid answers list. for {query}")
-            return {}
+            return {
+                "summary": "Résumé non disponible",
+                "considerations": [],
+            }
 
         summary_gen = get_rag_generator(
             prompt_template=self.summary_template_prompt,

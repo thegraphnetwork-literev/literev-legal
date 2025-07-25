@@ -366,6 +366,7 @@ class ProjectRAGTests(TestCase):
             defaults={"raw_document_text": "Test document text"},
         )
         self.project_rag = ProjectRAG.objects.create(
+            query="test query",
             project=self.project,
             summary_answer=json.dumps(
                 {
