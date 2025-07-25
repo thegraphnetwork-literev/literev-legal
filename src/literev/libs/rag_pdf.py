@@ -172,6 +172,7 @@ class OpenAIAnswerClient:
 
     def get_answer(self, query, chunks):
         answer_dict = {}
+
         if settings.USE_HACTAR_LLM:
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
@@ -226,6 +227,21 @@ class OpenAIAnswerClient:
         if not isinstance(rag_answer, RAGAnswer):
             return None
 
+        answer = rag_answer.answer.strip().lower()
+
+        not_valid_answers = [
+            "réponse non disponible",
+            "no content available",
+            "error generating response",
+            "no content available",
+        ]
+
+        if not answer or any(
+            answer.startswith(not_valid_answer)
+            for not_valid_answer in not_valid_answers
+        ):
+            return None
+
         answer_dict.update(
             {
                 "answer": rag_answer.answer.strip(),
@@ -270,19 +286,6 @@ class OpenAISummaryGenerator:
             structured_output=SummaryGeneralAnswer,
         )
 
-        # summary_gen = OpenAIGen(
-        #     api_key=self.api_key,
-        #     model_name="gpt-4o-mini",
-        #     prompt_template=self.summary_template_prompt,
-        #     temperature=0,
-        #     output_max_length=2048,
-        #     api_params={
-        #         "top_p": 0.0,
-        #         "frequency_penalty": 0.0,
-        #         "presence_penalty": 0.0,
-        #     },
-        #     structured_output=SummaryGeneralAnswer,
-        # )
         try:
             summary_obj = cast(
                 SummaryGeneralAnswer,
@@ -332,16 +335,6 @@ class QuestionClassifier:
             structured_output=QuestionTypeClassification,
             output_max_length=64,
         )
-
-        # classification_gen = OpenAIGen(
-        #     api_key=self.api_key,
-        #     model_name="gpt-4o-mini",
-        #     prompt_template=self.prompt,
-        #     temperature=0,
-        #     output_max_length=64,
-        #     cache=GEN_CACHE,
-        #     structured_output=QuestionTypeClassification,
-        # )
 
         result_obj: QuestionTypeClassification = cast(
             QuestionTypeClassification,
@@ -427,16 +420,6 @@ class StatsGenerator:
             structured_output=ClosedAnswerClassification,
             output_max_length=64,
         )
-
-        # classification_gen = OpenAIGen(
-        #     api_key=self.api_key,
-        #     model_name="gpt-4o-mini",
-        #     prompt_template=self.classification_template_prompt,
-        #     temperature=0,
-        #     output_max_length=64,
-        #     cache=GEN_CACHE,
-        #     structured_output=ClosedAnswerClassification,
-        # )
 
         categories = []
 
@@ -627,11 +610,6 @@ class StatsGenerator:
             logger.warning("No summary or considerations available.")
             return []
 
-        # tagged_data = {
-        #     rag.article.id: {"doi": rag.article.doi or "Unknown"}
-        #     for rag in valid_rags
-        # }
-
         tagged_data = {
             rag.document.id: {
                 "procedure_type": rag.document.procedure_type or "Inconnu"
@@ -660,28 +638,10 @@ class StatsGenerator:
 
             top_procedure_types = procedure_types[:3] or ["Inconnu"]
 
-            # dois = [
-            #     tagged_data[doc_id]["doi"]
-            #     for doc_id in doc_ids
-            #     if doc_id in tagged_data
-            # ]
-
-            # top_dois = dois[:3] or ["Unknown"]
-
             count = frequencies.get(consideration_text, 0)
             percent = (
                 round((count / total_docs) * 100, 1) if total_docs else 0.0
             )
-
-            # tagged_considerations.append(
-            #     {
-            #         "text": consideration_text,
-            #         "dois": top_dois,
-            #         "tagged": f"{consideration_text} ({', '.join(top_dois)})",
-            #         "frequency": count,
-            #         "percent": percent,
-            #     }
-            # )
 
             tagged_considerations.append(
                 {
@@ -772,6 +732,7 @@ class RagAnswersManager:
         ans_counter = 0
 
         for document in documents:
+            documents_asked += 1
             cache_key = compute_document_cache_key(
                 self.project_rag.query, document.id
             )
@@ -789,16 +750,15 @@ class RagAnswersManager:
                     citation_context=cached_result.get("citation_context", []),
                 )
 
-                documents_asked += 1
                 cached_answer = cached_result["answer"].lower()
                 not_valid_answers = [
                     "réponse non disponible",
-                    "no content available.",
-                    "error generating response.",
-                    "No content available",
+                    "no content available",
+                    "error generating response",
+                    "no content available",
                 ]
 
-                if cached_answer and any(
+                if cached_answer and not any(
                     cached_answer.startswith(not_valid_answer)
                     for not_valid_answer in not_valid_answers
                 ):
@@ -814,7 +774,6 @@ class RagAnswersManager:
             rag_answer_dict = self.answer_generator.get_answer(
                 self.project_rag.query, chunks
             )
-            documents_asked += 1
 
             if rag_answer_dict:
                 self.save_and_cache_rag_answer(

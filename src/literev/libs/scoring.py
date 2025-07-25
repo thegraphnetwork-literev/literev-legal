@@ -27,10 +27,6 @@ from literev.models import (
 logging.basicConfig(level=logging.INFO)
 NLP = spacy.load("fr_core_news_md")
 
-# Unused
-# llm = ChatOpenAI(model="gpt-4o-mini")
-# evaluator_llm = LangchainLLMWrapper(llm)
-
 
 class HactarFaithfulnessLLM:
     """
