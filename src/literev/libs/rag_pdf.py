@@ -157,17 +157,24 @@ def get_rag_generator(
 class OpenAIAnswerClient:
     def __init__(self, api_key):
         self.api_key = api_key
-        self.template_prompt = (
-            "Based on the given context, answer the following question: `{query}`. "
-            "If no relevant information is found in the context, return exactly: `Réponse non disponible`. "
-            "Otherwise, provide a single, concise answer in French that is directly supported by the context.\n\n"
-            "In addition to the answer, extract and return the portion of the context — approximately 5 consecutive sentences — "
-            "from which the answer was derived. This highlight **must** explicitly contain all elements of the answer.\n\n"
-            "**Important:**\n"
+        self.document_answering_system_prompt = (
+            "You are a factual legal assistant. "
+            "Always answer in French based solely on the provided context. "
+            "If you are absolutely certain the context has no relevant information, "
+            'return exactly the string "Réponse non disponible".'
+        )
+        self.document_answering_user_prompt = (
+            'Question: "{query}"\n\n'
+            "Context:\n{context}\n\n"
+            "Please respond in JSON format with two fields:\n"
+            "{{\n"
+            '  "answer": "<your concise answer here>",\n'
+            '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+            "}}\n\n"
+            "Rules:\n"
             "- Do not infer or imagine details.\n"
             "- Do not include information that is not explicitly stated in the context.\n"
-            "- The highlight must fully justify the answer.\n\n"
-            "Context:\n`{context}`"
+            "- The highlight must fully justify the answer.\n"
         )
 
     def get_answer(self, query, chunks):
@@ -182,9 +189,10 @@ class OpenAIAnswerClient:
             )
             generation = HactarGen(
                 api_key=settings.HACTAR_API_KEY,
-                model_name="mistral-small3.1:latest",
-                prompt_template=self.template_prompt,
-                temperature=0,
+                model_name="mistral-small3.1:24b",
+                system_message=self.document_answering_system_prompt,
+                prompt_template=self.document_answering_user_prompt,
+                temperature=0.0,
                 output_max_length=16384,
                 api_params={
                     "top_p": 0.0,
@@ -194,6 +202,7 @@ class OpenAIAnswerClient:
                 structured_output=RAGAnswer,
                 cache=GEN_CACHE,
             )
+
         else:
             augmented = OpenAIAug(
                 api_key=self.api_key,
@@ -204,8 +213,9 @@ class OpenAIAnswerClient:
             generation = OpenAIGen(
                 api_key=self.api_key,
                 model_name="gpt-4o-mini",
-                prompt_template=self.template_prompt,
-                temperature=0,
+                system_message=self.document_answering_system_prompt,
+                prompt_template=self.document_answering_user_prompt,
+                temperature=0.0,
                 output_max_length=16384,
                 api_params={
                     "top_p": 0.0,
@@ -215,6 +225,7 @@ class OpenAIAnswerClient:
                 structured_output=RAGAnswer,
                 cache=GEN_CACHE,
             )
+
         rag = Rago(
             retrieval=StringRet(chunks),
             augmented=augmented,
@@ -227,7 +238,7 @@ class OpenAIAnswerClient:
         if not isinstance(rag_answer, RAGAnswer):
             return None
 
-        answer = rag_answer.answer.strip().lower()
+        retrieved_answer = rag_answer.answer.strip().lower()
 
         not_valid_answers = [
             "réponse non disponible",
@@ -236,8 +247,8 @@ class OpenAIAnswerClient:
             "no content available",
         ]
 
-        if not answer or any(
-            answer.startswith(not_valid_answer)
+        if not retrieved_answer or any(
+            retrieved_answer.startswith(not_valid_answer)
             for not_valid_answer in not_valid_answers
         ):
             return None

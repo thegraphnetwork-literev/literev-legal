@@ -15,8 +15,8 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 from pydantic import ValidationError
 
 from literev.libs.rag_pdf import (
-    PDFRAG,
     RAGAnswer,
+    RagAnswersManager,
     SummaryGeneralAnswer,
     build_consideration_model,
 )
@@ -61,8 +61,8 @@ def doc2_txt_chunks(doc2_txt) -> list[str]:
 
 @pytest.mark.flaky(reruns=3, rerun_except="AssertionError")
 def test_rag(project_rag: ProjectRAG, document_real: Document) -> None:
-    docs_rag = PDFRAG(project_rag.id, [document_real.id])
-    docs_rag.run()
+    docs_rag = RagAnswersManager(project_rag.id, [document_real.id])
+    docs_rag.run_pipeline()
     assert docs_rag.project_rag.documents.first().answer
 
 
@@ -111,8 +111,8 @@ def test_rago_chunks(doc2_txt_chunks) -> None:
     generation = rago.generation.OpenAIGen(
         api_key=settings.OPENAI_API_KEY,
         model_name="gpt-4o-mini",
-        system_message=PDFRAG.document_answering_system_prompt,
-        prompt_template=PDFRAG.document_answering_user_prompt,
+        system_message=RagAnswersManager.answer_generator.document_answering_system_prompt,
+        prompt_template=RagAnswersManager.answer_generator.document_answering_user_prompt,
         temperature=0,
         output_max_length=16384,
         structured_output=RAGAnswer,
@@ -163,8 +163,8 @@ def test_rag_aug_variation(doc2_txt_chunks) -> None:
         generation = rago.generation.OpenAIGen(
             api_key=settings.OPENAI_API_KEY,
             model_name="gpt-4o-mini",
-            system_message=PDFRAG.document_answering_system_prompt,
-            prompt_template=PDFRAG.document_answering_user_prompt,
+            system_message=RagAnswersManager.answer_generator.document_answering_system_prompt,
+            prompt_template=RagAnswersManager.answer_generator.document_answering_user_prompt,
             temperature=0,
             output_max_length=16384,
             api_params={
@@ -215,7 +215,7 @@ def test_generate_general_summary_with_valid_answers(project_rag):
         confidence_score=0.85,
     )
 
-    rag_processor = PDFRAG(
+    rag_processor = RagAnswersManager(
         project_rag_id=project_rag.id, document_ids=[doc1.id, doc2.id]
     )
 
@@ -259,7 +259,7 @@ def test_generate_general_summary_no_valid_answers(project_rag):
         confidence_score=0.0,
     )
 
-    rag_processor = PDFRAG(
+    rag_processor = RagAnswersManager(
         project_rag_id=project_rag.id, document_ids=[doc2.id]
     )
 
@@ -292,7 +292,9 @@ def test_generate_general_summary_strips_whitespace(project_rag):
         confidence_score=0.95,
     )
 
-    rag_processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    rag_processor = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=[]
+    )
     rag_processor.generate_general_summary()
 
     result = json.loads(rag_processor.project_rag.summary_answer)
@@ -321,7 +323,9 @@ def test_generate_open_answer_statistics(project_rag, document_real):
         confidence_score=0.95,
     )
 
-    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[doc.id])
+    processor = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=[doc.id]
+    )
 
     processor.summary_obj = SummaryGeneralAnswer(
         summary="Résumé être generale",
@@ -371,7 +375,9 @@ def test_build_consideration_model_validation_wrong_type():
 def test_check_question_type_open_and_closed(project_rag):
     project_rag.query = "Est-ce que la garde partagée est accordée ?"
     project_rag.save()
-    processor_closed = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor_closed = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=[]
+    )
     processor_closed.project_rag = project_rag
     assert processor_closed.check_question_type() == "closed"
 
@@ -379,7 +385,9 @@ def test_check_question_type_open_and_closed(project_rag):
         "Quels sont les critères pour obtenir une réparation morale ?"
     )
     project_rag.save()
-    processor_open = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor_open = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=[]
+    )
     processor_open.project_rag = project_rag
     assert processor_open.check_question_type() == "open"
 
@@ -401,7 +409,7 @@ def test_fetch_valid_document_answers(project_rag, document_real):
         confidence_score=0.0,
     )
 
-    processor = PDFRAG(
+    processor = RagAnswersManager(
         project_rag_id=project_rag.id, document_ids=[document_real.id]
     )
     valid = processor._fetch_valid_document_answers()
@@ -431,7 +439,9 @@ def test_tag_answers_considerations(project_rag, document_real):
         },
     )
 
-    processor = PDFRAG(project_rag_id=project_rag.id, document_ids=[])
+    processor = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=[]
+    )
     processor.summary_obj = SummaryGeneralAnswer(
         summary="Résumé général",
         considerations=["Obligation alimentaire"],
@@ -493,8 +503,10 @@ def test_document_level_cache(project_factory, document_factory):
     assert DOCUMENT_CACHE.load(cache_key) is None
 
     # First run: triggers generation and saves to cache
-    rag = PDFRAG(project_rag_id=project_rag.id, document_ids=document_ids)
-    rag.run()
+    rag = RagAnswersManager(
+        project_rag_id=project_rag.id, document_ids=document_ids
+    )
+    rag.run_pipeline()
 
     cached = DOCUMENT_CACHE.load(cache_key)
     assert cached is not None
@@ -508,8 +520,10 @@ def test_document_level_cache(project_factory, document_factory):
         status="in-progress",
     )
 
-    rag2 = PDFRAG(project_rag_id=project_rag_2.id, document_ids=document_ids)
-    rag2.run()
+    rag2 = RagAnswersManager(
+        project_rag_id=project_rag_2.id, document_ids=document_ids
+    )
+    rag2.run_pipeline()
 
     # Ensure ProjectDocumentRAG is created again from cache
     assert ProjectDocumentRAG.objects.filter(
