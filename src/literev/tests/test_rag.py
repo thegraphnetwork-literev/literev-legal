@@ -159,6 +159,25 @@ def test_rag_aug_variation(doc2_txt_chunks) -> None:
         "a combien se monte le minimum vital en France dans le cas d'un divorce avec enfant?",
         "montant minimum vital france divorce enfant",
     ]
+    document_answering_system_prompt = (
+        "You are a factual legal assistant. "
+        "Always answer in French based solely on the provided context. "
+        "If you are absolutely certain the context has no relevant information, "
+        'return exactly the string "Réponse non disponible".'
+    )
+    document_answering_user_prompt = (
+        'Question: "{query}"\n\n'
+        "Context:\n{context}\n\n"
+        "Please respond in JSON format with two fields:\n"
+        "{{\n"
+        '  "answer": "<your concise answer here>",\n'
+        '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+        "}}\n\n"
+        "Rules:\n"
+        "- Do not infer or imagine details.\n"
+        "- Do not include information that is not explicitly stated in the context.\n"
+        "- The highlight must fully justify the answer.\n"
+    )
 
     for q_id, question in enumerate(questions):
         results[q_id] = {"question": question}
@@ -182,8 +201,8 @@ def test_rag_aug_variation(doc2_txt_chunks) -> None:
         generation = rago.generation.OpenAIGen(
             api_key=settings.OPENAI_API_KEY,
             model_name="gpt-4o-mini",
-            system_message=RagAnswersManager.answer_generator.document_answering_system_prompt,
-            prompt_template=RagAnswersManager.answer_generator.document_answering_user_prompt,
+            system_message=document_answering_system_prompt,
+            prompt_template=document_answering_user_prompt,
             temperature=0,
             output_max_length=16384,
             api_params={
