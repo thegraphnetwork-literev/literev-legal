@@ -120,7 +120,6 @@ def prepare_chunks(text: str) -> list[str]:
 
 
 def get_rag_generator(
-    self,
     prompt_template: str,
     structured_output: type[BaseModel],
     output_max_length: int = 2048,
@@ -149,7 +148,7 @@ def get_rag_generator(
         )
     else:
         return OpenAIGen(
-            api_key=self.api_key,
+            api_key=settings.OPENAI_API_KEY,
             model_name=model_name or "gpt-4o-mini",
             **common_params,  # type: ignore
         )
@@ -391,7 +390,7 @@ class StatsGenerator:
 
         Notes
         -----
-        Only valid answers from `self.document_ids` are classified.
+        Only valid answers from `self.documents_ids` are classified.
         Categories: 'yes', 'no', 'maybe', and 'mixed'.
         Stores results in ProjectRAGStats.
         """
@@ -867,7 +866,7 @@ class RagAnswersManager:
 
         Notes
         -----
-        Only documents from self.document_ids are processed.
+        Only documents from self.documents_ids are processed.
         project_rag.num_documents reflects total answered documents.
         project_rag.valid_answer_count counts valid and confident responses.
         """
@@ -875,7 +874,7 @@ class RagAnswersManager:
         logger.debug("Starting RAG processing for documents.")
 
         # Getting documents queryset
-        queryset = Document.objects.filter(id__in=self.document_ids).order_by(
+        queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
             "id"
         )
         if max_doc_ans:

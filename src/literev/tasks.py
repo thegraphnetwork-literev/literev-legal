@@ -262,7 +262,7 @@ def get_nl_rag_ans(self, project_id: int) -> int | None:
 
     rag = RagAnswersManager(
         project_rag_id=project_rag.id,
-        document_ids=docs_ids,
+        documents_ids=docs_ids,
     )
 
     max_doc_ans = min(10, number_documents)
@@ -443,9 +443,9 @@ def task_rag_result_table(
         project_rag = ProjectRAG.objects.get(id=project_rag_id)
         rag = RagAnswersManager(
             project_rag_id=project_rag.id,
-            document_ids=document_ids,
+            documents_ids=document_ids,
         )
-        rag.run()
+        rag.run_pipeline()
 
     except Exception as e:
         logging.error(f"[task_rag_result_table] (#{project_rag_id}): {e}")
