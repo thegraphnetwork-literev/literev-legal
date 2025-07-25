@@ -459,8 +459,6 @@ def test_generate_open_answer_statistics(project_rag, document_real):
         project_rag.query, documents_rag_w_scores, summary_obj.considerations
     )
 
-    # project_w_stats = ProjectRAGStats.objects.get(project_rag=project_rag)
-
     assert stats["total_documents"] == 2
     assert "La mesure doit être précise." in stats["consideration_frequencies"]
     assert "Elle doit être évolutive." in stats["consideration_frequencies"]
