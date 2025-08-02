@@ -37,7 +37,6 @@ from literev.models import (
 logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
 
-
 USE_HACTAR_LLM: bool = getattr(settings, "USE_HACTAR_LLM", False)
 
 TMP_DIR = Path("/tmp") / "rago"
@@ -187,7 +186,7 @@ class OpenAIAnswerClient:
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
                 top_k=5,
-                model_name="mxbai-embed-large:latest",
+                model_name="mxbai-embed-large:latest",  # model_name="nomic-embed-text", #Suggested change
                 cache=AUG_CACHE,
             )
             generation = HactarGen(
