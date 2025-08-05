@@ -4,7 +4,6 @@ import time
 
 from hashlib import sha256
 from http.client import RemoteDisconnected
-from pathlib import Path
 from typing import Any, Tuple
 
 import backoff
@@ -33,9 +32,9 @@ EMBEDDING_MODEL = (
 )
 
 MAX_WORKERS = 5
-TMP_DIR = Path("/tmp") / "rago"
+CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
 MODULE_NAME = "hactar"
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / f"aug_{MODULE_NAME}")
+AUG_CACHE = CacheFile(target_dir=CACHE_DIR / f"aug_{MODULE_NAME}")
 
 
 logging.basicConfig(

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 
-from pathlib import Path
 from typing import cast
 
 import joblib
@@ -28,11 +27,11 @@ from literev.models import (
 
 logger = logging.getLogger(__name__)
 
-TMP_DIR = Path("/tmp") / "rago"
+CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
 
 MODULE_NAME = "hactar" if settings.USE_HACTAR_LLM else "openai"
 
-AUG_CACHE = CacheFile(target_dir=TMP_DIR / f"aug_nlp_{MODULE_NAME}")
+AUG_CACHE = CacheFile(target_dir=CACHE_DIR / f"aug_nlp_{MODULE_NAME}")
 
 USE_HACTAR_LLM = settings.USE_HACTAR_LLM
 HACTAR_VERIFY_SSL = settings.HACTAR_VERIFY_SSL

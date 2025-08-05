@@ -24,7 +24,7 @@ services:
         - MEDIA_ROOT=${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
         - HTTP_PROXY=${http_proxy}
         - HTTPS_PROXY=${https_proxy}
-        - CACHE_DIR=${CACHE_DIR:-/opt/data/literev/cache}
+        - LITEREV_CACHE_DIR=${LITEREV_CACHE_DIR:-/opt/data/literev/cache}
 
     user: "literev:literev"
 
