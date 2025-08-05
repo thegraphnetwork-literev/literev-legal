@@ -2,6 +2,7 @@ import concurrent.futures
 import logging
 import time
 
+from hashlib import sha256
 from http.client import RemoteDisconnected
 from pathlib import Path
 from typing import Any, Tuple
@@ -95,10 +96,12 @@ def process_document_worker(
         chunks = prepare_chunks(doc.document_text)
 
         if not chunks:
-            logging.warning(
-                f"Document {doc_id} resulted in zero chunks after splitting."
-            )
+            logging.warning(f"Document {doc_id} resulted in zero chunks.")
             return doc_id, True, "Processed (no chunks)", 0, 0
+
+        cache_key = sha256("".join(chunks).encode("utf-8")).hexdigest()
+        if embedder_instance._get_cache(cache_key) is not None:
+            return doc_id, True, "Already cached", len(chunks), 0
 
         num_tokens = count_tokens("".join(chunks))
         get_embeddings_with_retry(embedder_instance, chunks)
@@ -108,7 +111,7 @@ def process_document_worker(
         logging.error(
             f"Error processing document {doc_id} in worker thread: {e}",
             exc_info=True,
-        )  # Log traceback
+        )
         return doc_id, False, str(e), 0, 0
 
 
