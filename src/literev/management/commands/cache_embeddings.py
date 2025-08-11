@@ -1,295 +1,273 @@
-import concurrent.futures
+from __future__ import annotations
+
+import concurrent.futures as cf
 import logging
 import time
 
+from dataclasses import dataclass
 from hashlib import sha256
 from http.client import RemoteDisconnected
-from typing import Any, Tuple
+from pathlib import Path
+from typing import Iterable, Iterator, List, Tuple
 
 import backoff
 import tiktoken
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
+from elasticsearch import Elasticsearch, helpers
+from rago.augmented import OpenAIAug
 from rago.augmented.base import EmbeddingType
 from rago.extensions.cache import CacheFile
 from requests.exceptions import ConnectionError, RequestException
-from tqdm.auto import tqdm  # progress bar
+from tqdm.auto import tqdm
 from urllib3.exceptions import IncompleteRead
 
-from literev.libs.collectors import ElasticSearchCollector
 from literev.libs.rag_classes import HactarAug
 from literev.libs.rag_pdf import prepare_chunks
 
-CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
-
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 200
-
-#! THE SAME EMBEDDING MODEL NEEDS TO BE USED ACROSS LITEREV
-EMBEDDING_MODEL = (
-    "mxbai-embed-large:latest"  # "nomic-embed-text" #suggested model
-)
-
-MAX_WORKERS = 5
-CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
-MODULE_NAME = "hactar"
-AUG_CACHE = CacheFile(target_dir=CACHE_DIR / f"aug_{MODULE_NAME}")
-
-
+LOGGER = logging.getLogger(__name__)
 logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+    level=logging.INFO,
+    format="%(asctime)s — %(levelname)s — %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 
+CHAMBERS = {"penal_court", "civil_court", "administrative_court"}
+EMBEDDING_MODEL = {
+    "hactar": "mxbai-embed-large:latest",
+    "openai": "text-embedding-ada-002",
+}
+CACHE_DIR = Path(settings.LITEREV_CACHE_DIR) / "rago"
+MAX_WORKERS_DEFAULT = 5
 
-def count_tokens(text: str) -> int:
-    """Count tokens in text using tiktoken."""
-    encoding = tiktoken.get_encoding("cl100k_base")
-    return len(encoding.encode(text))
+
+@dataclass(slots=True)
+class MetaData:
+    doc_id: str
+    chamber: str
+    document_text: str
+    procedure_type: str
+    decision_type: str
+    decision_date: str
+    descriptors: str
+    summary: str
+    standards: str
+    result: str
+    es_score: float
+
+
+def stream_es_documents(
+    index_name: str,
+    *,
+    page_size: int = 100,
+) -> Iterator[MetaData]:
+    """
+    Yield one ``MetaData`` per document from *index_name*.
+
+    Uses ``helpers.scan`` which transparently maintains the scroll context.
+    """
+    es = Elasticsearch(
+        [settings.ES_HOST_URL],
+        basic_auth=(settings.ES_USERNAME, settings.ES_PASSWORD),
+        verify_certs=settings.ES_SSL_CERTS,
+        request_timeout=120,
+    )
+
+    query = {"query": {"match_all": {}}}
+    scan = helpers.scan(
+        es,
+        index=index_name,
+        query=query,
+        size=page_size,
+        scroll="15m",
+        preserve_order=True,
+        raise_on_error=False,
+    )
+
+    emitted = 0
+    for hit in scan:
+        src = hit["_source"]
+        text = src.get("document_text") or ""
+        if not text:
+            continue
+
+        yield MetaData(
+            doc_id=src.get("id"),
+            chamber=src.get("collector_name", ""),
+            document_text=text,
+            procedure_type=src.get("procedure_type", ""),
+            decision_type=src.get("decision_type", ""),
+            decision_date=src.get("decision_date", ""),
+            descriptors=src.get("descriptors", ""),
+            summary=src.get("summary", ""),
+            standards=src.get("standards", ""),
+            result=src.get("result", ""),
+            es_score=hit.get("_score", 0.0),
+        )
+        emitted += 1
+        if emitted % 1_000 == 0:
+            LOGGER.info(f"… streamed {emitted} docs so far")
+
+
+def _count_tokens(text: str) -> int:
+    enc = tiktoken.get_encoding("cl100k_base")
+    return len(enc.encode(text))
 
 
 @backoff.on_exception(
     backoff.expo,
     (RequestException, ConnectionError, RemoteDisconnected, IncompleteRead),
     max_tries=5,
-    max_time=300,  # Maximum total time to try (5 minutes)
+    max_time=300,
     jitter=None,
-    logger=logging.getLogger(__name__),
+    logger=LOGGER,
 )
-def get_embeddings_with_retry(
-    embedder: HactarAug, chunks: list[str]
-) -> EmbeddingType:
-    """Get embeddings with retry logic."""
-    try:
-        return embedder.get_embedding(chunks)
-
-    except (RequestException, ConnectionError) as e:
-        logging.warning(f"Network error during embedding: {e!s}")
-        raise
-    except (RemoteDisconnected, IncompleteRead) as e:
-        logging.warning(f"Connection interrupted: {e!s}")
-        raise
-    except Exception as e:
-        logging.error(
-            f"Unexpected error during embedding: {e!s}", exc_info=True
-        )
-        raise
+def _embed_with_retry(embedder, chunks: List[str]) -> EmbeddingType:  # type: ignore[valid-type]
+    return embedder.get_embedding(chunks)
 
 
-def process_document_worker(
-    doc: Any, embedder_instance: HactarAug
+def _embed_document(
+    doc,
+    *,
+    embedder,
+    cache: CacheFile,  # type: ignore[valid-type]
 ) -> Tuple[str, bool, str, int, int]:
-    """
-    Worker function to process a single document in a separate thread.
+    doc_id = getattr(doc, "doc_id", "unknown")
+    chunks = prepare_chunks(doc.document_text)
 
-    Args:
-        doc: The document object (assuming it has doc_id and document_text attributes).
-        embedder_instance: The shared instance of HactarAug.
+    if not chunks:
+        return doc_id, True, "split-empty", 0, 0
 
-    Returns:
-        A tuple containing:
-        (doc_id, success_status, message, num_chunks, num_tokens)
-    """
-    doc_id = getattr(doc, "doc_id", "unknown_id")
+    key = sha256("".join(chunks).encode()).hexdigest()
+    if cache.load(key) is not None:
+        return doc_id, True, "cached", len(chunks), 0
+
     try:
-        chunks = prepare_chunks(doc.document_text)
+        vectors = _embed_with_retry(embedder, chunks)
+    except Exception as err:  # pragma: no cover
+        return doc_id, False, str(err), 0, 0
 
-        if not chunks:
-            logging.warning(f"Document {doc_id} resulted in zero chunks.")
-            return doc_id, True, "Processed (no chunks)", 0, 0
-
-        cache_key = sha256("".join(chunks).encode("utf-8")).hexdigest()
-        if embedder_instance._get_cache(cache_key) is not None:
-            return doc_id, True, "Already cached", len(chunks), 0
-
-        num_tokens = count_tokens("".join(chunks))
-        get_embeddings_with_retry(embedder_instance, chunks)
-        return doc_id, True, "Successfully processed", len(chunks), num_tokens
-
-    except Exception as e:
-        logging.error(
-            f"Error processing document {doc_id} in worker thread: {e}",
-            exc_info=True,
-        )
-        return doc_id, False, str(e), 0, 0
-
-
-def _process_documents_with_threadpool(
-    documents: list, embedder: HactarAug, max_workers=MAX_WORKERS
-) -> tuple:
-    failed_docs_info = []
-    successful_docs_count = 0
-    total_chunks_processed = 0
-    total_tokens_processed = 0
-
-    with tqdm(
-        total=len(documents),
-        desc="Embedding documents",
-        ncols=120,
-        leave=False,
-        position=0,
-        dynamic_ncols=False,
-    ) as pbar:
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=max_workers
-        ) as executor:
-            futures = {
-                executor.submit(
-                    process_document_worker, doc, embedder
-                ): getattr(doc, "doc_id", f"unknown_{i}")
-                for i, doc in enumerate(documents)
-            }
-            for future in concurrent.futures.as_completed(futures):
-                doc_id, success, chunks, tokens = _handle_future(
-                    future, futures[future], failed_docs_info, pbar
-                )
-                if success:
-                    successful_docs_count += 1
-                    total_chunks_processed += chunks
-                    total_tokens_processed += tokens
-
+    cache.save(key, vectors)
     return (
-        successful_docs_count,
-        total_chunks_processed,
-        total_tokens_processed,
-        failed_docs_info,
+        doc_id,
+        True,
+        "embedded",
+        len(chunks),
+        _count_tokens("".join(chunks)),
     )
 
 
-def _handle_future(
-    future, original_doc_id: str, failed_docs_info: list, pbar
-) -> tuple:
-    try:
-        doc_id, success, message, num_chunks, num_tokens = future.result()
-        if not success:
-            failed_docs_info.append((doc_id, message))
+def _process_pool(
+    docs: Iterable,
+    *,
+    embedder,
+    cache: CacheFile,
+    workers: int,
+) -> Tuple[int, int, int, list]:
+    succeeded = chunks_total = tokens_total = 0
+    failed: list[Tuple[str, str]] = []
 
-        pbar.update(1)
-        pbar.set_postfix(
-            {
-                "Failed": len(failed_docs_info),
-                "Last ID": doc_id,
-                "Status": "OK" if success else "ERR",
-            },
-            refresh=True,
-        )
+    with (
+        tqdm(total=len(docs), desc="Embedding", ncols=120) as bar,
+        cf.ThreadPoolExecutor(max_workers=workers) as pool,
+    ):
+        fut_to_id = {
+            pool.submit(
+                _embed_document, d, embedder=embedder, cache=cache
+            ): getattr(d, "doc_id", "unknown")
+            for d in docs
+        }
+        for fut in cf.as_completed(fut_to_id):
+            doc_id, ok, msg, n_chunks, n_tokens = fut.result()
+            if ok:
+                succeeded += 1
+                chunks_total += n_chunks
+                tokens_total += n_tokens
+            else:
+                failed.append((doc_id, msg))
+            bar.update(1)
+            bar.set_postfix(failed=len(failed), last=doc_id)
 
-        return doc_id, success, num_chunks, num_tokens
-
-    except Exception as exc:
-        logging.error(
-            f"Error retrieving result for document ID {original_doc_id}: {exc}",
-            exc_info=True,
-        )
-        failed_docs_info.append((original_doc_id, str(exc)))
-        pbar.update(1)
-        pbar.set_postfix(
-            {
-                "Failed": len(failed_docs_info),
-                "Last ID": original_doc_id,
-                "Status": "ERR",
-            },
-            refresh=True,
-        )
-        return original_doc_id, False, 0, 0
-
-
-def _log_results(
-    duration: float,
-    total_docs: int,
-    successful: int,
-    failed_docs_info: list,
-    chunks: int,
-    tokens: int,
-) -> None:
-    logging.info("-" * 50)
-    logging.info(f"Processing finished in {duration:.2f} seconds.")
-    logging.info(f"Total documents processed: {total_docs}")
-    logging.info(f"Successfully embedded: {successful}")
-    logging.info(f"Failed to process: {len(failed_docs_info)}")
-    logging.info(f"Total chunks generated: {chunks}")
-    logging.info(f"Total tokens estimated: {tokens}")
-
-    if failed_docs_info:
-        logging.warning("--- Failed Document Details ---")
-        for doc_id, error in failed_docs_info:
-            logging.warning(f"  - Document {doc_id}: {error}")
-        logging.warning("-" * 50)
+    return succeeded, chunks_total, tokens_total, failed
 
 
 class Command(BaseCommand):
-    help = "Generate and cache FAISS index for document embeddings"
+    """Populate the local embedding cache.
 
-    def add_arguments(self, parser):
+    Example
+    -------
+    python manage.py cache_embeddings --index penal_court --provider openai
+    """
+
+    help = "Pre-compute and store embedding vectors for every document in an ES index."
+
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
-            "--index-name",
-            type=str,
+            "--index",
             required=True,
-            help="The name of the legal chamber to generate embeddings for.",
+            help=f"Target ES index ({', '.join(sorted(CHAMBERS))})",
+        )
+        parser.add_argument(
+            "--provider",
+            choices=("hactar", "openai"),
+            default="hactar" if settings.USE_HACTAR_LLM else "openai",
+            help="Embedding backend",
         )
         parser.add_argument(
             "--max-workers",
-            type=str,
-            required=False,
-            help="How many threads should work in parallel.",
-            default=5,
+            type=int,
+            default=MAX_WORKERS_DEFAULT,
+            help="Parallel threads (≤8 ideal)",
         )
 
-    def handle(self, *args, **options):
-        index_name = options["index_name"]
-        if index_name not in CHAMBERS_NAME:
-            logging.error(
-                f"index_name must be one of the following : {CHAMBERS_NAME!s}"
+    def handle(self, *args, **opts):
+        index: str = opts["index"]
+        provider: str = opts["provider"]
+        workers: int = opts["max_workers"]
+
+        if index not in CHAMBERS:
+            raise SystemExit(
+                self.style.ERROR(
+                    f"--index must be one of {', '.join(sorted(CHAMBERS))}"
+                )
             )
-            raise
 
-        MAX_WORKERS = int(options["max_workers"])
-        if MAX_WORKERS > 8:
-            logging.error("Please provide a smaller max-workers value")
-            raise
+        cache = CacheFile(CACHE_DIR / f"aug_{provider}")
+        model_name = EMBEDDING_MODEL[provider]
 
-        collector = ElasticSearchCollector(index_name=index_name)
-        embedder = HactarAug(
-            api_key=settings.HACTAR_API_KEY,
-            model_name=EMBEDDING_MODEL,
+        embedder_cls = HactarAug if provider == "hactar" else OpenAIAug
+        embedder = embedder_cls(
+            api_key=settings.HACTAR_API_KEY
+            if provider == "hactar"
+            else settings.OPENAI_API_KEY,
+            model_name=model_name,
             top_k=5,
-            cache=AUG_CACHE,
+            cache=cache,
         )
+
         try:
-            logging.info(
-                f"Collecting all documents from corpus: {collector.index_name} ..."
-            )
-            documents = collector.collect_all_documents()
-            logging.info(f"Total documents to process: {len(documents)}")
+            LOGGER.info(f"Streaming documents from ES index '{index}' …")
+            docs = list(stream_es_documents(index))
+            LOGGER.info(f"→ {len(docs)} documents streamed")
+        except Exception as exc:  # pragma: no cover
+            LOGGER.exception(f"Elasticsearch streaming failed: {exc}")
+            return
 
-            if not documents:
-                logging.info("No documents found to process.")
-                return
+        LOGGER.info(f"→ {len(docs)} documents")
+        if not docs:
+            return
 
-            start_time = time.time()
-            results = _process_documents_with_threadpool(
-                documents, embedder, MAX_WORKERS
-            )
-            duration = time.time() - start_time
+        t0 = time.time()
+        success_count, n_chunks, n_tokens, failed = _process_pool(
+            docs, embedder=embedder, cache=cache, workers=workers
+        )
 
-            (
-                successful_count,
-                chunks_processed,
-                tokens_processed,
-                failed_docs,
-            ) = results
-            _log_results(
-                duration,
-                len(documents),
-                successful_count,
-                failed_docs,
-                chunks_processed,
-                tokens_processed,
-            )
+        elapsed = time.time() - t0
 
-        except Exception as e:
-            logging.error(
-                f"An critical error occurred during the process: {e}",
-                exc_info=True,
-            )
-            raise
+        LOGGER.info(
+            f"{success_count}/{len(docs)} docs — {n_chunks} chunks — {n_tokens} tokens — {elapsed:.1f}s"
+        )
+
+        if failed:
+            LOGGER.warning(f"{len(failed)} failures (showing 5): {failed[:5]}")
