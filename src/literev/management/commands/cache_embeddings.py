@@ -16,14 +16,13 @@ import tiktoken
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 from elasticsearch import Elasticsearch, helpers
-from rago.augmented import OpenAIAug
 from rago.augmented.base import EmbeddingType
 from rago.extensions.cache import CacheFile
 from requests.exceptions import ConnectionError, RequestException
 from tqdm.auto import tqdm
 from urllib3.exceptions import IncompleteRead
 
-from literev.libs.rag_classes import HactarAug
+from literev.libs.rag_classes import HactarAug, OpenAIAug
 from literev.libs.rag_pdf import prepare_chunks
 
 LOGGER = logging.getLogger(__name__)
