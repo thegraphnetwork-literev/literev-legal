@@ -22,7 +22,7 @@ from requests.exceptions import ConnectionError, RequestException
 from tqdm.auto import tqdm
 from urllib3.exceptions import IncompleteRead
 
-from literev.libs.rag_classes import HactarAug, OpenAIAug
+from literev.libs.rag_classes import HactarAug, OpenAIEmbedAug
 from literev.libs.rag_pdf import prepare_chunks
 
 LOGGER = logging.getLogger(__name__)
@@ -123,6 +123,17 @@ def _count_tokens(text: str) -> int:
     logger=LOGGER,
 )
 def _embed_with_retry(embedder, chunks: List[str]) -> EmbeddingType:  # type: ignore[valid-type]
+    """Embed the provided text chunks using the specified embedder.
+
+    Parameters
+    ----------
+    embedder: The embedding provider instance (HactarAug or OpenAIEmbedAug).
+    chunks: List of text chunks to embed.
+
+    Returns
+    -------
+    EmbeddingType: The embedding vectors for the provided chunks.
+    """
     return embedder.get_embedding(chunks)
 
 
@@ -157,19 +168,19 @@ def _embed_document(
     )
 
 
-def _process_pool(
+def _process_documents_with_threadpool(
     docs: Iterable,
     *,
     embedder,
     cache: CacheFile,
-    workers: int,
+    max_workers: int = MAX_WORKERS_DEFAULT,
 ) -> Tuple[int, int, int, list]:
     succeeded = chunks_total = tokens_total = 0
     failed: list[Tuple[str, str]] = []
 
     with (
         tqdm(total=len(docs), desc="Embedding", ncols=120) as bar,
-        cf.ThreadPoolExecutor(max_workers=workers) as pool,
+        cf.ThreadPoolExecutor(max_workers=max_workers) as pool,
     ):
         fut_to_id = {
             pool.submit(
@@ -235,7 +246,7 @@ class Command(BaseCommand):
         cache = CacheFile(CACHE_DIR / f"aug_{provider}")
         model_name = EMBEDDING_MODEL[provider]
 
-        embedder_cls = HactarAug if provider == "hactar" else OpenAIAug
+        embedder_cls = HactarAug if provider == "hactar" else OpenAIEmbedAug
         embedder = embedder_cls(
             api_key=settings.HACTAR_API_KEY
             if provider == "hactar"
@@ -258,8 +269,10 @@ class Command(BaseCommand):
             return
 
         t0 = time.time()
-        success_count, n_chunks, n_tokens, failed = _process_pool(
-            docs, embedder=embedder, cache=cache, workers=workers
+        success_count, n_chunks, n_tokens, failed = (
+            _process_documents_with_threadpool(
+                docs, embedder=embedder, cache=cache, workers=workers
+            )
         )
 
         elapsed = time.time() - t0
