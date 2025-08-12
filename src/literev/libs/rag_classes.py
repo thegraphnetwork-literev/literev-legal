@@ -30,7 +30,10 @@ REQUEST_TIMEOUT_S: int = 120
 
 class HactarConnectionHelper:
     def check_hactar_api_connection(
-        self, base_url: str, headers: dict, verify_ssl: bool = True
+        self,
+        base_url: str,
+        headers: dict,
+        verify_ssl: bool = True,
     ) -> None:
         """Test the connection to Hactar API."""
         try:
@@ -68,7 +71,6 @@ class HactarAug(HactarConnectionHelper, AugmentedBase):
             self.api_base_url,
             self.headers,
             verify_ssl=HACTAR_VERIFY_SSL,
-            timeout=REQUEST_TIMEOUT_S,
         )
 
     def get_embedding(self, content: list[str]) -> EmbeddingType:
