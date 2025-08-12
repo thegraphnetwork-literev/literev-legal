@@ -74,41 +74,48 @@ class HactarAug(HactarConnectionHelper, AugmentedBase):
         )
 
     def get_embedding(self, content: list[str]) -> EmbeddingType:
-        """Retrieve the embedding for a given text using Hactar API.
-        \nSources:
-        - https://docs.openwebui.com/getting-started/api-endpoints/
-        - https://github.com/ollama/ollama/blob/main/docs/api.md#generate-embeddings
-        """
-
+        """Retrieve embeddings from Hactar in fixed-size batches to avoid 413s."""
         cache_key = sha256("".join(content).encode("utf-8")).hexdigest()
         cached = self._get_cache(cache_key)
         if cached is not None:
             return cast(EmbeddingType, cached)
 
+        if not content:
+            return np.empty((0, 0), dtype=np.float32)
+
         url = f"{self.api_base_url}/ollama/api/embed"
-        data = {"model": self.model_name, "input": content}
+        batch_size: int = 64
 
-        logger.info("Requesting embeddings from Hactar...")
-
-        response = requests.post(
-            url,
-            headers=self.headers,
-            json=data,
-            verify=HACTAR_VERIFY_SSL,
-            timeout=REQUEST_TIMEOUT_S,
+        logger.info(
+            "Requesting embeddings from Hactar... (batch_size=%s)", batch_size
         )
-        response.raise_for_status()
-        result_json = response.json()
 
-        if "embeddings" not in result_json:
-            raise ValueError(f"Unexpected API response format: {result_json}")
+        chunks_vecs: list[np.ndarray] = []
+        for i in range(0, len(content), batch_size):
+            inputs = content[i : i + batch_size]
+            resp = requests.post(
+                url,
+                headers=self.headers,
+                json={"model": self.model_name, "input": inputs},
+                verify=HACTAR_VERIFY_SSL,
+                timeout=REQUEST_TIMEOUT_S,
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            if "embeddings" not in payload:
+                raise ValueError(f"Unexpected API response format: {payload}")
 
-        result = np.array(result_json["embeddings"], dtype=np.float32)
-        if result.ndim == 1:
-            result = result.reshape(1, -1)
+            arr = np.array(payload["embeddings"], dtype=np.float32)
+            if arr.ndim == 1:
+                arr = arr.reshape(1, -1)
+            chunks_vecs.append(arr)
 
+        result = (
+            np.vstack(chunks_vecs)
+            if chunks_vecs
+            else np.empty((0, 0), dtype=np.float32)
+        )
         self._save_cache(cache_key, result)
-
         return result
 
     def search(
