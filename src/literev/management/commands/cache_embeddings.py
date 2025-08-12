@@ -271,7 +271,7 @@ class Command(BaseCommand):
         t0 = time.time()
         success_count, n_chunks, n_tokens, failed = (
             _process_documents_with_threadpool(
-                docs, embedder=embedder, cache=cache, workers=workers
+                docs, embedder=embedder, cache=cache, max_workers=workers
             )
         )
 
