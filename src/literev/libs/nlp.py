@@ -13,10 +13,11 @@ import tiktoken
 
 from django.conf import settings
 from openai import OpenAI
+from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
 from rago.retrieval import StringRet
 
-from literev.libs.rag_classes import HactarAug, OpenAIEmbedAug
+from literev.libs.rag_classes import HactarAug
 from literev.libs.rag_pdf import prepare_chunks
 from literev.models import (
     Cluster,
@@ -378,7 +379,7 @@ def build_prompt(cluster: Cluster, USE_HACTAR_LLM: bool) -> str:
                 cache=AUG_CACHE,
             )
         else:
-            augmented = OpenAIEmbedAug(
+            augmented = OpenAIAug(
                 api_key=settings.OPENAI_API_KEY,
                 top_k=5,
                 model_name="text-embedding-ada-002",

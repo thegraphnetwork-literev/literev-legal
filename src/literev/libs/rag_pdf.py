@@ -15,12 +15,13 @@ from django.db.models.query import QuerySet
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from pydantic import BaseModel, Field, create_model, field_validator
 from rago import Rago
+from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.libs.parsing import extract_after_endroit
-from literev.libs.rag_classes import HactarAug, HactarGen, OpenAIEmbedAug
+from literev.libs.rag_classes import HactarAug, HactarGen
 from literev.libs.scoring import (
     get_faithfulness_score,
     sort_documents_by_es_score,
@@ -222,7 +223,7 @@ class OpenAIAnswerClient:
             )
 
         else:
-            augmented = OpenAIEmbedAug(
+            augmented = OpenAIAug(
                 api_key=self.api_key,
                 top_k=5,
                 model_name="text-embedding-ada-002",
@@ -725,7 +726,9 @@ class RagAnswersManager:
                 "citation_context": answer_dict["citation_context"],
             },
         )
-        logger.info(f"[RAG] Saved answer to cache for document #{document.id}")
+        logger.debug(
+            f"[RAG] Saved answer to cache for document #{document.id}"
+        )
 
     def _create_and_save_empty_response(
         self,
@@ -747,7 +750,9 @@ class RagAnswersManager:
                 "citation_context": [],
             },
         )
-        logger.info(f"[RAG] Saved answer to cache for document #{document.id}")
+        logger.debug(
+            f"[RAG] Saved answer to cache for document #{document.id}"
+        )
 
     def get_and_save_answers_from_documents(
         self, documents: list[Document], max_doc_ans: int | None = None

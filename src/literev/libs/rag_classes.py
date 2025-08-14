@@ -6,21 +6,18 @@ import json
 import logging
 
 from hashlib import sha256
-from http.client import RemoteDisconnected
 from typing import cast
 
-import backoff
 import numpy as np
 import requests
 
 from django.conf import settings
 from pydantic import BaseModel
-from rago.augmented import OpenAIAug as _RagoOpenAIAug
+
+# from rago.augmented import OpenAIAug as _RagoOpenAIAug
 from rago.augmented.base import AugmentedBase, EmbeddingType
 from rago.generation.base import GenerationBase
-from requests.exceptions import ConnectionError, RequestException
 from typeguard import typechecked
-from urllib3.exceptions import IncompleteRead
 
 logger = logging.getLogger(__name__)
 
@@ -294,85 +291,3 @@ class HactarGen(HactarConnectionHelper, GenerationBase):
         result = response.json()
         self.logs["model_params"] = model_params
         return cast(str, result.get("message", {}).get("content", ""))
-
-
-@typechecked
-class OpenAIEmbedAug(AugmentedBase):
-    """OpenAI embeddings overriding the rago OpenAIAug class."""
-
-    default_model_name = "text-embedding-ada-002"
-    default_top_k = 3
-
-    def _setup(self) -> None:
-        if not self.api_key:
-            raise ValueError("API key for OpenAI is required.")
-
-        self._client = _RagoOpenAIAug(
-            api_key=self.api_key,
-            model_name=self.model_name or self.default_model_name,
-            top_k=self.top_k or self.default_top_k,
-            cache=None,  # avoid double/different-key caching inside rago
-        )
-
-    @backoff.on_exception(
-        backoff.expo,
-        (
-            RequestException,
-            ConnectionError,
-            RemoteDisconnected,
-            IncompleteRead,
-        ),
-        max_tries=5,
-        max_time=300,
-        jitter=None,
-        logger=logger,
-    )
-    def _call_provider(self, content: list[str]) -> EmbeddingType:
-        """Call the OpenAI API to get embeddings for `content`."""
-        if not self._client:
-            raise ValueError("OpenAI client is not initialized.")
-
-        return self._client.get_embedding(content)
-
-    def get_embedding(self, content: list[str]) -> EmbeddingType:
-        """Return embeddings for `content` with cache pre/post around provider call."""
-
-        cache_key = sha256("".join(content).encode("utf-8")).hexdigest()
-
-        cached = self._get_cache(cache_key)
-        if cached is not None:
-            logger.info(f"Loading OpenAI embedding from cache: {cache_key}")
-            return cast(EmbeddingType, cached)
-
-        logger.info("Requesting embeddings from OpenAI…")
-        result = self._call_provider(content)
-
-        # Normalize to float32, 2-D
-        arr = np.array(result, dtype=np.float32)
-        if arr.ndim == 1:
-            arr = arr.reshape(1, -1)
-
-        self._save_cache(cache_key, arr)
-        return arr
-
-    def search(
-        self, query: str, documents: list[str], top_k: int = 0
-    ) -> list[str]:
-        if not hasattr(self, "db") or not self.db:
-            raise RuntimeError("Vector database (db) is not initialized.")
-
-        document_encoded = self.get_embedding(documents)
-        query_encoded = self.get_embedding([query])
-
-        k = top_k or self.top_k or 3
-        self.db.embed(document_encoded)
-        scores, indices = self.db.search(query_encoded, top_k=k)
-
-        self.logs["indices"] = indices
-        self.logs["scores"] = scores
-        self.logs["search_params"] = {
-            "query_encoded": query_encoded,
-            "top_k": top_k,
-        }
-
-        return [documents[i] for i in indices if i >= 0]
