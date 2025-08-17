@@ -160,7 +160,7 @@ jobs:
           rm -rf "${CONDA_PREFIX}/lib/python3.10/site-packages"/certifi-*.dist-info
 
       - name: Install dependencies
-        run: poetry install
+        run: ./scripts/install-dev.sh
 
       - name: Clean-up
         run: |
@@ -278,7 +278,7 @@ jobs:
         rm -rf "${CONDA_PREFIX}/lib/python3.10/site-packages"/certifi-*.dist-info
 
     - name: Install dependencies
-      run: poetry install
+      run: ./scripts/install-dev.sh
 
     - name: Run linter
       run: makim tests.lint
@@ -359,7 +359,7 @@ jobs:
           rm -rf "${CONDA_PREFIX}/lib/python3.10/site-packages"/certifi-*.dist-info
 
       - name: Install dependencies
-        run: poetry install
+        run: ./scripts/install-dev.sh
 
       - name: Clean-up and Setup
         run: |

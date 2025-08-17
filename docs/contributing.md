@@ -75,7 +75,7 @@ $ conda activate literev-legal
 ```
 3. Install your local project copy into your conda environment:
 ```bash
-$ poetry install
+$ ./scripts/install-dev.sh
 ```
 4. Create a branch for local development:
 ```bash

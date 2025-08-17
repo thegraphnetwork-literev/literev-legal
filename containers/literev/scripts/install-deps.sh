@@ -4,8 +4,8 @@ poetry config virtualenvs.create false
 
 if [[ "$ENV" == "prod" ]]; then
   poetry update
-  poetry install --no-root --only main
+  ./scripts/install-dev.sh --no-root --only main
 else
-  poetry install --no-root
+  ./scripts/install-dev.sh --no-root
 fi
 set +ex
