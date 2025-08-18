@@ -13,8 +13,6 @@ import requests
 
 from django.conf import settings
 from pydantic import BaseModel
-
-# from rago.augmented import OpenAIAug as _RagoOpenAIAug
 from rago.augmented.base import AugmentedBase, EmbeddingType
 from rago.generation.base import GenerationBase
 from typeguard import typechecked

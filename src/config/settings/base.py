@@ -296,7 +296,7 @@ LITEREV_CACHE_DIR = Path(
 CACHE_ACTIVE = env.bool("LITEREV_CACHE_ACTIVE", False)
 CACHE_EXPIRATION = 3600  # seconds
 
-MIN_CONFIDENCE = env.float("MIN_CONFIDENCE", default=0.0)
+MIN_CONFIDENCE = float(env("MIN_CONFIDENCE", default="0.0") or "0.0")
 
 # LOGGING
 LOGGING_LEVEL = logging.WARNING
