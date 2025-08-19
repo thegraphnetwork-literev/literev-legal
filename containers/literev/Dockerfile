@@ -75,7 +75,6 @@ RUN mkdir /tmp/scripts
 COPY --chown=literev:literev scripts/install-deps.sh /tmp/scripts/install-deps.sh
 COPY --chown=literev:literev scripts/install-prod.sh /tmp/scripts/install-prod.sh
 COPY --chown=literev:literev scripts/install-dev.sh /tmp/scripts/install-dev.sh
-COPY --chown=literev:literev scripts/patch_gensim.py /tmp/scripts/patch_gensim.py
 COPY --chown=literev:literev pyproject.toml /tmp/pyproject.toml
 COPY --chown=literev:literev README.md /tmp/README.md
 
