@@ -51,6 +51,7 @@ env:
   REDIS_HOST: localhost
   REDIS_DB: 0
   CLUSTERING_MIN_DOCUMENTS: 20
+  MIN_CONFIDENCE: 0.0
 
 jobs:
   check_branch:
