@@ -34,6 +34,8 @@ esac
 
 uv pip install -e "."
 
+python scripts/patch_gensim.py
+
 # Install spaCy model for docs/dev (outside package metadata)
 # prefer downloader to stay version-compatible with installed spacy:
 python -m spacy download fr_core_news_sm

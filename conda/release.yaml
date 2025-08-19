@@ -5,7 +5,6 @@ channels:
 dependencies:
   - nodejs >=18
   - python 3.11.*
-  - poetry >=2
   - pip
   - uv
   - pip:

@@ -9,6 +9,6 @@ cd "$SCRIPT_DIR/.."
 # Make uv install into the current interpreter (conda/venv)
 export UV_PYTHON="$(python -c 'import sys; print(sys.executable)')"
 
-./scripts/install-prod.sh
+${SCRIPT_DIR}/install-prod.sh
 
 uv pip install -e ".[dev]"

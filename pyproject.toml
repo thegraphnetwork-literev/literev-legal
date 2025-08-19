@@ -22,7 +22,6 @@ dependencies = [
   "redis >=5.0.3",
   "scikit-learn >=1.5.0",  # NumPy 2 support
   "spacy >=3.8.0,<3.9",
-  "gensim >=4.3.2",
   "pip >=24.0",
   "lingua-language-detector >=2.0.2",
   "hdbscan >=0.8.33",
@@ -38,7 +37,7 @@ dependencies = [
   "matplotlib >=3.9.2",
   "werkzeug >=3",
   "djangorestframework >=3.15.2",
-  "rago[base,openai,ollama] >=0.14.3",  # pulls numpy >=2
+  "rago[base,ollama] >=0.14.3",  # pulls numpy >=2
   "langchain >=0.3.6",
   "django-filter >=24.3",
   "jsbeautifier ==1.15.1",
