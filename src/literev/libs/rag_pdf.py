@@ -195,8 +195,12 @@ class QuestionTypeClassification(BaseModel):
 def prepare_chunks(text: str) -> list[str]:
     """Split input text into overlapping chunks for better retrieval."""
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000, chunk_overlap=200
+        chunk_size=1000,
+        chunk_overlap=50,
+        separators=["\n\n", "\n", ".", " ", ""],
+        keep_separator=True,
     )
+
     text_after_endroit = extract_after_endroit(text)
 
     return splitter.split_text(text_after_endroit)
@@ -310,7 +314,9 @@ class OpenAIAnswerClient:
             )
 
         rag = Rago(
-            retrieval=StringRet(chunks),
+            retrieval=StringRet(
+                chunks
+            ),  # Changes format of chunks from list of str to retrievalbase
             augmented=augmented,
             generation=generation,
         )

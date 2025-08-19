@@ -373,7 +373,7 @@
       }
       // For polar questions when the confidence score is 0 and the answer
       // is classified as negative polar the answer is not shown
-      if (!(documentRag.confidence_score > 0)) return null;
+      // if ((documentRag.confidence_score > 0)) return null;
 
       const divContainer = document.createElement("div");
       divContainer.classList.add("mb-3");
