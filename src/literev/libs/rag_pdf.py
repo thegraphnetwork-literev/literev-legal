@@ -14,14 +14,13 @@ from django.conf import settings
 from django.db.models.query import QuerySet
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from pydantic import BaseModel, Field, create_model, field_validator
-from rago import Rago
 from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.libs.parsing import extract_after_endroit
-from literev.libs.rag_classes import HactarAug, HactarGen
+from literev.libs.rag_classes import CustomRago, HactarAug, HactarGen
 from literev.libs.scoring import (
     get_faithfulness_score,
     sort_documents_by_es_score,
@@ -245,40 +244,32 @@ class OpenAIAnswerClient:
                 cache=GEN_CACHE,
             )
 
-        rag = Rago(
+        rag = CustomRago(
             retrieval=StringRet(chunks),
             augmented=augmented,
             generation=generation,
         )
 
-        rag_answer = rag.prompt(query)
-        citation_context = rag.logs.get("augmented", {}).get("result", [])
+        citation_context = rag.get_top_chunks(query)
 
-        if not isinstance(rag_answer, RAGAnswer):
-            return None
+        rag_answer = rag.get_llm_answer(query, citation_context)
 
-        retrieved_answer = rag_answer.answer.strip().lower()
-
-        not_valid_answers = [
-            "réponse non disponible",
-            "no content available",
-            "error generating response",
-            "no content available",
-        ]
-
-        if not retrieved_answer or any(
-            retrieved_answer.startswith(not_valid_answer)
-            for not_valid_answer in not_valid_answers
-        ):
-            return None
-
-        answer_dict.update(
-            {
-                "answer": rag_answer.answer.strip(),
-                "citation": rag_answer.highlight.strip(),
-                "citation_context": citation_context,
-            }
-        )
+        if isinstance(rag_answer, RAGAnswer):
+            answer_dict.update(
+                {
+                    "answer": rag_answer.answer.strip(),
+                    "citation": rag_answer.highlight.strip(),
+                    "citation_context": citation_context,
+                }
+            )
+        else:
+            answer_dict.update(
+                {
+                    "answer": "Error generating response",
+                    "citation": "",
+                    "citation_context": citation_context,
+                }
+            )
 
         return answer_dict
 
@@ -732,20 +723,21 @@ class RagAnswersManager:
         self,
         cache_key: str,
         document: Document,
+        answer_dict: dict[str, str],
         reason: str = "Réponse non disponible",
     ) -> None:
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
             document=document,
-            citation=reason,
-            answer=reason,
+            citation=answer_dict["citation_context"],
+            answer=answer_dict["answer"],
         )
         DOCUMENT_CACHE.save(
             cache_key,
             {
                 "citation": reason,
-                "answer": reason,
-                "citation_context": [],
+                "answer": answer_dict["answer"],
+                "citation_context": answer_dict["citation_context"],
             },
         )
         logger.info(f"[RAG] Saved result to cache for article #{document.id}")
@@ -808,7 +800,19 @@ class RagAnswersManager:
                 self.project_rag.query, chunks
             )
 
-            if rag_answer_dict:
+            ll_answer = rag_answer_dict["answer"].lower()
+
+            not_valid_answers = [
+                "réponse non disponible",
+                "no content available",
+                "error generating response",
+                "no content available",
+            ]
+
+            if ll_answer and not any(
+                ll_answer.startswith(not_valid_answer)
+                for not_valid_answer in not_valid_answers
+            ):
                 self.save_and_cache_rag_answer(
                     cache_key, document, rag_answer_dict
                 )
@@ -817,7 +821,9 @@ class RagAnswersManager:
                 logger.info(
                     f"There is no answer for query: {self.project_rag.query}, document: {document.id}"
                 )
-                self._create_and_save_empty_response(cache_key, document)
+                self._create_and_save_empty_response(
+                    cache_key, document, rag_answer_dict
+                )
 
             if max_doc_ans and documents_asked > max_doc_ans:
                 self.project_rag.num_documents = documents_asked
