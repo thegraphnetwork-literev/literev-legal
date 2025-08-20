@@ -54,13 +54,15 @@ from literev.models import (
     ProjectRAGStats,
 )
 
-logging.basicConfig(level=settings.LOGGING_LEVEL)
+logging.basicConfig(level=getattr(settings, "LOGGING_LEVEL", logging.INFO))
 logger = logging.getLogger(__name__)
 
 USE_HACTAR_LLM: bool = getattr(settings, "USE_HACTAR_LLM", False)
 MIN_CONFIDENCE = getattr(settings, "RAG_MIN_CONFIDENCE", 0.0)
 
-CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
+CACHE_DIR = (
+    getattr(settings, "LITEREV_CACHE_DIR", Path("/tmp/literev/cache")) / "rago"
+)
 MODULE_NAME = "hactar" if USE_HACTAR_LLM else "openai"
 RET_CACHE = CacheFile(target_dir=CACHE_DIR / f"ret_{MODULE_NAME}")
 AUG_CACHE = CacheFile(target_dir=CACHE_DIR / f"aug_{MODULE_NAME}")
@@ -227,15 +229,15 @@ def get_rag_generator(
         structured_output=structured_output,
     )
 
-    if settings.USE_HACTAR_LLM:
+    if getattr(settings, "USE_HACTAR_LLM", False):
         return HactarGen(
-            api_key=settings.HACTAR_API_KEY,
+            api_key=getattr(settings, "HACTAR_API_KEY", None),
             model_name=model_name or "mistral-small3.1:latest",
             **common_params,  # type: ignore
         )
     else:
         return OpenAIGen(
-            api_key=settings.OPENAI_API_KEY,
+            api_key=getattr(settings, "OPENAI_API_KEY", None),
             model_name=model_name or "gpt-4o-mini",
             **common_params,  # type: ignore
         )
@@ -267,7 +269,7 @@ class OpenAIAnswerClient:
     def get_answer(self, query, chunks):
         answer_dict = {}
 
-        if settings.USE_HACTAR_LLM:
+        if getattr(settings, "USE_HACTAR_LLM", False):
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
                 top_k=30,
@@ -275,7 +277,7 @@ class OpenAIAnswerClient:
                 cache=AUG_CACHE,
             )
             generation = HactarGen(
-                api_key=settings.HACTAR_API_KEY,
+                api_key=getattr(settings, "HACTAR_API_KEY", None),
                 model_name="mistral-small3.1:24b",
                 system_message=self.document_answering_system_prompt,
                 prompt_template=self.document_answering_user_prompt,
