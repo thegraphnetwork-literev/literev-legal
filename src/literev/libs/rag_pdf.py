@@ -198,9 +198,7 @@ def prepare_chunks(text: str) -> list[str]:
     """Split input text into overlapping chunks for better retrieval."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=1000,
-        chunk_overlap=50,
-        separators=["\n\n", "\n", ".", " ", ""],
-        keep_separator=True,
+        chunk_overlap=200,
     )
 
     text_after_endroit = extract_after_endroit(text)
