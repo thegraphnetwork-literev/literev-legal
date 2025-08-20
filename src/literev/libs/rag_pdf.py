@@ -207,6 +207,7 @@ def prepare_chunks(text: str) -> list[str]:
 
 
 def get_rag_generator(
+    system_message: str,
     prompt_template: str,
     structured_output: type[BaseModel],
     output_max_length: int = 2048,
@@ -216,6 +217,7 @@ def get_rag_generator(
     Returns an LLM generator (OpenAI or Hactar) for the given prompt and output schema.
     """
     common_params = dict(
+        system_message=system_message,
         prompt_template=prompt_template,
         temperature=0,
         output_max_length=output_max_length,
@@ -247,6 +249,9 @@ class OpenAIAnswerClient:
         self.document_answering_system_prompt = (
             "You are a factual legal assistant. "
             "Always answer in French based solely on the provided context. "
+            "Before answering, always verify that the question type (open or closed) matches the expected answer format. "
+            "Only respond if the answer is consistent with the question type. "
+            "If the answer format does not correspond to the question type, do not respond."
             "If you are absolutely certain the context has no relevant information, "
             'return exactly the string "Réponse non disponible".'
         )
@@ -348,21 +353,22 @@ class OpenAIAnswerClient:
 class OpenAISummaryGenerator:
     def __init__(self, api_key: str):
         self.api_key = api_key
-        self.summary_template_prompt = (
+
+        self.system_general_summary = (
+            "You are a legal research assistant. "
             "Based on ALL of the given answers extracted from the documents, "
-            "write a concise and coherent summary as a single sentence, in French. "
-            "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
-            "Do not invent or infer arguments that are not explicitly stated. "
-            "Avoid vague or emotional expressions. Focus on legal arguments and facts. "
-            "If there is absolutely no relevant information, return exactly: `Résumé non disponible`. "
-            "\n\n"
-            "**Instructions:**\n"
-            "1. Do NOT mention specific names or individual cases.\n"
-            "2. If all answers agree on one idea, return a single-sentence summary.\n"
-            "3. If there are multiple legal arguments or points of view:\n"
-            "   - Provide a short summary sentence.\n"
-            "The original question is: `{query}`\n\n"
-            "Given Answers:\n"
+            "write a concise and coherent summary as a single sentence, in French.\n\n"
+        )
+
+        self.user_general_summary = (
+            "Question: `{query}`\n\n"
+            "Respond with a **single concise sentence in French**, "
+            "using **only** the legal points mentioned in the answers below.\n\n"
+            "1. Do not mention any specific names or individual cases.  \n"
+            "2. If all answers convey the same idea, simply state that idea.  \n"
+            "3. Otherwise, briefly summarise the differing legal arguments.  \n\n"
+            "**If no relevant information is present**, reply exactly: `Résumé non disponible`.  \n\n"
+            "Provided answers:\n"
             "{context}"
         )
 
@@ -377,7 +383,8 @@ class OpenAISummaryGenerator:
             }
 
         summary_gen = get_rag_generator(
-            prompt_template=self.summary_template_prompt,
+            system_message=self.system_general_summary,
+            prompt_template=self.user_general_summary,
             structured_output=SummaryGeneralAnswer,
         )
 
@@ -413,6 +420,17 @@ class QuestionClassifier:
             "Query:\n{context}"
         )
 
+        self.system_question_classifier = (
+            "You are a question-type classifier.\n"
+            "Decide the label:\n"
+            " - 'closed' if the input can be answered yes/no OR is a truth-apt claim.\n"
+            " - 'open' otherwise.\n"
+            "Treat declarative statements as 'closed' if they can be reframed as a yes/no question.\n"
+            "Be language-agnostic. If ambiguous, choose 'open'.\n"
+            'Output JSON only: {"question_type":"closed"} or {"question_type":"open"}.'
+        )
+        self.user_question_input = "Input:\n{context}"
+
     def get_question_type(self, query: str) -> str:
         """
         Determine whether the user query is open or closed.
@@ -426,7 +444,8 @@ class QuestionClassifier:
         logger.debug("Classifying the question type...")
 
         question_type_gen = get_rag_generator(
-            prompt_template=self.prompt_check_question_type,
+            system_message=self.system_question_classifier,
+            prompt_template=self.user_question_input,
             structured_output=QuestionTypeClassification,
             output_max_length=64,
         )
@@ -446,7 +465,8 @@ class QuestionClassifier:
 class StatsGenerator:
     def __init__(self, api_key):
         self.api_key = api_key
-        self.classification_template_prompt = (
+
+        self.system_classification_answer = (
             "You are a legal assistant. Classify the given answer to a closed-ended question "
             "into one of the following categories:\n\n"
             "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
@@ -454,21 +474,25 @@ class StatsGenerator:
             "- 'peut_etre': Ambiguous, conditional, or partial response.\n"
             "- 'mixte': Contradictory response or no clear stance.\n\n"
             "Respond ONLY with the exact label in French, in lowercase: "
-            "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations.\n\n"
-            "Question: {query}\n"
-            "Given Answer: {context}"
+            "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations."
         )
-        self.evaluate_consideration_template_prompt = (
+
+        self.user_classification_answer = (
+            "Question: {query}\nGiven Answer: {context}"
+        )
+
+        self.system_evaluate_consideration = (
             "You are a legal assistant reviewing a summarized legal answer.\n\n"
             "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
             "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
             "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
-            "{context}\n\n"
             "**Return Format:**\n"
             "argument_1: true\n"
             "argument_2: false\n"
             "... and so on."
         )
+
+        self.user_evaluate_consideration = "{context}"
 
     def generate_closed_answer_statistics(
         self, query: str, answers: list[str]
@@ -511,7 +535,8 @@ class StatsGenerator:
         logger.debug("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = get_rag_generator(
-            prompt_template=self.classification_template_prompt,
+            system_message=self.system_classification_answer,
+            prompt_template=self.user_classification_answer,
             structured_output=ClosedAnswerClassification,
             output_max_length=256,
         )
@@ -652,7 +677,9 @@ class StatsGenerator:
                 )
 
                 consideration_gen = get_rag_generator(
-                    prompt_template=self.evaluate_consideration_template_prompt,
+                    # prompt_template=self.evaluate_consideration_template_prompt,
+                    system_message=self.system_evaluate_consideration,
+                    prompt_template=self.user_evaluate_consideration,
                     structured_output=EvaluationModel,
                     output_max_length=1024,
                 )
