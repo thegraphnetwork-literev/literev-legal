@@ -8,6 +8,7 @@ on:
 env:
   HOST_UID: 1000
   HOST_GID: 1000
+  DOCKER_HOST: unix:///run/user/1000/docker.sock
   DOCKER_CPU_LIMIT: 1.0
   DOCKER_CPU_RESERVATION: 0.5
   LITEREV_USE_MULTIPROCESSING: false
@@ -43,6 +44,7 @@ env:
   CERTBOT_EMAIL: ci@literev.unige.ch
   CERTBOT_DOMAIN: literev.unige.ch
   ACTIONS_RUNNER_DEBUG: true
+  ACTIONS_STEP_DEBUG: true
   PUBMED_REQUEST_TIME_INTERVAL: 0.5
   PUBMEDCENTRAL_REQUEST_TIME_INTERVAL: 0.5
   USE_CONTAINER: False
@@ -56,7 +58,7 @@ env:
 jobs:
   check_branch:
     name: Check if branch is ahead of main
-    runs-on: self-hosted
+    runs-on: [self-hosted, linux, x64, docker]
     steps:
       - uses: actions/checkout@v4
 
@@ -163,6 +165,28 @@ jobs:
       - name: Clean-up
         run: |
           makim clean.all
+
+      - name: Docker preflight diagnostics
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+        run: |
+          set -xeuo pipefail
+          echo "User: $(id -u) / $(id -un)"
+          echo "Groups:"; id
+          echo "Runner labels: $RUNNER_TRACKING_ID (internal)"
+          echo "DOCKER_HOST=${DOCKER_HOST:-<unset>}"
+          echo "Socket:"
+          ls -l /var/run/docker.sock || true
+          if command -v getfacl >/dev/null 2>&1; then getfacl /var/run/docker.sock || true; fi
+          echo "Docker binaries:"
+          command -v docker || true
+          command -v docker-compose || true
+          docker --version || true
+          docker context ls || true
+          echo "Docker info:"
+          docker info || (echo 'docker info failed' >&2; exit 2)
+          echo "Compose version:"
+          docker compose version || (echo 'compose missing' >&2; exit 3)
 
       - name: Remove old database
         run: sugar compose down --options --volumes || true
@@ -362,6 +386,28 @@ jobs:
       - name: Clean-up and Setup
         run: |
           makim clean.all
+
+      - name: Docker preflight diagnostics
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+        run: |
+          set -xeuo pipefail
+          echo "User: $(id -u) / $(id -un)"
+          echo "Groups:"; id
+          echo "Runner labels: $RUNNER_TRACKING_ID (internal)"
+          echo "DOCKER_HOST=${DOCKER_HOST:-<unset>}"
+          echo "Socket:"
+          ls -l /var/run/docker.sock || true
+          if command -v getfacl >/dev/null 2>&1; then getfacl /var/run/docker.sock || true; fi
+          echo "Docker binaries:"
+          command -v docker || true
+          command -v docker-compose || true
+          docker --version || true
+          docker context ls || true
+          echo "Docker info:"
+          docker info || (echo 'docker info failed' >&2; exit 2)
+          echo "Compose version:"
+          docker compose version || (echo 'compose missing' >&2; exit 3)
 
       - name: Remove old database
         run: sugar compose down --options --volumes || true
