@@ -181,7 +181,6 @@ jobs:
         run: makim --verbose django.makemigrations --check
 
       - name: Run tests
-        if: ${{ success() || failure() }}
         run: makim tests.unit --clean-cov
 
       - name: Set coverage report
