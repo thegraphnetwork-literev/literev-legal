@@ -208,6 +208,10 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           repo-token-user-login: 'github-actions[bot]'
 
+      - name: Show Logs
+        if: ${{ failure() }}
+        run: sugar compose logs --options "-n 100"
+
       - name: Stop services
         run: |
           sugar compose stop
@@ -376,6 +380,10 @@ jobs:
         run: |
           sleep 30
           sugar compose ps
+
+      - name: Show Logs
+        if: ${{ failure() }}
+        run: sugar compose logs --options "-n 100"
 
       - name: Stop services
         run: |
