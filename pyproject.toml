@@ -172,7 +172,6 @@ exclude = [
   'tasks.py',
   'table_choice.py',
   'rag_pdf.py',
-  'nlp.py',
   'pipeline.py',
   'collectors.py',
 ]
