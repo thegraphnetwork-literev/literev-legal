@@ -355,21 +355,23 @@ class OpenAISummaryGenerator:
         self.api_key = api_key
 
         self.system_general_summary = (
-            "You are a legal research assistant. "
-            "Based on ALL of the given answers extracted from the documents, "
-            "write a concise and coherent summary as a single sentence, in French.\n\n"
+            "You are a legal research assistant.\n\n"
+            "Produce JSON with exactly two keys:\n"
+            '- "summary": one concise sentence in French that reflects ONLY the legal points present in the provided answers.\n'
+            '- "considerations": an array (0:5) of short legal conditions explicitly supported by the answers.\n\n'
+            'Rules for "considerations":\n'
+            '- Each item MUST be a substantive legal condition/fact (e.g., "conduite sans permis approprié"), not a meta statement about the summary, language, format, or instructions.\n'
+            "- Use short noun phrases (≤ 12 words), no trailing punctuation, no quotes.\n"
+            "- Extract directly from the provided answers; do not invent. If none exist, return [].\n"
+            "- Do not mention names or individual cases.\n"
+            "Output JSON only; no extra text.\n"
         )
 
         self.user_general_summary = (
-            "Question: `{query}`\n\n"
-            "Respond with a **single concise sentence in French**, "
-            "using **only** the legal points mentioned in the answers below.\n\n"
-            "1. Do not mention any specific names or individual cases.  \n"
-            "2. If all answers convey the same idea, simply state that idea.  \n"
-            "3. Otherwise, briefly summarise the differing legal arguments.  \n\n"
-            "**If no relevant information is present**, reply exactly: `Résumé non disponible`.  \n\n"
-            "Provided answers:\n"
-            "{context}"
+            "Question:\n"
+            "{query}\n\n"
+            "Provided answers (source extracts, use ONLY these):\n"
+            "{context}\n"
         )
 
     def get_summary(
