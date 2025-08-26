@@ -13,7 +13,6 @@ import requests
 
 from django.conf import settings
 from pydantic import BaseModel
-from rago import Rago
 from rago.augmented.base import AugmentedBase, EmbeddingType
 from rago.generation.base import GenerationBase
 from typeguard import typechecked
@@ -21,23 +20,6 @@ from typeguard import typechecked
 logger = logging.getLogger(__name__)
 
 HACTAR_VERIFY_SSL = settings.HACTAR_VERIFY_SSL
-
-
-class CustomRago(Rago):
-    def get_top_chunks(self, query: str):
-        ret_data = self.retrieval.get(query)
-        self.logs["retrieval"]["result"] = ret_data
-
-        aug_data = self.augmented.search(query, ret_data)
-        self.logs["augmented"]["result"] = aug_data
-
-        return aug_data
-
-    def get_llm_answer(self, query, context):
-        gen_data = self.generation.generate(query, context=context)
-        self.logs["generation"]["result"] = gen_data
-
-        return gen_data
 
 
 class HactarConnectionHelper:

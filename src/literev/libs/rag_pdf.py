@@ -14,13 +14,14 @@ from django.conf import settings
 from django.db.models.query import QuerySet
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from pydantic import BaseModel, Field, create_model, field_validator
+from rago import Rago
 from rago.augmented import OpenAIAug
 from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
 from literev.libs.parsing import extract_after_endroit
-from literev.libs.rag_classes import CustomRago, HactarAug, HactarGen
+from literev.libs.rag_classes import HactarAug, HactarGen
 from literev.libs.scoring import (
     get_faithfulness_score,
     sort_documents_by_es_score,
@@ -244,15 +245,20 @@ class OpenAIAnswerClient:
                 cache=GEN_CACHE,
             )
 
-        rag = CustomRago(
+        rag = Rago(
             retrieval=StringRet(chunks),
             augmented=augmented,
             generation=generation,
         )
 
-        citation_context = rag.get_top_chunks(query)
+        raw_chunks = rag.retrieval.get(query)
+        rag.logs["retrieval"]["result"] = raw_chunks
 
-        rag_answer = rag.get_llm_answer(query, citation_context)
+        citation_context = rag.augmented.search(query, raw_chunks)
+        rag.logs["augmented"]["result"] = citation_context
+
+        rag_answer = rag.generation.generate(query, citation_context)
+        rag.logs["generation"]["result"] = rag_answer
 
         if isinstance(rag_answer, RAGAnswer):
             answer_dict.update(
