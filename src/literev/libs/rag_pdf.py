@@ -251,14 +251,9 @@ class OpenAIAnswerClient:
             generation=generation,
         )
 
-        raw_chunks = rag.retrieval.get(query)
-        rag.logs["retrieval"]["result"] = raw_chunks
+        rag_answer = rag.prompt(query)
 
-        citation_context = rag.augmented.search(query, raw_chunks)
-        rag.logs["augmented"]["result"] = citation_context
-
-        rag_answer = rag.generation.generate(query, citation_context)
-        rag.logs["generation"]["result"] = rag_answer
+        citation_context = rag.logs["augmented"]["result"]
 
         if isinstance(rag_answer, RAGAnswer):
             answer_dict.update(
