@@ -253,7 +253,7 @@ class OpenAIAnswerClient:
 
         rag_answer = rag.prompt(query)
 
-        citation_context = rag.logs["augmented"]["result"]
+        citation_context = rag.logs.get("augmented", {}).get("result", [])
 
         if isinstance(rag_answer, RAGAnswer):
             answer_dict.update(
