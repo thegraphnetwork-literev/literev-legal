@@ -231,13 +231,13 @@ def get_rag_generator(
 
     if getattr(settings, "USE_HACTAR_LLM", False):
         return HactarGen(
-            api_key=getattr(settings, "HACTAR_API_KEY", None),
+            api_key=getattr(settings, "HACTAR_API_KEY", ""),
             model_name=model_name or "mistral-small3.1:latest",
             **common_params,  # type: ignore
         )
     else:
         return OpenAIGen(
-            api_key=getattr(settings, "OPENAI_API_KEY", None),
+            api_key=getattr(settings, "OPENAI_API_KEY", ""),
             model_name=model_name or "gpt-4o-mini",
             **common_params,  # type: ignore
         )
@@ -280,7 +280,7 @@ class OpenAIAnswerClient:
                 cache=AUG_CACHE,
             )
             generation = HactarGen(
-                api_key=getattr(settings, "HACTAR_API_KEY", None),
+                api_key=getattr(settings, "HACTAR_API_KEY", ""),
                 model_name="mistral-small3.1:24b",
                 system_message=self.document_answering_system_prompt,
                 prompt_template=self.document_answering_user_prompt,
@@ -319,9 +319,7 @@ class OpenAIAnswerClient:
             )
 
         rag = Rago(
-            retrieval=StringRet(
-                chunks
-            ),  # Changes format of chunks from list of str to retrievalbase
+            retrieval=StringRet(chunks),
             augmented=augmented,
             generation=generation,
         )

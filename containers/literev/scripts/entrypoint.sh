@@ -13,6 +13,9 @@ fi
 echo "[II] activate literev"
 source activate literev
 
+# created by docker build
+/tmp/scripts/install-deps.sh
+
 set +ex
 
 if [ $# -ne 0 ]
