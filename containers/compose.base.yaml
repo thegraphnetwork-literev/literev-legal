@@ -130,7 +130,7 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings.dev
       PYTHONPATH: /opt/services/literev/src
     volumes:
-      - jupyter_notebook:${LITEREV_NOTEBOOKS_DIR:-/opt/data/literev/notebooks}
+      - container_data_dir:${CONTAINER_VOLUME_DATA_DIR}
       - static_root:${STATIC_ROOT:-/tmp/literev/static}
       - media_root:${DJANGO_MEDIA_ROOT:-/tmp/literev/media}
     networks:
@@ -146,7 +146,6 @@ volumes:
   static_root:
   media_root:
   llm_cache:
-  jupyter_notebook:
 
 networks:
   literev:
