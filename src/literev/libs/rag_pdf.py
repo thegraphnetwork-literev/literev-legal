@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 
 from functools import wraps
 from hashlib import sha256
@@ -16,30 +17,23 @@ from typing import (
     List,
     Literal,
     Optional,
+    Set,
     Tuple,
     Union,
     cast,
 )
 
-# at top of rag_pdf.py (or the module where RAGClassificationBuilder lives)
-
-try:
-    from instructor.core.exceptions import InstructorError
-except (
-    Exception
-):  # keep running even if instructor isn't present at import time
-    InstructorError = Exception
+from django.conf import settings
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from rago.extensions.cache import CacheFile
 
 logger = logging.getLogger(__name__)
 
-
-from django.conf import settings
 from django.db.models.query import QuerySet
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from pydantic import BaseModel, Field, create_model, field_validator
+from pydantic import create_model, field_validator
 from rago import Rago
 from rago.augmented import OpenAIAug
-from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
@@ -1045,22 +1039,6 @@ class RagAnswersManager:
         logger.debug("RAG pipeline completed for documents.")
 
 
-import logging
-import re
-
-from typing import Set
-
-from django.conf import settings
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from rago.extensions.cache import CacheFile
-
-logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Pydantic structured output for LLM classification (singular fields)
-# ---------------------------------------------------------------------------
-
-
 class MinorMajorPair(BaseModel):
     """Structured output for Minor/Major classification.
 
@@ -1073,17 +1051,9 @@ class MinorMajorPair(BaseModel):
 
     majeure: List[str] = Field(
         default_factory=list,
-        description=(
-            "Règles de droit générales/abstraites (loi, règlement, "
-            "contrat, jurisprudence)."
-        ),
     )
     mineure: List[str] = Field(
         default_factory=list,
-        description=(
-            "Faits pertinents et leur qualification juridique / "
-            "application de la règle aux faits."
-        ),
     )
 
     @model_validator(mode="before")
@@ -1110,11 +1080,6 @@ class MinorMajorPair(BaseModel):
         if minr is not None:
             incoming["mineure"] = minr
         return incoming
-
-
-# ---------------------------------------------------------------------------
-# Cache facade — now keyed by raw_document_id (with safe fallback)
-# ---------------------------------------------------------------------------
 
 
 class DocumentCache:
@@ -1144,7 +1109,7 @@ class DocumentCache:
             raw = (
                 f"id_{fallback_numeric_id}" if fallback_numeric_id else "id_?"
             )
-        # make filename-safe, short and stable
+
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", raw)[:200]
         return safe or "id_?"
 
@@ -1163,7 +1128,6 @@ class DocumentCache:
         self._document_cache().save(key, aggregated)
 
 
-# We keep aggregated row keys plural to avoid touching downstream code.
 JuridicField = Literal["majeures", "mineures"]
 
 
@@ -1207,13 +1171,11 @@ class RAGClassificationBuilder:
             "  segment corresponde uniquement à l'une ou l'autre catégorie.\n"
             "- Ne modifie jamais le texte original : conserve les "
             "  formulations exactes.\n"
-            "- Pour chaque segment, indique clairement s’il relève de la "
+            "- Pour chaque segment, indique clairement s'il relève de la "
             "  majeure ou de la mineure.\n"
         )
 
         self.classification_user_prompt = 'Texte: "{context}"\n\n{query}\n'
-
-    # -------------------------- light text utils ---------------------------
 
     @staticmethod
     def extract_after_endroit(text: str) -> str:
@@ -1296,8 +1258,6 @@ class RAGClassificationBuilder:
         lowered = [t.strip().lower() for t in texts if isinstance(t, str)]
         return all((not t) or (t in self.invalid_answers) for t in lowered)
 
-    # ------------------------ generator construction -----------------------
-
     def _build_generator(self, engine: str) -> Union[OpenAIGen, HactarGen]:
         if engine not in self.model_config:
             raise ValueError(f"Unknown engine: {engine}")
@@ -1309,7 +1269,7 @@ class RAGClassificationBuilder:
             system_message=self.classification_system_prompt,
             prompt_template=self.classification_user_prompt,
             temperature=0.0,
-            output_max_length=512,  # ↓ small result; avoids max_tokens
+            output_max_length=512,
             api_params={
                 "top_p": 0.0,
                 "frequency_penalty": 0.0,
@@ -1331,11 +1291,9 @@ class RAGClassificationBuilder:
             **common,  # type: ignore[arg-type]
         )
 
-    # ---------------------------- classification ---------------------------
-
     def classify_document_minor_major(
         self,
-        document,  # expects .id, .raw_document_id, .raw_document_text
+        document,
         *,
         engine: str = "openai",
     ) -> Dict[str, Any]:
@@ -1347,10 +1305,9 @@ class RAGClassificationBuilder:
         2) Slice that text into small chunks (~1500 chars) to bound both
         prompt and completion sizes, avoiding max_tokens truncation.
         3) Call the generator once per slice (no retries).
-        4) Normalize output to plural lists in the payload.
+        4) *Normalize output to plural lists in the payload.
         """
 
-        # --- helpers -----------------------------------------------------------
         def _safe_raw_key(raw_id: Optional[str], doc_id: Optional[int]) -> str:
             raw_id = (raw_id or "").strip()
             return raw_id if raw_id else f"doc_{int(doc_id or 0)}"
@@ -1392,7 +1349,6 @@ class RAGClassificationBuilder:
                 pieces.append(" ".join(buf))
             return pieces
 
-        # --- gather input ------------------------------------------------------
         query = (
             "Retourne un fichier JSON pur avec les deux listes 'mineures' et "
             "'majeures' comme décrit ci-dessus."
@@ -1411,13 +1367,11 @@ class RAGClassificationBuilder:
             len(base_chunks),
         )
 
-        # Build generator once (we keep output small by slicing, not by retries).
         generator = self._build_generator(engine)
         per_chunk_cache = self.cache._chunk_cache(engine)
 
         results: List[Dict[str, Any]] = []
 
-        # --- classify per base chunk (usually 1) via small, fixed slices -------
         for chunk_index, chunk_text in enumerate(base_chunks):
             slices = _slice_text(chunk_text, max_chars=1500)
             logger.debug(
@@ -1513,8 +1467,6 @@ class RAGClassificationBuilder:
         if cached:
             return cached
         return self.classify_document_minor_major(document, engine=engine)
-
-    # ---------------------------- downstream helpers -----------------------
 
     def build_corpus_from_lists(
         self,
