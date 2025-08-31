@@ -29,9 +29,10 @@ EMBEDDING_MODEL = (
 )
 
 MAX_WORKERS = 2
-CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
 TMP_DIR = Path("/tmp") / "rago"
 TMP_DIR.mkdir(parents=True, exist_ok=True)
+
+CACHE_FILE = CacheFile(target_dir=TMP_DIR / "documents")
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -120,32 +121,34 @@ def get_rag_generator(engine: str = "openai"):
     return generator
 
 
-def get_majeur_mineur_chunks(document: Any) -> tuple[list[str], list[str]]:
+def get_majeur_mineur_chunks(
+    content_after_endroit: str,
+) -> tuple[list[str], list[str]]:
     rag = (
         get_rag_generator()
     )  # set engine="hactar' in the imput to user hactar-mistral
     query = "Retourne un fichier JSON pur avec les deux listes 'mineures' et 'majeures' comme décrit ci-dessus."
 
-    response = rag.generate(query=query, context=[document.document_text])
-
+    response = rag.generate(query=query, context=[content_after_endroit])
     if isinstance(response, MinorMajorPair):
         return response.Majeure, response.Mineure
     else:
         logging.warning(
-            f"Error generating chunks document_id: {document.doc_id if document.doc_id else 'unknown_id'}"
+            f"Error generating chunks for document content: {content_after_endroit}"
         )
         return [], []
 
 
-def save_mineur_majeur_chunks(majeur_list, mineur_list, doc_id, engine):
-    cache_file = CacheFile(target_dir=TMP_DIR / "chunks")
+def save_mineur_majeur_chunks(majeur_list, mineur_list, key, doc_id):
     aggregated = {
+        "doc_id": doc_id,
         "Majeures": majeur_list,
         "Mineures": mineur_list,
     }
 
-    key = f"classify_doc_{doc_id}_{engine}"
-    cache_file.save(key, aggregated)
+    CACHE_FILE.save(key, aggregated)
+    print(key)
+    print("---------------------")
 
 
 def _log_results(
@@ -188,21 +191,41 @@ def process_document_worker(
     doc_id = getattr(doc, "doc_id", "unknown_id")
 
     try:
-        document = extract_after_endroit(doc.document_text)
+        # Removing escape characters
+        key = f"classified_doc_{engine}_{doc_id}"
 
-        if not document:
-            logging.warning(f"Document {doc_id} resulted in zero chunks.")
+        if CACHE_FILE.load(key):
+            logging.info(f"skipping doc_id: {doc_id} because is cached")
+            return (
+                doc_id,
+                True,
+                "Successfully processed",
+                0,
+                0,
+            )
+
+        clear_document_text = (
+            doc.document_text.replace("\xa0", " ")
+            .replace("\u202f", " ")
+            .strip()
+        )
+        content_after_endroit = extract_after_endroit(clear_document_text)
+
+        if not content_after_endroit:
+            logging.warning(f"Document {doc_id} no text to chunk")
             return doc_id, True, "Processed (no chunks)", 0, 0
 
-        majeur_chunks, mineur_chunks = get_majeur_mineur_chunks(document)
+        majeur_chunks, mineur_chunks = get_majeur_mineur_chunks(
+            content_after_endroit
+        )
 
         num_tokens = count_tokens("".join(majeur_chunks + mineur_chunks))
 
-        if not majeur_chunks or mineur_chunks:
+        if not majeur_chunks or not mineur_chunks:
             logging.info(
                 f"emtpy chunks lists detected for document_id: {doc_id} Majeur:{majeur_chunks}, Mineur:{mineur_chunks}"
             )
-        save_mineur_majeur_chunks(majeur_chunks, mineur_chunks, doc_id, engine)
+        save_mineur_majeur_chunks(majeur_chunks, mineur_chunks, key, doc_id)
 
         return (
             doc_id,
