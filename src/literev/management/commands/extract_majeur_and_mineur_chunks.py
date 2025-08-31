@@ -147,8 +147,6 @@ def save_mineur_majeur_chunks(majeur_list, mineur_list, key, doc_id):
     }
 
     CACHE_FILE.save(key, aggregated)
-    print(key)
-    print("---------------------")
 
 
 def _log_results(
