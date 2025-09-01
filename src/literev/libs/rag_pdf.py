@@ -1097,10 +1097,6 @@ class DocumentCache:
     def _document_cache(self) -> CacheFile:
         return CacheFile(target_dir=self.cache_dir / "documents")
 
-    def _chunk_cache(self, engine: str) -> CacheFile:
-        safe_engine = engine.replace("/", "_")
-        return CacheFile(target_dir=self.cache_dir / f"classify_{safe_engine}")
-
     @staticmethod
     def _safe_raw_key(
         raw_document_id: Optional[str], fallback_numeric_id: Optional[int]
@@ -1139,9 +1135,8 @@ class DocumentCache:
         dir_path = self.cache_dir / "documents"
         self._document_cache().save(key, aggregated)
         logger.debug(
-            f"[CLASSIFY][CACHE-SAVE]: key={key} "
-            f"engine={engine} dir={dir_path} "
-            f"size={len(aggregated.get('results', []))}"
+            f"[CLASSIFY][CACHE-SAVE]: key={key} engine={engine} dir={dir_path} "
+            f"items={len(aggregated.get('results', []))}"
         )
 
 
@@ -1149,7 +1144,7 @@ JuridicField = Literal["majeures", "mineures"]
 
 
 class RAGClassificationBuilder:
-    """Minor/Major classification with trimming to avoid max_tokens."""
+    """Minor/Major classification with line-aware slicing to avoid max_tokens."""
 
     def __init__(self) -> None:
         self.cache_dir: Path = CACHE_DIR
@@ -1195,66 +1190,10 @@ class RAGClassificationBuilder:
         self.classification_user_prompt = 'Texte: "{context}"\n\n{query}\n'
 
     @staticmethod
-    def extract_after_endroit(text: str) -> str:
-        """Extract text after the keyword 'EN DROIT'."""
-        keyword = "EN DROIT"
-        index = text.find(keyword)
-        if index == -1:
-            return text
-        return text[index + len(keyword) :].lstrip("\n")
-
-    @classmethod
-    def get_after_endroit(cls, document_text: Optional[str]) -> List[str]:
-        """Call extract_after_endroit and replace non-breaking spaces."""
-        if not document_text:
-            return []
-        extrait = cls.extract_after_endroit(document_text)
-        return [extrait] if extrait else []
-
-    @staticmethod
     def _clean_ws(text: str) -> str:
         """Clean and normalize whitespace in a string."""
         text = (text or "").replace("\xa0", " ").replace("\u202f", " ")
         return re.sub(r"\s+", " ", text).strip()
-
-    @staticmethod
-    def _estimate_tokens_from_chars(chars: int) -> int:
-        """Estimate the number of tokens from the number of characters."""
-        # Very rough rule: ~4 chars ≈ 1 token
-        return max(1, chars // 4)
-
-    @staticmethod
-    def _trim_to_token_budget(
-        text: str,
-        max_context_tokens: int = 7800,
-        reserve_for_output: int = 512,
-        reserve_for_prompts: int = 400,
-    ) -> Tuple[str, int]:
-        """Sentence-bounded trim to fit within token budget."""
-        budget = max_context_tokens - reserve_for_output - reserve_for_prompts
-        if budget <= 0:
-            return "", 0
-        cleaned = " ".join(
-            text.replace("\xa0", " ").replace("\u202f", " ").split()
-        )
-        parts = re.split(r"(?<=[\.\!\?])\s+", cleaned)
-        acc: List[str] = []
-        char_count = 0
-        for sent in parts:
-            add = len(sent) + (1 if acc else 0)
-            if (
-                RAGClassificationBuilder._estimate_tokens_from_chars(
-                    char_count + add
-                )
-                > budget
-            ):
-                break
-            acc.append(sent)
-            char_count += add
-        clipped = " ".join(acc).strip()
-        return clipped, RAGClassificationBuilder._estimate_tokens_from_chars(
-            len(clipped)
-        )
 
     @staticmethod
     def normalize_field_to_list(value: Any) -> List[str]:
@@ -1280,6 +1219,78 @@ class RAGClassificationBuilder:
         lowered = [t.strip().lower() for t in texts if isinstance(t, str)]
         return all((not t) or (t in self.invalid_answers) for t in lowered)
 
+    @staticmethod
+    def extract_after_endroit(text: Optional[str]) -> str:
+        """Extract text after the keyword 'EN DROIT' (or whole text if absent)."""
+        if not text:
+            return ""
+        src = text.replace("\r\n", "\n").replace("\r", "\n")
+        keyword = "EN DROIT"
+        idx = src.find(keyword)
+        return src[idx + len(keyword) :].lstrip("\n") if idx != -1 else src
+
+    @staticmethod
+    def _slice_text_lines(text: str, max_chars: int = 1600) -> List[str]:
+        """
+        Line-aware slicer:
+        - accumulates whole lines until the next line would exceed max_chars
+        - if a single line exceeds max_chars, hard-wrap that line
+        - returns contiguous, non-overlapping slices
+        """
+        text = (text or "").replace("\xa0", " ").replace("\u202f", " ")
+        text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not text:
+            return []
+
+        slices: List[str] = []
+        buf: List[str] = []
+        cur_len = 0
+
+        def flush_buf():
+            nonlocal buf, cur_len
+            if buf:
+                slices.append("\n".join(buf).strip())
+                buf, cur_len = [], 0
+
+        for line in text.split("\n"):
+            ln = line.rstrip()
+            if not ln:
+                # preserve blank lines cheaply if they fit
+                extra = 1 if buf else 0  # newline join cost
+                if cur_len + extra <= max_chars:
+                    buf.append("")  # keep a blank line boundary
+                    cur_len += extra
+                else:
+                    flush_buf()
+                    buf.append("")
+                    cur_len = 0
+                continue
+
+            # If the line itself is too long, hard-wrap it in-place.
+            if len(ln) > max_chars:
+                # First flush current buffer.
+                flush_buf()
+                start = 0
+                while start < len(ln):
+                    end = min(len(ln), start + max_chars)
+                    slices.append(ln[start:end].strip())
+                    start = end
+                continue
+
+            # Normal line: try to add to buffer
+            # account for newline join between existing lines
+            extra = (1 if buf else 0) + len(ln)
+            if cur_len + extra > max_chars:
+                flush_buf()
+                buf.append(ln)
+                cur_len = len(ln)
+            else:
+                buf.append(ln)
+                cur_len += extra
+
+        flush_buf()
+        return [s for s in slices if s]
+
     def _build_generator(self, engine: str) -> Union[OpenAIGen, HactarGen]:
         """Builds and returns a generator instance for the specified engine."""
         if engine not in self.model_config:
@@ -1287,7 +1298,6 @@ class RAGClassificationBuilder:
         conf = self.model_config[engine]
         model_name = conf["chat"]
 
-        # Critical: keep output small to leave room for input
         common = dict(
             system_message=self.classification_system_prompt,
             prompt_template=self.classification_user_prompt,
@@ -1320,153 +1330,83 @@ class RAGClassificationBuilder:
         *,
         engine: str = "openai",
     ) -> Dict[str, Any]:
-        """Classify a document into majeure/mineure with tight, safe slices.
+        """Classify a document into majeure/mineure using line-aware slices.
 
         Strategy
         --------
         1) Extract "EN DROIT" (or entire text if missing).
-        2) Slice that text into small chunks (~1500 chars) to bound both
-        prompt and completion sizes, avoiding max_tokens truncation.
+        2) Slice that text into ~1600-char, line-bounded chunks.
         3) Call the generator once per slice (no retries).
         4) *Normalize output to plural lists in the payload.
         """
 
         def _safe_raw_key(raw_id: Optional[str], doc_id: Optional[int]) -> str:
-            """Generates a safe raw key string from a raw_id or doc_id."""
-
             raw_id = (raw_id or "").strip()
             return raw_id if raw_id else f"doc_{int(doc_id or 0)}"
 
-        def _slice_text(text: str, max_chars: int = 1500) -> List[str]:
-            """Char-based slicer to cap output volume.
-            Keeps sentences together when possible, but stays simple/fast.
-            """
-            text = (
-                (text or "")
-                .replace("\xa0", " ")
-                .replace("\u202f", " ")
-                .strip()
-            )
-            if not text:
-                return []
-
-            pieces: List[str] = []
-            buf: List[str] = []
-            count = 0
-
-            sentences = re.split(r"(?<=[\.\!\?\;])\s+", text)
-
-            for sent in sentences:
-                s = sent.strip()
-                if not s:
-                    continue
-                extra = (1 if buf else 0) + len(s)
-                if count + extra > max_chars:
-                    if buf:
-                        pieces.append(" ".join(buf))
-                    buf, count = [s], len(s)
-                else:
-                    buf.append(s)
-                    count += extra
-
-            if buf:
-                pieces.append(" ".join(buf))
-            return pieces
-
-        query = (
-            "Retourne un fichier JSON pur avec les deux listes 'mineures' et "
-            "'majeures' comme décrit ci-dessus."
-        )
-        base_chunks = self.get_after_endroit(document.raw_document_text)
+        section_text = self.extract_after_endroit(document.raw_document_text)
         raw_key = _safe_raw_key(
             getattr(document, "raw_document_id", None),
             getattr(document, "id", None),
         )
+
+        slices = self._slice_text_lines(section_text, max_chars=1600)
         logger.debug(
-            f"[CLASSIFY]: starting "
-            f"raw_id={raw_key} "
-            f"(doc_id={getattr(document, 'id', '?')}) "
-            f"engine={engine} "
-            f"chunks={len(base_chunks)}"
+            f"[CLASSIFY]: start raw_id={raw_key} engine={engine} "
+            f"len_chars={len(section_text)} slices={len(slices)}"
         )
 
         generator = self._build_generator(engine)
-        per_chunk_cache = self.cache._chunk_cache(engine)
 
         results: List[Dict[str, Any]] = []
+        for idx, slice_text in enumerate(slices):
+            try:
+                structured = generator.generate(
+                    query=(
+                        "Retourne un fichier JSON pur avec les deux listes "
+                        "'mineures' et 'majeures' comme décrit ci-dessus."
+                    ),
+                    context=[slice_text],
+                )
+            except Exception as exc:
+                logger.warning(
+                    f"[CLASSIFY]: raw_id={raw_key} slice={idx} skipped: {exc}"
+                )
+                continue
 
-        for chunk_index, chunk_text in enumerate(base_chunks):
-            slices = _slice_text(chunk_text, max_chars=1500)
-            logger.debug(
-                f"[CLASSIFY]: raw_id={raw_key} chunk={chunk_index} slices={len(slices)}"
+            if not isinstance(structured, BaseModel):
+                logger.warning(
+                    f"[CLASSIFY]: raw_id={raw_key} slice={idx} non-Model: {type(structured)!r}"
+                )
+                continue
+
+            majeures = self.normalize_field_to_list(
+                getattr(structured, "majeure", [])
+            )
+            mineures = self.normalize_field_to_list(
+                getattr(structured, "mineure", [])
             )
 
-            for slice_idx, slice_text in enumerate(slices):
-                try:
-                    structured = generator.generate(
-                        query=query,
-                        context=[slice_text],
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        f"[CLASSIFY]: "
-                        f"raw_id={raw_key} "
-                        f"chunk={chunk_index} "
-                        f"slice={slice_idx} "
-                        f"skipped: {exc}"
-                    )
-                    continue
+            if self.is_invalid_list(majeures) and self.is_invalid_list(
+                mineures
+            ):
+                continue
 
-                if not isinstance(structured, BaseModel):
-                    logger.warning(
-                        f"[CLASSIFY]: "
-                        f"raw_id={raw_key} "
-                        f"chunk={chunk_index} "
-                        f"slice={slice_idx} "
-                        f"non-Model: {type(structured)!r}"
-                    )
-                    continue
-
-                # Pydantic model uses singular fields; payload keeps plural keys.
-                majeures = self.normalize_field_to_list(
-                    getattr(structured, "majeure", [])
-                )
-                mineures = self.normalize_field_to_list(
-                    getattr(structured, "mineure", [])
-                )
-
-                if self.is_invalid_list(majeures) and self.is_invalid_list(
-                    mineures
-                ):
-                    continue
-
-                item = {
-                    "raw_document_id": raw_key,
-                    "document_id": int(getattr(document, "id", 0) or 0),
-                    "chunk_index": int(chunk_index),
-                    "slice_index": int(slice_idx),
-                    "chunk_text": slice_text,
+            results.append(
+                {
                     "majeures": majeures,
                     "mineures": mineures,
-                    "engine": engine,
                 }
-                results.append(item)
-
-                per_chunk_cache.save(
-                    f"doc{raw_key}_chunk{chunk_index}_slice{slice_idx}",
-                    item,
-                )
+            )
 
         aggregated = {
             "raw_document_id": raw_key,
-            "document_id": int(getattr(document, "id", 0) or 0),
-            "engine": engine,
             "results": results,
         }
         self.cache.save(raw_key, engine, aggregated)
 
         logger.debug(
-            f"[CLASSIFY]: done {raw_key} (doc_id={getattr(document, 'id', '?')}) results={len(results)}"
+            f"[CLASSIFY]: done raw_id={raw_key} results={len(results)}"
         )
         return aggregated
 
@@ -1484,43 +1424,33 @@ class RAGClassificationBuilder:
         cached = self.cache.load(raw_key, engine)
         if cached:
             logger.debug(
-                f"[CLASSIFY]: using cached classification "
-                f"raw_id={raw_key} "
-                f"(doc_id={getattr(document, 'id', '?')}) "
-                f"engine={engine} "
+                f"[CLASSIFY]: using cached classification raw_id={raw_key} engine={engine} "
                 f"results={len(cached.get('results', []))}"
             )
             return cached
 
         logger.debug(
-            f"[CLASSIFY]: cache miss, running classification "
-            f"raw_id={raw_key} "
-            f"(doc_id={getattr(document, 'id', '?')}) "
-            f"engine={engine}"
+            f"[CLASSIFY]: cache miss, running classification raw_id={raw_key} engine={engine}"
         )
         return self.classify_document_minor_major(document, engine=engine)
 
     def build_corpus_from_lists(
         self,
-        results_by_document: Dict[int, Dict[str, Any]],
+        results_by_raw: Dict[str, Dict[str, Any]],
         field: JuridicField,
-    ) -> List[Tuple[str, int, int, int]]:
-        """Flatten classification for a single field (plural payload key)."""
-        corpus: List[Tuple[str, int, int, int]] = []
-        for doc_id, aggregated in results_by_document.items():
-            for row in aggregated.get("results", []):
-                items = row.get(field) or []
-                for item_index, text in enumerate(items):
+    ) -> List[Tuple[str, str, int]]:
+        """
+        Flatten classification for a single field (plural payload key).
+        Returns a list of (text, raw_document_id, item_index).
+        """
+        corpus: List[Tuple[str, str, int]] = []
+        for raw_id, aggregated in results_by_raw.items():
+            rows = aggregated.get("results", []) or []
+            for i, row in enumerate(rows):
+                for item_index, text in enumerate(row.get(field) or []):
                     cleaned = self._clean_ws(text)
                     if cleaned:
-                        corpus.append(
-                            (
-                                cleaned,
-                                int(doc_id),
-                                int(row["chunk_index"]),
-                                int(item_index),
-                            )
-                        )
+                        corpus.append((cleaned, raw_id, item_index))
         return corpus
 
     def get_fragments_for_answering(
@@ -1534,7 +1464,7 @@ class RAGClassificationBuilder:
         """Return cleaned fragments for answering from cached classification."""
         aggregated = self.load_or_classify_document(document, engine=engine)
         raw_items: List[str] = []
-        for row in aggregated.get("results", []):
+        for row in aggregated.get("results", []) or []:
             raw_items.extend(row.get(field, []) or [])
 
         # Clean, de-duplicate, and shallow wrap if needed
@@ -1548,6 +1478,7 @@ class RAGClassificationBuilder:
             if len(frag) <= max_chars_per_chunk:
                 chunks.append(frag)
             else:
+                # simple word-wrap fallback for very long items
                 tokens = frag.split()
                 buf: List[str] = []
                 count = 0
