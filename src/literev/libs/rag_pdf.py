@@ -24,16 +24,19 @@ from typing import (
 )
 
 from django.conf import settings
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from rago.extensions.cache import CacheFile
-
-logger = logging.getLogger(__name__)
-
 from django.db.models.query import QuerySet
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from pydantic import create_model, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    create_model,
+    field_validator,
+    model_validator,
+)
 from rago import Rago
 from rago.augmented import OpenAIAug
+from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
@@ -99,6 +102,49 @@ def compute_faithfulness_cache_key(
     }
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     return sha256(blob.encode("utf-8")).hexdigest()
+
+
+class MinorMajorPair(BaseModel):
+    """Structured output for Minor/Major classification.
+
+    Accepts several key variants from LLMs and normalizes to:
+    - majeure: List[str]
+    - mineure: List[str]
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    majeure: List[str] = Field(
+        default_factory=list,
+    )
+    mineure: List[str] = Field(
+        default_factory=list,
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_aliases(cls, incoming: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(incoming, dict):
+            return incoming
+
+        maj = (
+            incoming.get("majeure")
+            or incoming.get("Majeure")
+            or incoming.get("majeures")
+            or incoming.get("Majeures")
+        )
+        minr = (
+            incoming.get("mineure")
+            or incoming.get("Mineure")
+            or incoming.get("mineures")
+            or incoming.get("Mineures")
+        )
+
+        if maj is not None:
+            incoming["majeure"] = maj
+        if minr is not None:
+            incoming["mineure"] = minr
+        return incoming
 
 
 class RAGAnswer(BaseModel):
@@ -1039,93 +1085,64 @@ class RagAnswersManager:
         logger.debug("RAG pipeline completed for documents.")
 
 
-class MinorMajorPair(BaseModel):
-    """Structured output for Minor/Major classification.
-
-    Accepts several key variants from LLMs and normalizes to:
-    - majeure: List[str]
-    - mineure: List[str]
-    """
-
-    model_config = ConfigDict(extra="ignore")
-
-    majeure: List[str] = Field(
-        default_factory=list,
-    )
-    mineure: List[str] = Field(
-        default_factory=list,
-    )
-
-    @model_validator(mode="before")
-    @classmethod
-    def _coerce_aliases(cls, incoming: Dict[str, Any]) -> Dict[str, Any]:
-        if not isinstance(incoming, dict):
-            return incoming
-
-        maj = (
-            incoming.get("majeure")
-            or incoming.get("Majeure")
-            or incoming.get("majeures")
-            or incoming.get("Majeures")
-        )
-        minr = (
-            incoming.get("mineure")
-            or incoming.get("Mineure")
-            or incoming.get("mineures")
-            or incoming.get("Mineures")
-        )
-
-        if maj is not None:
-            incoming["majeure"] = maj
-        if minr is not None:
-            incoming["mineure"] = minr
-        return incoming
-
-
 class DocumentCache:
     """Cache for classification artifacts under /tmp/rago, keyed by
     raw_document_id + engine.
     """
 
     def __init__(self) -> None:
-        self.tmp_dir: Path = Path("/tmp") / "rago"
-        self.tmp_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir: Path = CACHE_DIR
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     def _document_cache(self) -> CacheFile:
-        return CacheFile(target_dir=self.tmp_dir / "documents")
+        return CacheFile(target_dir=self.cache_dir / "documents")
 
     def _chunk_cache(self, engine: str) -> CacheFile:
         safe_engine = engine.replace("/", "_")
-        return CacheFile(target_dir=self.tmp_dir / f"classify_{safe_engine}")
+        return CacheFile(target_dir=self.cache_dir / f"classify_{safe_engine}")
 
     @staticmethod
     def _safe_raw_key(
         raw_document_id: Optional[str], fallback_numeric_id: Optional[int]
     ) -> str:
-        """Prefer raw_document_id; fallback to `id_<pk>`; normalize for FS."""
         if raw_document_id and raw_document_id.strip():
             raw = raw_document_id.strip()
         else:
             raw = (
                 f"id_{fallback_numeric_id}" if fallback_numeric_id else "id_?"
             )
-
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", raw)[:200]
         return safe or "id_?"
 
     def load(
         self, raw_document_key: str, engine: str
     ) -> Optional[Dict[str, Any]]:
-        """Load aggregated classification by raw key + engine."""
+        """Load aggregated classification by raw key + engine, with logging."""
         key = f"classify_doc_{raw_document_key}_{engine}"
-        return self._document_cache().load(key)
+        dir_path = self.cache_dir / "documents"
+        data = self._document_cache().load(key)
+        if data is not None:
+            logger.debug(
+                f"[CLASSIFY][CACHE-HIT]: key={key} engine={engine} dir={dir_path}"
+            )
+        else:
+            logger.debug(
+                f"[CLASSIFY][CACHE-MISS]: key={key} engine={engine} dir={dir_path}"
+            )
+        return data
 
     def save(
         self, raw_document_key: str, engine: str, aggregated: Dict[str, Any]
     ) -> None:
-        """Save aggregated classification by raw key + engine."""
+        """Save aggregated classification by raw key + engine, with logging."""
         key = f"classify_doc_{raw_document_key}_{engine}"
+        dir_path = self.cache_dir / "documents"
         self._document_cache().save(key, aggregated)
+        logger.debug(
+            f"[CLASSIFY][CACHE-SAVE]: key={key} "
+            f"engine={engine} dir={dir_path} "
+            f"size={len(aggregated.get('results', []))}"
+        )
 
 
 JuridicField = Literal["majeures", "mineures"]
@@ -1135,8 +1152,8 @@ class RAGClassificationBuilder:
     """Minor/Major classification with trimming to avoid max_tokens."""
 
     def __init__(self) -> None:
-        self.tmp_dir: Path = Path("/tmp") / "rago"
-        self.tmp_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir: Path = CACHE_DIR
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.cache = DocumentCache()
 
         self.model_config: Dict[str, Dict[str, str]] = {
@@ -1179,6 +1196,7 @@ class RAGClassificationBuilder:
 
     @staticmethod
     def extract_after_endroit(text: str) -> str:
+        """Extract text after the keyword 'EN DROIT'."""
         keyword = "EN DROIT"
         index = text.find(keyword)
         if index == -1:
@@ -1187,19 +1205,21 @@ class RAGClassificationBuilder:
 
     @classmethod
     def get_after_endroit(cls, document_text: Optional[str]) -> List[str]:
+        """Call extract_after_endroit and replace non-breaking spaces."""
         if not document_text:
             return []
         extrait = cls.extract_after_endroit(document_text)
-        extrait = extrait.replace("\xa0", " ").replace("\u202f", " ").strip()
         return [extrait] if extrait else []
 
     @staticmethod
     def _clean_ws(text: str) -> str:
+        """Clean and normalize whitespace in a string."""
         text = (text or "").replace("\xa0", " ").replace("\u202f", " ")
         return re.sub(r"\s+", " ", text).strip()
 
     @staticmethod
     def _estimate_tokens_from_chars(chars: int) -> int:
+        """Estimate the number of tokens from the number of characters."""
         # Very rough rule: ~4 chars ≈ 1 token
         return max(1, chars // 4)
 
@@ -1238,6 +1258,7 @@ class RAGClassificationBuilder:
 
     @staticmethod
     def normalize_field_to_list(value: Any) -> List[str]:
+        """Normalize input value to a list of non-empty, stripped strings."""
         if value is None:
             return []
         if isinstance(value, str):
@@ -1253,12 +1274,14 @@ class RAGClassificationBuilder:
         return []
 
     def is_invalid_list(self, texts: List[str]) -> bool:
+        """Checks if a list of texts is invalid based on predefined invalid answers."""
         if not texts:
             return True
         lowered = [t.strip().lower() for t in texts if isinstance(t, str)]
         return all((not t) or (t in self.invalid_answers) for t in lowered)
 
     def _build_generator(self, engine: str) -> Union[OpenAIGen, HactarGen]:
+        """Builds and returns a generator instance for the specified engine."""
         if engine not in self.model_config:
             raise ValueError(f"Unknown engine: {engine}")
         conf = self.model_config[engine]
@@ -1276,7 +1299,7 @@ class RAGClassificationBuilder:
                 "presence_penalty": 0.0,
             },
             structured_output=MinorMajorPair,
-            cache=CacheFile(target_dir=self.tmp_dir / f"gen_{engine}"),
+            cache=CacheFile(target_dir=self.cache_dir / f"gen_{engine}"),
         )
 
         if conf["provider"] == "hactar":
@@ -1309,12 +1332,13 @@ class RAGClassificationBuilder:
         """
 
         def _safe_raw_key(raw_id: Optional[str], doc_id: Optional[int]) -> str:
+            """Generates a safe raw key string from a raw_id or doc_id."""
+
             raw_id = (raw_id or "").strip()
             return raw_id if raw_id else f"doc_{int(doc_id or 0)}"
 
         def _slice_text(text: str, max_chars: int = 1500) -> List[str]:
-            """
-            Char-based slicer to cap output volume.
+            """Char-based slicer to cap output volume.
             Keeps sentences together when possible, but stays simple/fast.
             """
             text = (
@@ -1358,13 +1382,12 @@ class RAGClassificationBuilder:
             getattr(document, "raw_document_id", None),
             getattr(document, "id", None),
         )
-
-        logger.info(
-            "[CLASSIFY] starting raw_id=%s (doc_id=%s) engine=%s chunks=%d",
-            raw_key,
-            getattr(document, "id", "?"),
-            engine,
-            len(base_chunks),
+        logger.debug(
+            f"[CLASSIFY]: starting "
+            f"raw_id={raw_key} "
+            f"(doc_id={getattr(document, 'id', '?')}) "
+            f"engine={engine} "
+            f"chunks={len(base_chunks)}"
         )
 
         generator = self._build_generator(engine)
@@ -1375,10 +1398,7 @@ class RAGClassificationBuilder:
         for chunk_index, chunk_text in enumerate(base_chunks):
             slices = _slice_text(chunk_text, max_chars=1500)
             logger.debug(
-                "[CLASSIFY] raw_id=%s chunk=%d slices=%d",
-                raw_key,
-                chunk_index,
-                len(slices),
+                f"[CLASSIFY]: raw_id={raw_key} chunk={chunk_index} slices={len(slices)}"
             )
 
             for slice_idx, slice_text in enumerate(slices):
@@ -1389,21 +1409,21 @@ class RAGClassificationBuilder:
                     )
                 except Exception as exc:
                     logger.warning(
-                        "[CLASSIFY] raw_id=%s chunk=%d slice=%d skipped: %s",
-                        raw_key,
-                        chunk_index,
-                        slice_idx,
-                        exc,
+                        f"[CLASSIFY]: "
+                        f"raw_id={raw_key} "
+                        f"chunk={chunk_index} "
+                        f"slice={slice_idx} "
+                        f"skipped: {exc}"
                     )
                     continue
 
                 if not isinstance(structured, BaseModel):
                     logger.warning(
-                        "[CLASSIFY] raw_id=%s chunk=%d slice=%d non-Model: %r",
-                        raw_key,
-                        chunk_index,
-                        slice_idx,
-                        type(structured),
+                        f"[CLASSIFY]: "
+                        f"raw_id={raw_key} "
+                        f"chunk={chunk_index} "
+                        f"slice={slice_idx} "
+                        f"non-Model: {type(structured)!r}"
                     )
                     continue
 
@@ -1445,11 +1465,8 @@ class RAGClassificationBuilder:
         }
         self.cache.save(raw_key, engine, aggregated)
 
-        logger.info(
-            "[CLASSIFY] done raw_id=%s (doc_id=%s) results=%d",
-            raw_key,
-            getattr(document, "id", "?"),
-            len(results),
+        logger.debug(
+            f"[CLASSIFY]: done {raw_key} (doc_id={getattr(document, 'id', '?')}) results={len(results)}"
         )
         return aggregated
 
@@ -1459,13 +1476,28 @@ class RAGClassificationBuilder:
         *,
         engine: str = "openai",
     ) -> Dict[str, Any]:
+        """Loads a cached document or classifies it if not cached."""
         raw_key = self.cache._safe_raw_key(
             getattr(document, "raw_document_id", None),
             getattr(document, "id", None),
         )
         cached = self.cache.load(raw_key, engine)
         if cached:
+            logger.debug(
+                f"[CLASSIFY]: using cached classification "
+                f"raw_id={raw_key} "
+                f"(doc_id={getattr(document, 'id', '?')}) "
+                f"engine={engine} "
+                f"results={len(cached.get('results', []))}"
+            )
             return cached
+
+        logger.debug(
+            f"[CLASSIFY]: cache miss, running classification "
+            f"raw_id={raw_key} "
+            f"(doc_id={getattr(document, 'id', '?')}) "
+            f"engine={engine}"
+        )
         return self.classify_document_minor_major(document, engine=engine)
 
     def build_corpus_from_lists(
