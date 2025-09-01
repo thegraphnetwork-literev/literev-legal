@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import re
+import textwrap
 
 from functools import wraps
 from hashlib import sha256
@@ -1220,75 +1221,70 @@ class RAGClassificationBuilder:
         return all((not t) or (t in self.invalid_answers) for t in lowered)
 
     @staticmethod
-    def extract_after_endroit(text: Optional[str]) -> str:
-        """Extract text after the keyword 'EN DROIT' (or whole text if absent)."""
-        if not text:
-            return ""
-        src = text.replace("\r\n", "\n").replace("\r", "\n")
-        keyword = "EN DROIT"
-        idx = src.find(keyword)
-        return src[idx + len(keyword) :].lstrip("\n") if idx != -1 else src
-
-    @staticmethod
-    def _slice_text_lines(text: str, max_chars: int = 1600) -> List[str]:
+    def slice_text_by_lines(text: str, max_chars: int = 1600) -> List[str]:
         """
         Line-aware slicer:
-        - accumulates whole lines until the next line would exceed max_chars
-        - if a single line exceeds max_chars, hard-wrap that line
-        - returns contiguous, non-overlapping slices
+        - Accumulates whole lines until adding the next line would exceed max_chars.
+        - If a single line exceeds max_chars, hard-wrap that line.
+        - Returns contiguous, non-overlapping slices.
         """
-        text = (text or "").replace("\xa0", " ").replace("\u202f", " ")
-        text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
-        if not text:
+        normalized = (text or "").replace("\xa0", " ").replace("\u202f", " ")
+        normalized = (
+            normalized.replace("\r\n", "\n").replace("\r", "\n").strip()
+        )
+        if not normalized:
             return []
 
         slices: List[str] = []
-        buf: List[str] = []
-        cur_len = 0
+        current_buffer_lines: List[str] = []
+        current_length: int = 0
 
-        def flush_buf():
-            nonlocal buf, cur_len
-            if buf:
-                slices.append("\n".join(buf).strip())
-                buf, cur_len = [], 0
+        def flush_current_buffer() -> None:
+            nonlocal current_buffer_lines, current_length
+            if current_buffer_lines:
+                slices.append("\n".join(current_buffer_lines).strip())
+                current_buffer_lines = []
+                current_length = 0
 
-        for line in text.split("\n"):
-            ln = line.rstrip()
-            if not ln:
-                # preserve blank lines cheaply if they fit
-                extra = 1 if buf else 0  # newline join cost
-                if cur_len + extra <= max_chars:
-                    buf.append("")  # keep a blank line boundary
-                    cur_len += extra
+        for raw_line in normalized.split("\n"):
+            line_text = raw_line.rstrip()
+
+            if not line_text:
+                added_length = 1 if current_buffer_lines else 0
+                if current_length + added_length <= max_chars:
+                    current_buffer_lines.append(
+                        ""
+                    )  # keep a blank boundary line
+                    current_length += added_length
                 else:
-                    flush_buf()
-                    buf.append("")
-                    cur_len = 0
+                    flush_current_buffer()
+                    current_buffer_lines.append("")
+                    current_length = 0
                 continue
 
-            # If the line itself is too long, hard-wrap it in-place.
-            if len(ln) > max_chars:
-                # First flush current buffer.
-                flush_buf()
-                start = 0
-                while start < len(ln):
-                    end = min(len(ln), start + max_chars)
-                    slices.append(ln[start:end].strip())
-                    start = end
+            # Hard-wrap lines that individually exceed max_chars
+            if len(line_text) > max_chars:
+                flush_current_buffer()
+                start_index = 0
+                while start_index < len(line_text):
+                    end_index = min(len(line_text), start_index + max_chars)
+                    chunk = line_text[start_index:end_index].strip()
+                    if chunk:
+                        slices.append(chunk)
+                    start_index = end_index
                 continue
 
-            # Normal line: try to add to buffer
-            # account for newline join between existing lines
-            extra = (1 if buf else 0) + len(ln)
-            if cur_len + extra > max_chars:
-                flush_buf()
-                buf.append(ln)
-                cur_len = len(ln)
+            # Normal case: try to add the whole line to the current buffer
+            added_length = (1 if current_buffer_lines else 0) + len(line_text)
+            if current_length + added_length > max_chars:
+                flush_current_buffer()
+                current_buffer_lines.append(line_text)
+                current_length = len(line_text)
             else:
-                buf.append(ln)
-                cur_len += extra
+                current_buffer_lines.append(line_text)
+                current_length += added_length
 
-        flush_buf()
+        flush_current_buffer()
         return [s for s in slices if s]
 
     def _build_generator(self, engine: str) -> Union[OpenAIGen, HactarGen]:
@@ -1298,6 +1294,7 @@ class RAGClassificationBuilder:
         conf = self.model_config[engine]
         model_name = conf["chat"]
 
+        # Critical: keep output small to leave room for input
         common = dict(
             system_message=self.classification_system_prompt,
             prompt_template=self.classification_user_prompt,
@@ -1344,16 +1341,16 @@ class RAGClassificationBuilder:
             raw_id = (raw_id or "").strip()
             return raw_id if raw_id else f"doc_{int(doc_id or 0)}"
 
-        section_text = self.extract_after_endroit(document.raw_document_text)
+        text_after_endroit = extract_after_endroit(document.raw_document_text)
         raw_key = _safe_raw_key(
             getattr(document, "raw_document_id", None),
             getattr(document, "id", None),
         )
 
-        slices = self._slice_text_lines(section_text, max_chars=1600)
+        slices = self.slice_text_by_lines(text_after_endroit, max_chars=1600)
         logger.debug(
             f"[CLASSIFY]: start raw_id={raw_key} engine={engine} "
-            f"len_chars={len(section_text)} slices={len(slices)}"
+            f"len_chars={len(text_after_endroit)} slices={len(slices)}"
         )
 
         generator = self._build_generator(engine)
@@ -1436,7 +1433,7 @@ class RAGClassificationBuilder:
 
     def build_corpus_from_lists(
         self,
-        results_by_raw: Dict[str, Dict[str, Any]],
+        results_by_document: Dict[str, Dict[str, Any]],
         field: JuridicField,
     ) -> List[Tuple[str, str, int]]:
         """
@@ -1444,7 +1441,7 @@ class RAGClassificationBuilder:
         Returns a list of (text, raw_document_id, item_index).
         """
         corpus: List[Tuple[str, str, int]] = []
-        for raw_id, aggregated in results_by_raw.items():
+        for raw_id, aggregated in results_by_document.items():
             rows = aggregated.get("results", []) or []
             for i, row in enumerate(rows):
                 for item_index, text in enumerate(row.get(field) or []):
@@ -1459,37 +1456,31 @@ class RAGClassificationBuilder:
         *,
         engine: str = "openai",
         field: JuridicField = "mineures",
-        max_chars_per_chunk: int = 1200,
+        max_chars_per_chunk: int = 1600,
     ) -> List[str]:
         """Return cleaned fragments for answering from cached classification."""
         aggregated = self.load_or_classify_document(document, engine=engine)
-        raw_items: List[str] = []
-        for row in aggregated.get("results", []) or []:
-            raw_items.extend(row.get(field, []) or [])
 
-        # Clean, de-duplicate, and shallow wrap if needed
+        rows = aggregated.get("results") or ()
+        raw_items = (t for row in rows for t in (row.get(field) or ()))
+
         seen: Set[str] = set()
         chunks: List[str] = []
+
         for frag in raw_items:
-            frag = self._clean_ws(frag)
-            if not frag or frag in seen:
+            frag_cleaned = self._clean_ws(frag)
+            if not frag_cleaned or frag_cleaned in seen:
                 continue
-            seen.add(frag)
-            if len(frag) <= max_chars_per_chunk:
-                chunks.append(frag)
-            else:
-                # simple word-wrap fallback for very long items
-                tokens = frag.split()
-                buf: List[str] = []
-                count = 0
-                for tok in tokens:
-                    tok_len = len(tok) + (1 if buf else 0)
-                    if count + tok_len > max_chars_per_chunk:
-                        chunks.append(" ".join(buf))
-                        buf, count = [tok], len(tok)
-                    else:
-                        buf.append(tok)
-                        count += tok_len
-                if buf:
-                    chunks.append(" ".join(buf))
+            seen.add(frag_cleaned)
+
+            # textwrap.wrap returns [s] if len(s) <= width
+            for piece in textwrap.wrap(
+                frag_cleaned,
+                width=max_chars_per_chunk,
+                break_long_words=False,
+                break_on_hyphens=False,
+            ):
+                if piece:
+                    chunks.append(piece)
+
         return chunks
