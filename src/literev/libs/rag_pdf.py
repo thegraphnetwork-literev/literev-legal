@@ -265,7 +265,7 @@ class OpenAIAnswerClient:
         if settings.USE_HACTAR_LLM:
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
-                top_k=5,
+                top_k=30,
                 model_name="mxbai-embed-large:latest",  # model_name="nomic-embed-text", #Suggested change
                 cache=AUG_CACHE,
             )
@@ -288,7 +288,7 @@ class OpenAIAnswerClient:
         else:
             augmented = OpenAIAug(
                 api_key=self.api_key,
-                top_k=5,
+                top_k=30,
                 model_name="text-embedding-ada-002",
                 cache=AUG_CACHE,
             )
