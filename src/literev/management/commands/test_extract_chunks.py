@@ -1,9 +1,9 @@
 import concurrent.futures
 import logging
+import re
 import time
 
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Tuple
 
 import tiktoken
@@ -29,17 +29,19 @@ EMBEDDING_MODEL = (
     "mxbai-embed-large:latest"  # "nomic-embed-text" #suggested model
 )
 
-MAX_WORKERS = 2
-TMP_DIR = Path("/tmp") / "rago"
-TMP_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-CACHE_FILE = CacheFile(target_dir=TMP_DIR / "documents")
+MAX_WORKERS = 2
+
+CACHE_FILE = CacheFile(target_dir=CACHE_DIR / "documents")
+
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
 
-ENGINE = "openai"  # change to hactar
+ENGINE = "openai"  # change it to hactar
 
 MODEL_CFG = {
     "openai": {
@@ -122,29 +124,58 @@ def get_rag_generator(engine: str = "openai"):
     return generator
 
 
+def sentences_splitter(text, max_chars=1600):
+    text = re.sub(" +", " ", text)
+    text = re.sub(" *\n *\n*", "\n", text)
+    sentences = re.split("\n\n|\n|\r\n ", text)
+
+    grouped_sentences = []
+    n = len(sentences)
+    joined_chunk = ""
+
+    for i in range(n):
+        if len(joined_chunk) < max_chars:
+            joined_chunk = joined_chunk + "\n" + sentences[i]
+        else:
+            grouped_sentences.append(joined_chunk)
+            joined_chunk = ""
+
+    return grouped_sentences
+
+
 def get_majeur_mineur_chunks(
     content_after_endroit: str,
-) -> tuple[list[str], list[str]]:
-    rag = (
-        get_rag_generator()
-    )  # set engine="hactar' in the imput to user hactar-mistral
-    query = "Retourne un fichier JSON pur avec les deux listes 'mineures' et 'majeures' comme décrit ci-dessus."
+) -> list[dict[str, list[str]]]:
+    sentences = sentences_splitter(content_after_endroit)
+    results = []
 
-    response = rag.generate(query=query, context=[content_after_endroit])
-    if isinstance(response, MinorMajorPair):
-        return response.Majeure, response.Mineure
-    else:
-        logging.warning(
-            f"Error generating chunks for document content: {content_after_endroit}"
-        )
-        return [], []
+    for sentence in sentences:
+        rag = (
+            get_rag_generator()
+        )  # set engine="hactar' in the imput to user hactar-mistral
+        query = "Retourne un fichier JSON pur avec les deux listes 'mineures' et 'majeures' comme décrit ci-dessus."
+
+        response = rag.generate(query=query, context=[sentence])
+
+        if isinstance(response, MinorMajorPair):
+            results.append(
+                {
+                    "majeures": response.Majeure,
+                    "mineures": response.Mineure,
+                }
+            )
+        else:
+            logging.warning(
+                f"Error generating chunks for document content: {sentence}"
+            )
+
+    return results
 
 
-def save_mineur_majeur_chunks(majeur_list, mineur_list, key, doc_id):
+def save_mineur_majeur_chunks(results, key, doc_id):
     aggregated = {
-        "doc_id": doc_id,
-        "Majeures": majeur_list,
-        "Mineures": mineur_list,
+        "raw_document_id": doc_id,
+        "results": results,
     }
 
     CACHE_FILE.save(key, aggregated)
@@ -192,7 +223,7 @@ def process_document_worker(
 
     try:
         # Removing escape characters
-        key = f"classified_doc_{engine}_{doc_id}"
+        key = f"classify_doc_{doc_id}_{engine}"
 
         if CACHE_FILE.load(key):
             logging.info(f"skipping doc_id: {doc_id} because is cached")
@@ -215,24 +246,33 @@ def process_document_worker(
             logging.warning(f"Document {doc_id} no text to chunk")
             return doc_id, True, "Processed (no chunks)", 0, 0
 
-        majeur_chunks, mineur_chunks = get_majeur_mineur_chunks(
-            content_after_endroit
-        )
+        results_majeur_mineur = get_majeur_mineur_chunks(content_after_endroit)
 
-        num_tokens = count_tokens("".join(majeur_chunks + mineur_chunks))
+        num_mineur = 0
+        num_majeur = 0
+        tokens = 0
 
-        if not majeur_chunks or not mineur_chunks:
+        for result in results_majeur_mineur:
+            num_mineur += len(result["mineures"])
+            num_majeur += len(result["majeures"])
+            tokens += count_tokens(" ".join(result["mineures"]))
+            tokens += count_tokens(" ".join(result["majeures"]))
+
+        num_chunks = num_mineur + num_majeur
+
+        if not num_mineur or not num_majeur:
             logging.info(
-                f"emtpy chunks lists detected for document_id: {doc_id} Majeur:{majeur_chunks}, Mineur:{mineur_chunks}"
+                f"emtpy chunks lists detected for document_id: {doc_id}"
             )
-        save_mineur_majeur_chunks(majeur_chunks, mineur_chunks, key, doc_id)
+
+        save_mineur_majeur_chunks(results_majeur_mineur, key, doc_id)
 
         return (
             doc_id,
             True,
             "Successfully processed",
-            len(majeur_chunks + mineur_chunks),
-            num_tokens,
+            num_chunks,
+            tokens,
         )
 
     except Exception as e:

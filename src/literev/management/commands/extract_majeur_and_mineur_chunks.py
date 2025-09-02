@@ -131,8 +131,8 @@ def sentences_splitter(text, max_chars=1600):
     grouped_sentences = []
     n = len(sentences)
     joined_chunk = ""
+
     for i in range(n):
-        print(len(joined_chunk))
         if len(joined_chunk) < max_chars:
             joined_chunk = joined_chunk + "\n" + sentences[i]
         else:
@@ -244,13 +244,13 @@ def process_document_worker(
             logging.warning(f"Document {doc_id} no text to chunk")
             return doc_id, True, "Processed (no chunks)", 0, 0
 
-        results = get_majeur_mineur_chunks(content_after_endroit)
+        results_majeur_mineur = get_majeur_mineur_chunks(content_after_endroit)
 
         num_mineur = 0
         num_majeur = 0
         tokens = 0
 
-        for result in results:
+        for result in results_majeur_mineur:
             num_mineur += len(result["mineures"])
             num_majeur += len(result["majeures"])
             tokens += count_tokens(" ".join(result["mineures"]))
@@ -263,7 +263,7 @@ def process_document_worker(
                 f"emtpy chunks lists detected for document_id: {doc_id}"
             )
 
-        save_mineur_majeur_chunks(results, key, doc_id)
+        save_mineur_majeur_chunks(results_majeur_mineur, key, doc_id)
 
         return (
             doc_id,
