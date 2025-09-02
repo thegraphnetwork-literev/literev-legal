@@ -376,7 +376,7 @@ groups:
               The name of the legal chamber to extract chunk for.
             type: string
             default: "penal_court"
-            required: true
+            required: false
           max-workers:
             help: |
               How many threads should work in parallel.

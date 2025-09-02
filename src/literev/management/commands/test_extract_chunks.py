@@ -331,7 +331,7 @@ def _process_documents_with_threadpool(
 
     with tqdm(
         total=len(documents),
-        desc="Embedding documents",
+        desc="Extracting minuers and majeurs from documents",
         ncols=120,
         leave=False,
         position=0,

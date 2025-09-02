@@ -329,7 +329,7 @@ def _process_documents_with_threadpool(
 
     with tqdm(
         total=len(documents),
-        desc="Embedding documents",
+        desc="Extracting minuers and majeurs from documents",
         ncols=120,
         leave=False,
         position=0,
@@ -369,7 +369,7 @@ class Command(BaseCommand):
             "--index-name",
             type=str,
             required=True,
-            help="The name of the legal chamber to generate embeddings for.",
+            help="The name of the legal chamber to extract chunks.",
         )
         parser.add_argument(
             "--max-workers",
