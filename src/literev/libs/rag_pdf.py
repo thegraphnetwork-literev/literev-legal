@@ -205,7 +205,7 @@ def prepare_chunks(text: str) -> list[str]:
 def get_rag_generator(
     prompt_template: str,
     structured_output: type[BaseModel],
-    output_max_length: int = 512,
+    output_max_length: int = 2048,
     model_name: str | None = None,
 ) -> HactarGen | OpenAIGen:
     """
@@ -417,7 +417,7 @@ class QuestionClassifier:
             Either "open" or "closed", based on LLM classification.
         """
 
-        logger.info("Classifying the question type...")
+        logger.debug("Classifying the question type...")
 
         question_type_gen = get_rag_generator(
             prompt_template=self.prompt_check_question_type,
@@ -432,7 +432,7 @@ class QuestionClassifier:
 
         result = result_obj.question_type
 
-        logger.info("Completed question type classification.")
+        logger.debug("Completed question type classification.")
 
         return result
 
@@ -477,11 +477,11 @@ class StatsGenerator:
         Stores results in ProjectRAGStats.
         """
 
-        logger.info("Generating closed-ended statistics...")
+        logger.debug("Generating closed-ended statistics...")
 
         classified_labels = self.categorize_closed_answers(query, answers)
         stats = self.compute_polar_answer_stats(classified_labels)
-        logger.info(f"Classification stats saved: {stats}")
+        logger.debug(f"Classification stats saved: {stats}")
 
         return stats
 
@@ -502,7 +502,7 @@ class StatsGenerator:
             Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
 
-        logger.info("Classifying answers with LLM and structured output...")
+        logger.debug("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = get_rag_generator(
             prompt_template=self.classification_template_prompt,
@@ -527,7 +527,7 @@ class StatsGenerator:
                 )
                 categories.append("error")  # fallback category
 
-        logger.info("Completed answer classification.")
+        logger.debug("Completed answer classification.")
 
         return categories
 
@@ -549,7 +549,7 @@ class StatsGenerator:
             Includes counts, percentages, and total size.
         """
 
-        logger.info("Computing statistics...")
+        logger.debug("Computing statistics...")
 
         error_count = 0
         total = len(classified_labels)
@@ -576,7 +576,7 @@ class StatsGenerator:
             for k, v in counts.items()
         }
 
-        logger.info("Completed statistics computation.")
+        logger.debug("Completed statistics computation.")
 
         return {
             "counts": counts,
@@ -620,7 +620,7 @@ class StatsGenerator:
         Results include frequencies and supporting document IDs.
         """
 
-        logger.info("Generating open-ended answer statistics...")
+        logger.debug("Generating open-ended answer statistics...")
 
         if not considerations:
             logger.warning("No considerations found in summary to evaluate.")
@@ -693,7 +693,7 @@ class StatsGenerator:
         Updates `summary_answer` with enriched considerations.
         """
 
-        logger.info("Tagging considerations based on affirmed documents...")
+        logger.debug("Tagging considerations based on affirmed documents...")
 
         if not considerations:
             logger.warning("No summary or considerations available.")
@@ -782,7 +782,7 @@ class RagAnswersManager:
                 "citation_context": answer_dict["citation_context"],
             },
         )
-        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
+        logger.debug(f"[RAG] Saved result to cache for article #{document.id}")
 
     def _create_and_save_empty_response(
         self,
@@ -805,7 +805,7 @@ class RagAnswersManager:
                 "citation_context": answer_dict["citation_context"],
             },
         )
-        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
+        logger.debug(f"[RAG] Saved result to cache for article #{document.id}")
 
     def get_and_save_answers_from_documents(
         self, documents: list[Document], max_doc_ans: int | None = None
@@ -829,7 +829,7 @@ class RagAnswersManager:
             cached_result = DOCUMENT_CACHE.load(cache_key)
 
             if cached_result:
-                logger.info(
+                logger.debug(
                     f"[RAG] Loaded cached result for doc #{document.id}"
                 )
                 ProjectDocumentRAG.objects.create(
@@ -885,7 +885,7 @@ class RagAnswersManager:
                 )
                 ans_counter += 1
             else:
-                logger.info(
+                logger.warning(
                     f"There is no answer for query: {self.project_rag.query}, document: {document.id}"
                 )
                 self._create_and_save_empty_response(
@@ -897,7 +897,7 @@ class RagAnswersManager:
                 self.project_rag.save()
 
             if max_doc_ans and ans_counter >= max_doc_ans:
-                logger.info("Max document answers reached.")
+                logger.debug("Max document answers reached.")
                 break
         return
 
@@ -951,7 +951,7 @@ class RagAnswersManager:
         project_rag.valid_answer_count counts valid and confident responses.
         """
 
-        logger.info("Starting RAG processing for documents.")
+        logger.debug("Starting RAG processing for documents.")
 
         # Getting documents queryset
         queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
@@ -1061,7 +1061,7 @@ class RagAnswersManager:
                 classification_stats=stats,
                 user=self.project_rag.project.user,
             )
-            logger.info(f"Open-ended statistics generated: {stats}")
+            logger.debug(f"Open-ended statistics generated: {stats}")
 
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
@@ -1078,12 +1078,12 @@ class RagAnswersManager:
             summary_dict["considerations"] = tagged_considerations
             self.project_rag.summary_answer = json.dumps(summary_dict)
             self.project_rag.save()
-            logger.info("Completed tagging considerations.")
+            logger.debug("Completed tagging considerations.")
 
         self.project_rag.status = "completed"
         self.project_rag.save()
 
-        logger.info("RAG pipeline completed for documents.")
+        logger.debug("RAG pipeline completed for documents.")
 
 
 class DocumentCache:
@@ -1106,11 +1106,11 @@ class DocumentCache:
         dir_path = self.cache_dir / "documents"
         data = self._document_cache().load(key)
         if data is not None:
-            logger.info(
+            logger.debug(
                 f"[CLASSIFY][CACHE-HIT]: key={key} engine={engine} dir={dir_path}"
             )
         else:
-            logger.info(
+            logger.debug(
                 f"[CLASSIFY][CACHE-MISS]: key={key} engine={engine} dir={dir_path}"
             )
         return data
@@ -1122,7 +1122,7 @@ class DocumentCache:
         key = f"classify_doc_{raw_document_key}_{engine}"
         dir_path = self.cache_dir / "documents"
         self._document_cache().save(key, aggregated)
-        logger.info(
+        logger.debug(
             f"[CLASSIFY][CACHE-SAVE]: key={key} engine={engine} dir={dir_path} "
             f"items={len(aggregated.get('results', []))}"
         )
@@ -1291,7 +1291,7 @@ class RAGClassificationBuilder:
             system_message=self.classification_system_prompt,
             prompt_template=self.classification_user_prompt,
             temperature=0.0,
-            output_max_length=2048,
+            output_max_length=512,
             api_params={
                 "top_p": 0.0,
                 "frequency_penalty": 0.0,
@@ -1325,7 +1325,7 @@ class RAGClassificationBuilder:
         [{"majeures": [...], "mineures": [...]}]
         or an empty list on failure/no usable output.
         """
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: start raw_id={raw_key} engine={engine} whole_section"
         )
 
@@ -1363,7 +1363,7 @@ class RAGClassificationBuilder:
             return []
 
         rows = [{"majeures": majeures, "mineures": mineures}]
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: done by whole section raw_id={raw_key} results={len(rows)}"
         )
         return rows
@@ -1376,7 +1376,7 @@ class RAGClassificationBuilder:
     ) -> List[Dict[str, List[str]]]:
         """Return classification rows using line-aware slices."""
         slices = self.slice_text_by_lines(endroit_clean, max_chars=1600)
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: start raw_id={raw_key} engine={engine} "
             f"len_chars={len(endroit_clean)} slices={len(slices)}"
         )
@@ -1394,7 +1394,7 @@ class RAGClassificationBuilder:
                     context=[slice_text],
                 )
                 if structured:
-                    logger.info(f"[CLASSIFY]: raw_id={raw_key} slice={idx}")
+                    logger.debug(f"[CLASSIFY]: raw_id={raw_key} slice={idx}")
             except Exception as exc:
                 logger.warning(
                     f"[CLASSIFY]: raw_id={raw_key} slice={idx} skipped: {exc}"
@@ -1422,7 +1422,7 @@ class RAGClassificationBuilder:
 
             results.append({"majeures": majeures, "mineures": mineures})
 
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: done by slice raw_id={raw_key} results={len(results)}"
         )
         return results
@@ -1451,7 +1451,7 @@ class RAGClassificationBuilder:
 
             self.cache.save(raw_key, engine, aggregated)
 
-            logger.info(
+            logger.debug(
                 f"[CLASSIFY]: finish whole section raw_id={raw_key} results={len(rows)}"
             )
             return aggregated
@@ -1465,7 +1465,7 @@ class RAGClassificationBuilder:
 
         self.cache.save(raw_key, engine, aggregated)
 
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: finish slicing raw_id={raw_key} results={len(rows)}"
         )
 
@@ -1484,13 +1484,13 @@ class RAGClassificationBuilder:
         )
         cached = self.cache.load(raw_key, engine)
         if cached:
-            logger.info(
+            logger.debug(
                 f"[CLASSIFY]: using cached classification raw_id={raw_key} engine={engine} "
                 f"results={len(cached.get('results', []))}"
             )
             return cached
 
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: cache miss, running classification raw_id={raw_key} engine={engine}"
         )
         return self.classify_document_minor_major(document, engine=engine)
