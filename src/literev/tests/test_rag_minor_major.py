@@ -1,4 +1,4 @@
-# tests/test_rag_classification_builder.py
+"""Test RAG classification builder."""
 
 from __future__ import annotations
 
