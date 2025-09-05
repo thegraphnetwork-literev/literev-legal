@@ -46,7 +46,7 @@ class NLPTest(TestCase):
             )
 
     def test_get_top_docs_from_cluster(self):
-        """Test load tfidf_keywords_scores"""
+        """Test get top docs from cluster"""
         sorted_documents = get_top_documents_from_cluster(self.cluster)
         top_document = sorted_documents[0]
         self.assertEqual(top_document.raw_document_text, "raw text 1496")
