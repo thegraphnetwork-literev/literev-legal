@@ -53,3 +53,5 @@ class NLPTest(TestCase):
 
         top_10th_document = sorted_documents[-1]
         self.assertEqual(top_10th_document.raw_document_text, "raw text 1459")
+
+        self.assertEqual(len(sorted_documents), 10)
