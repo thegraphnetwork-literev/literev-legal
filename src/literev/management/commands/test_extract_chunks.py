@@ -57,6 +57,11 @@ MODEL_CFG = {
 }
 
 
+def custom_log(message):
+    with open(CACHE_DIR / "chunking_logs_test.txt", "a") as f:
+        f.write(message)
+
+
 class MinorMajorPair(BaseModel):
     Majeure: list[str] = Field()
     Mineure: list[str] = Field()
@@ -139,7 +144,7 @@ def sentences_splitter(text, max_chars=1600):
         else:
             grouped_sentences.append(joined_chunk)
             joined_chunk = ""
-
+    custom_log(f"\nUsing {len(grouped_sentences)} slices")
     return grouped_sentences
 
 
@@ -154,9 +159,11 @@ def get_chunks_from_all_content(
         response = rag.generate(query=query, context=[content])
     except Exception as e:
         logging.warning(f"Error during classificaction {e}")
+        custom_log(f"\nError during classifications: {e}")
 
     if not isinstance(response, MinorMajorPair):
         logging.warning("Response is not in valid format")
+        custom_log("\nResponse is not in valid format")
         return []
 
     results.append(
@@ -176,8 +183,9 @@ def get_majeur_mineur_chunks(
         query=query, content=content_after_endroit
     )
 
-    # Clasify per slices as fallback
+    # Classify per slices as fallback
     if not results:
+        custom_log("\nUsing fallback: slicing text")
         sentences = sentences_splitter(content_after_endroit)
         results = []
 
@@ -299,6 +307,7 @@ def process_document_worker(
 
             save_mineur_majeur_chunks(results_majeur_mineur, key, doc_id)
 
+            custom_log(f"\nChunks extraction completed for doc: {doc_id}")
             return (
                 doc_id,
                 True,
@@ -311,6 +320,7 @@ def process_document_worker(
                 f"No chunks for {doc_id} in worker thread",
                 exc_info=True,
             )
+            custom_log(f"\nNo chunks for {doc_id}")
             return doc_id, False, "Non chunks", 0, 0
 
     except Exception as e:
