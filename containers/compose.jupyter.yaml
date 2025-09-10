@@ -1,30 +1,28 @@
 services:
-
   literev-jupyter:
+    image: literev-legal-literev:latest
     user: "${HOST_UID}:${HOST_GID}"
-    extends: literev-base
     hostname: literev-jupyter
-    command: jupyter lab --ip=0.0.0.0 --allow-root \
-             --NotebookApp.token='${JUPYTER_TOKEN}' \
-             --NotebookApp.password='' \
-             --NotebookApp.base_url=/jupyter \
-             --NotebookApp.allow_origin='*' \
-             --NotebookApp.allow_remote_access=True
+    command: >
+      jupyter lab --ip=0.0.0.0 --allow-root
+      --NotebookApp.token='${JUPYTER_TOKEN}'
+      --NotebookApp.password=''
+      --NotebookApp.base_url=/jupyter
+      --NotebookApp.allow_origin='*'
+      --NotebookApp.allow_remote_access=True
     ports:
       - "8888:8888"
     env_file:
       - ../.env
-    working_dir: /opt/data/literev/notebooks/
+    working_dir: ${LITEREV_NOTEBOOKS_DIR}
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.dev
       PYTHONPATH: /opt/services/literev/src
     volumes:
-      - jupyter_notebook:/opt/data/literev/notebooks
+      - jupyter_notebook:${LITEREV_NOTEBOOKS_DIR}
     networks:
       - literev
 
-
 volumes:
   jupyter_notebook:
-    external: true
-    name: literev-legal_jupyter_notebook
+    external: false
