@@ -111,11 +111,7 @@ class ElasticSearchCollector:
         es_query: dict[str, int | list[str] | dict[str, str]],
     ) -> list[dict[str, str]]:
         """
-        Get all documents from Elasticsearch using sequential sliced-scroll.
-        - No inner helpers
-        - No threads
-        - Clears each scroll context
-        """
+        Get all documents from Elasticsearch using sequential sliced-scroll."""
         keepalive = "15m"
         page_size = int(es_query.get("size", self.ES_PAGE_SIZE))
         slices = int(getattr(settings, "ES_SLICES", self.ES_SLICES))

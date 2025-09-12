@@ -299,7 +299,7 @@ groups:
           engine:
             help: Embedding backend (hactar | openai)
             type: string
-            default: "${EMB_engine:-hactar}"
+            default: "${emb_engine:-hactar}"
           max-workers:
             help: |
               How many threads should work in parallel.
@@ -309,7 +309,6 @@ groups:
         run: |
           sugar compose-ext start \
             --services literev-postgres -- -d
-
 
           CMD="python manage.py cache_embeddings \
             --index-name ${{ args.index_name }} \
