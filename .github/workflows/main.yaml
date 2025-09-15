@@ -209,7 +209,7 @@ jobs:
 
       - name: Show Logs
         if: ${{ failure() }}
-        run: sugar compose logs -- "-n 100"
+        run: sugar compose logs -- -n 100
 
       - name: Stop services
         run: |
@@ -382,7 +382,7 @@ jobs:
 
       - name: Show Logs
         if: ${{ failure() }}
-        run: sugar compose logs -- "-n 100"
+        run: sugar compose logs -- -n 100
 
       - name: Stop services
         run: |
