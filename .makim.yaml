@@ -174,7 +174,7 @@ groups:
           POSTGRES_HOST: localhost
           REDIS_HOST: localhost
         run: |
-          sugar compose-ext --group dev-host restart -- -d
+          sugar --profile dev-host compose-ext restart -- -d
           pushd src
             python manage.py runserver_plus 0.0.0.0:8000
           popd
