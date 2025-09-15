@@ -65,7 +65,7 @@ groups:
           SUGAR_ENV: test
         run: |
           rm -rf /tmp/rago
-          sugar compose-ext start --options -d
+          sugar compose-ext start -- -d
 
           COVERAGE_FLAG=${{ "--cov-append" if not args.clean_cov else "" }}
           # note: we should increase cov-fail-under to 85!
@@ -84,7 +84,7 @@ groups:
           CMD="python manage.py collectstatic --no-input"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -119,7 +119,7 @@ groups:
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
             SUGAR_FLAGS="--rm --env DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD"
             SUGAR_FLAGS="${SUGAR_FLAGS} --env DJANGO_SUPERUSER_USERNAME=$DJANGO_SUPERUSER_USERNAME"
-            sugar compose run --service literev --cmd "$CMD" --options "${SUGAR_FLAGS}"
+            sugar compose run --service literev --cmd "$CMD" -- "${SUGAR_FLAGS}"
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -136,7 +136,7 @@ groups:
             action: store_true
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CWD=$(pwd)
           CMD_FLAG="${{ '--check' if args.check else '' }} --no-input"
@@ -147,7 +147,7 @@ groups:
             CMD="python manage.py makemigrations ${CMD_FLAG} ${app}"
 
             if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-              sugar compose run --service literev --options "--rm" --cmd "$CMD"
+              sugar compose run --service literev --cmd "$CMD" -- --rm
             else
               cd "${CWD}/src/"
               export POSTGRES_HOST=localhost
@@ -162,12 +162,12 @@ groups:
         env-file: .env
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py migrate --no-input"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -182,7 +182,7 @@ groups:
           POSTGRES_HOST: localhost
           REDIS_HOST: localhost
         run: |
-          sugar --group dev-host compose-ext restart --options "-d"
+          sugar compose-ext --group dev-host restart -- -d
           pushd src
             python manage.py runserver_plus 0.0.0.0:8000
           popd
@@ -192,12 +192,12 @@ groups:
         env-file: .env
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py fill_order_cluster"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -219,12 +219,12 @@ groups:
             required: true
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py count_tokens --project-id ${{ args.project_id }}"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -237,12 +237,12 @@ groups:
         env-file: .env
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py optimize_documents"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -255,12 +255,12 @@ groups:
         env-file: .env
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py fetch_documents"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -291,7 +291,7 @@ groups:
           POSTGRES_HOST: localhost
           REDIS_HOST: localhost
         run: |
-          sugar compose-ext start --services literev-postgres --options "-d"
+          sugar compose-ext start --services literev-postgres -- -d
           python src/manage.py shell
 
       cache-embeddings:
@@ -312,12 +312,12 @@ groups:
             required: false
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py cache_embeddings --index-name ${{ args.index_name }} --max-workers ${{ args.max_workers }}"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -359,7 +359,7 @@ groups:
           echo "Executing command: $CMD"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose-ext run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose-ext run --service literev --cmd "$CMD" -- --rm
             echo "Starting benchmark process..."
           else
             cd ./src/
@@ -385,12 +385,12 @@ groups:
             required: false
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py test_extract_chunks"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -412,12 +412,12 @@ groups:
             required: false
         run: |
           sugar compose-ext start \
-            --services literev-postgres --options -d
+            --services literev-postgres -- -d
 
           CMD="python manage.py test_extract_chunks"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar compose run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
           else
             cd ./src/
             export POSTGRES_HOST=localhost
@@ -527,7 +527,7 @@ groups:
 
           echo "Restoring database..."
           CMD="bash -c 'cat ${{ args.path }}/${{ args.dump_name }}.sql | "
-          CMD="${CMD} psql -v -U ${{ env.POSTGRES_USER }} -p ${{ env.POSTGRES_PORT }} -d postgres'"
+          CMD="${CMD} psql -v -U ${{ env.POSTGRES_USER }} -p ${{ env.POSTGRES_PORT }} -d ${{ env.POSTGRES_DB_LITEREV }}'"
           sugar compose exec --service literev-postgres --cmd "${CMD}"
 
           if [[ $? -eq 0 ]]; then
@@ -650,7 +650,7 @@ groups:
           echo "Executing command: $CMD"
 
           if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            sugar run --service literev --options "--rm" --cmd "$CMD"
+            sugar compose run --service literev --cmd "$CMD" -- --rm
             echo "Started indexing for index ${{ args.index_name }} with date range ${{ args.date_start }} - $DATE_END"
           else
             cd ./src/
