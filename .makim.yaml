@@ -114,17 +114,9 @@ groups:
         run: |
           export DJANGO_SUPERUSER_PASSWORD=${{ args.password }}
           export DJANGO_SUPERUSER_USERNAME=${{ args.username }}
-          CMD="python manage.py createsuperuser --noinput --email ${{ args.email }}"
-
-          if [[ "${{ env.USE_CONTAINER }}" == "true" ]]; then
-            SUGAR_FLAGS="--rm --env DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD"
-            SUGAR_FLAGS="${SUGAR_FLAGS} --env DJANGO_SUPERUSER_USERNAME=$DJANGO_SUPERUSER_USERNAME"
-            sugar compose run --service literev --cmd "$CMD" -- "${SUGAR_FLAGS}"
-          else
-            cd ./src/
-            export POSTGRES_HOST=localhost
-            $CMD
-          fi
+          cd ./src
+          export POSTGRES_HOST=localhost
+          python manage.py createsuperuser --noinput --email ${{ args.email }}
 
       makemigrations:
         help: Run django makemigrations command (just for development)
