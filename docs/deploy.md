@@ -21,7 +21,7 @@ sugar swarm init -- --advertise-addr 127.0.0.1
 ## 3) Deploy the stack
 
 ```bash
-sugar swarm:stack deploy --stack mystack
+sugar swarm:stack deploy --stack legal
 ```
 
 ## 4) Verify it’s up
@@ -29,10 +29,10 @@ sugar swarm:stack deploy --stack mystack
 ```bash
 # list stacks & tasks
 sugar swarm:stack ls
-sugar swarm:stack ps --stack mystack
+sugar swarm:stack ps --stack legal
 
 # inspect the web service
-sugar swarm:service inspect --services web --stack mystack
+sugar swarm:service inspect --services web --stack legal
 ```
 
 ## 5) Test it
@@ -46,13 +46,13 @@ curl -s http://127.0.0.1:8080 | grep -i hostname
 
 ```bash
 # logs
-sugar swarm:service logs --services web --stack mystack --tail 50
+sugar swarm:service logs --services web --stack legal --tail 50
 
 # scale on the fly
-sugar swarm:service scale --stack mystack --replicas web=3
+sugar swarm:service scale --stack legal --replicas web=3
 
 # or edit replicas in YAML and re-deploy (rolling update)
-sugar swarm:stack deploy --stack mystack
+sugar swarm:stack deploy --stack legal
 ```
 
 ## 7) Rollback (per-service)
@@ -65,7 +65,7 @@ sugar swarm:service rollback --service web
 
 ```bash
 # remove the stack (if your Sugar has stack rm; otherwise use docker)
-sugar swarm:stack rm --stack mystack || docker stack rm mystack
+sugar swarm:stack rm --stack legal || docker stack rm mystack
 
 # leave swarm
 sugar swarm leave -- --force
