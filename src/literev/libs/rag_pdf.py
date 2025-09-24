@@ -985,7 +985,9 @@ class RagAnswersManager:
                 answer__in=[
                     "",
                     "No content available.",
+                    "No content available",
                     "Error generating response.",
+                    "Error generating response",
                     "Réponse non disponible",
                     "No content available",
                 ]
