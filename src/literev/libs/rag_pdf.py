@@ -54,13 +54,15 @@ from literev.models import (
     ProjectRAGStats,
 )
 
-logging.basicConfig(level=settings.LOGGING_LEVEL)
+logging.basicConfig(level=getattr(settings, "LOGGING_LEVEL", logging.INFO))
 logger = logging.getLogger(__name__)
 
 USE_HACTAR_LLM: bool = getattr(settings, "USE_HACTAR_LLM", False)
 MIN_CONFIDENCE = getattr(settings, "RAG_MIN_CONFIDENCE", 0.0)
 
-CACHE_DIR = settings.LITEREV_CACHE_DIR / "rago"
+CACHE_DIR = (
+    getattr(settings, "LITEREV_CACHE_DIR", Path("/tmp/literev/cache")) / "rago"
+)
 MODULE_NAME = "hactar" if USE_HACTAR_LLM else "openai"
 RET_CACHE = CacheFile(target_dir=CACHE_DIR / f"ret_{MODULE_NAME}")
 AUG_CACHE = CacheFile(target_dir=CACHE_DIR / f"aug_{MODULE_NAME}")
@@ -195,14 +197,17 @@ class QuestionTypeClassification(BaseModel):
 def prepare_chunks(text: str) -> list[str]:
     """Split input text into overlapping chunks for better retrieval."""
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000, chunk_overlap=200
+        chunk_size=1000,
+        chunk_overlap=200,
     )
+
     text_after_endroit = extract_after_endroit(text)
 
     return splitter.split_text(text_after_endroit)
 
 
 def get_rag_generator(
+    system_message: str,
     prompt_template: str,
     structured_output: type[BaseModel],
     output_max_length: int = 2048,
@@ -212,6 +217,7 @@ def get_rag_generator(
     Returns an LLM generator (OpenAI or Hactar) for the given prompt and output schema.
     """
     common_params = dict(
+        system_message=system_message,
         prompt_template=prompt_template,
         temperature=0,
         output_max_length=output_max_length,
@@ -223,15 +229,15 @@ def get_rag_generator(
         structured_output=structured_output,
     )
 
-    if settings.USE_HACTAR_LLM:
+    if getattr(settings, "USE_HACTAR_LLM", False):
         return HactarGen(
-            api_key=settings.HACTAR_API_KEY,
+            api_key=getattr(settings, "HACTAR_API_KEY", ""),
             model_name=model_name or "mistral-small3.1:latest",
             **common_params,  # type: ignore
         )
     else:
         return OpenAIGen(
-            api_key=settings.OPENAI_API_KEY,
+            api_key=getattr(settings, "OPENAI_API_KEY", ""),
             model_name=model_name or "gpt-4o-mini",
             **common_params,  # type: ignore
         )
@@ -241,29 +247,34 @@ class OpenAIAnswerClient:
     def __init__(self, api_key):
         self.api_key = api_key
         self.document_answering_system_prompt = (
-            "You are a factual legal assistant. "
-            "Always answer in French based solely on the provided context. "
-            "If you are absolutely certain the context has no relevant information, "
-            'return exactly the string "Réponse non disponible".'
+            "You are a factual legal assistant that answers questions in French using solely the provided context. "
+            "First, determine if the question is OPEN or CLOSED. Then answer accordingly:\n"
+            "- For CLOSED questions, start your answer with one of these labels exactly: 'oui', 'non', 'peut_etre', or 'mixte'. "
+            "Follow the label immediately with a brief, factual justification strictly based on the context.\n"
+            "- For OPEN questions, provide a concise, informative answer fully grounded in the context.\n"
+            'If the context lacks relevant information, respond exactly: "Réponse non disponible".\n'
+            "Always avoid adding information not found in the context."
         )
+
         self.document_answering_user_prompt = (
             'Question: "{query}"\n\n'
             "Context:\n{context}\n\n"
-            "Please respond in JSON format with two fields:\n"
+            "Please respond ONLY in the following valid JSON format:\n"
             "{{\n"
-            '  "answer": "<your concise answer here>",\n'
-            '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+            '  "answer": "<label plus concise justification for CLOSED questions, or direct answer for OPEN questions>",\n'
+            '  "highlight": "<up to 5 consecutive sentences from the context that fully support the answer>"\n'
             "}}\n\n"
             "Rules:\n"
-            "- Do not infer or imagine details.\n"
-            "- Do not include information that is not explicitly stated in the context.\n"
-            "- The highlight must fully justify the answer.\n"
+            "- Do NOT infer or add information not explicitly in the context.\n"
+            "- The 'answer' field must string together the label and factual support for CLOSED questions.\n"
+            "- The 'answer' field for OPEN questions should be a precise summary from the context.\n"
+            "- The 'highlight' field must contain contextual excerpts that fully justify the 'answer'."
         )
 
     def get_answer(self, query, chunks):
         answer_dict = {}
 
-        if settings.USE_HACTAR_LLM:
+        if getattr(settings, "USE_HACTAR_LLM", False):
             augmented = HactarAug(
                 api_key=settings.HACTAR_API_KEY,
                 top_k=30,
@@ -271,7 +282,7 @@ class OpenAIAnswerClient:
                 cache=AUG_CACHE,
             )
             generation = HactarGen(
-                api_key=settings.HACTAR_API_KEY,
+                api_key=getattr(settings, "HACTAR_API_KEY", ""),
                 model_name="mistral-small3.1:24b",
                 system_message=self.document_answering_system_prompt,
                 prompt_template=self.document_answering_user_prompt,
@@ -342,22 +353,25 @@ class OpenAIAnswerClient:
 class OpenAISummaryGenerator:
     def __init__(self, api_key: str):
         self.api_key = api_key
-        self.summary_template_prompt = (
-            "Based on ALL of the given answers extracted from the documents, "
-            "write a concise and coherent summary as a single sentence, in French. "
-            "Summarize only the legal perspectives that are directly mentioned or clearly supported by the answers. "
-            "Do not invent or infer arguments that are not explicitly stated. "
-            "Avoid vague or emotional expressions. Focus on legal arguments and facts. "
-            "If there is absolutely no relevant information, return exactly: `Résumé non disponible`. "
-            "\n\n"
-            "**Instructions:**\n"
-            "1. Do NOT mention specific names or individual cases.\n"
-            "2. If all answers agree on one idea, return a single-sentence summary.\n"
-            "3. If there are multiple legal arguments or points of view:\n"
-            "   - Provide a short summary sentence.\n"
-            "The original question is: `{query}`\n\n"
-            "Given Answers:\n"
-            "{context}"
+
+        self.system_general_summary = (
+            "You are a legal research assistant.\n\n"
+            "Produce JSON with exactly two keys:\n"
+            '- "summary": one concise sentence in French that reflects ONLY the legal points present in the provided answers.\n'
+            '- "considerations": an array (0:5) of short legal conditions explicitly supported by the answers.\n\n'
+            'Rules for "considerations":\n'
+            '- Each item MUST be a substantive legal condition/fact (e.g., "conduite sans permis approprié"), not a meta statement about the summary, language, format, or instructions.\n'
+            "- Use short noun phrases (≤ 12 words), no trailing punctuation, no quotes.\n"
+            "- Extract directly from the provided answers; do not invent. If none exist, return [].\n"
+            "- Do not mention names or individual cases.\n"
+            "Output JSON only; no extra text.\n"
+        )
+
+        self.user_general_summary = (
+            "Question:\n"
+            "{query}\n\n"
+            "Provided answers (source extracts, use ONLY these):\n"
+            "{context}\n"
         )
 
     def get_summary(
@@ -371,7 +385,8 @@ class OpenAISummaryGenerator:
             }
 
         summary_gen = get_rag_generator(
-            prompt_template=self.summary_template_prompt,
+            system_message=self.system_general_summary,
+            prompt_template=self.user_general_summary,
             structured_output=SummaryGeneralAnswer,
         )
 
@@ -407,6 +422,17 @@ class QuestionClassifier:
             "Query:\n{context}"
         )
 
+        self.system_question_classifier = (
+            "You are a question-type classifier.\n"
+            "Decide the label:\n"
+            " - 'closed' if the input can be answered yes/no OR is a truth-apt claim.\n"
+            " - 'open' otherwise.\n"
+            "Treat declarative statements as 'closed' if they can be reframed as a yes/no question.\n"
+            "Be language-agnostic. If ambiguous, choose 'open'.\n"
+            'Output JSON only: {"question_type":"closed"} or {"question_type":"open"}.'
+        )
+        self.user_question_input = "Input:\n{context}"
+
     def get_question_type(self, query: str) -> str:
         """
         Determine whether the user query is open or closed.
@@ -417,10 +443,11 @@ class QuestionClassifier:
             Either "open" or "closed", based on LLM classification.
         """
 
-        logger.debug("Classifying the question type...")
+        logger.info("Classifying the question type...")
 
         question_type_gen = get_rag_generator(
-            prompt_template=self.prompt_check_question_type,
+            system_message=self.system_question_classifier,
+            prompt_template=self.user_question_input,
             structured_output=QuestionTypeClassification,
             output_max_length=64,
         )
@@ -432,7 +459,7 @@ class QuestionClassifier:
 
         result = result_obj.question_type
 
-        logger.debug("Completed question type classification.")
+        logger.info("Completed question type classification.")
 
         return result
 
@@ -440,7 +467,8 @@ class QuestionClassifier:
 class StatsGenerator:
     def __init__(self, api_key):
         self.api_key = api_key
-        self.classification_template_prompt = (
+
+        self.system_classification_answer = (
             "You are a legal assistant. Classify the given answer to a closed-ended question "
             "into one of the following categories:\n\n"
             "- 'oui': Clear confirmation, either direct or indirect, including cases involving someone related to the subject.\n"
@@ -448,21 +476,25 @@ class StatsGenerator:
             "- 'peut_etre': Ambiguous, conditional, or partial response.\n"
             "- 'mixte': Contradictory response or no clear stance.\n\n"
             "Respond ONLY with the exact label in French, in lowercase: "
-            "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations.\n\n"
-            "Question: {query}\n"
-            "Given Answer: {context}"
+            "'oui', 'non', 'peut_etre', or 'mixte'. No explanations or translations."
         )
-        self.evaluate_consideration_template_prompt = (
+
+        self.user_classification_answer = (
+            "Question: {query}\nGiven Answer: {context}"
+        )
+
+        self.system_evaluate_consideration = (
             "You are a legal assistant reviewing a summarized legal answer.\n\n"
             "Based on the provided **excerpt** 'a one-sentence summary answer', and the list of legal **considerations**, "
             "determine whether each consideration is **explicitly supported** or **clearly contradicted** in the excerpt.\n\n"
             "Do not make assumptions beyond the excerpt. Focus only on what is directly stated.\n\n"
-            "{context}\n\n"
             "**Return Format:**\n"
             "argument_1: true\n"
             "argument_2: false\n"
             "... and so on."
         )
+
+        self.user_evaluate_consideration = "{context}"
 
     def generate_closed_answer_statistics(
         self, query: str, answers: list[str]
@@ -477,11 +509,11 @@ class StatsGenerator:
         Stores results in ProjectRAGStats.
         """
 
-        logger.debug("Generating closed-ended statistics...")
+        logger.info("Generating closed-ended statistics...")
 
         classified_labels = self.categorize_closed_answers(query, answers)
         stats = self.compute_polar_answer_stats(classified_labels)
-        logger.debug(f"Classification stats saved: {stats}")
+        logger.info(f"Classification stats saved: {stats}")
 
         return stats
 
@@ -502,10 +534,11 @@ class StatsGenerator:
             Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
 
-        logger.debug("Classifying answers with LLM and structured output...")
+        logger.info("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = get_rag_generator(
-            prompt_template=self.classification_template_prompt,
+            system_message=self.system_classification_answer,
+            prompt_template=self.user_classification_answer,
             structured_output=ClosedAnswerClassification,
             output_max_length=256,
         )
@@ -527,7 +560,7 @@ class StatsGenerator:
                 )
                 categories.append("error")  # fallback category
 
-        logger.debug("Completed answer classification.")
+        logger.info("Completed answer classification.")
 
         return categories
 
@@ -549,7 +582,7 @@ class StatsGenerator:
             Includes counts, percentages, and total size.
         """
 
-        logger.debug("Computing statistics...")
+        logger.info("Computing statistics...")
 
         error_count = 0
         total = len(classified_labels)
@@ -576,7 +609,7 @@ class StatsGenerator:
             for k, v in counts.items()
         }
 
-        logger.debug("Completed statistics computation.")
+        logger.info("Completed statistics computation.")
 
         return {
             "counts": counts,
@@ -620,7 +653,7 @@ class StatsGenerator:
         Results include frequencies and supporting document IDs.
         """
 
-        logger.debug("Generating open-ended answer statistics...")
+        logger.info("Generating open-ended answer statistics...")
 
         if not considerations:
             logger.warning("No considerations found in summary to evaluate.")
@@ -646,7 +679,9 @@ class StatsGenerator:
                 )
 
                 consideration_gen = get_rag_generator(
-                    prompt_template=self.evaluate_consideration_template_prompt,
+                    # prompt_template=self.evaluate_consideration_template_prompt,
+                    system_message=self.system_evaluate_consideration,
+                    prompt_template=self.user_evaluate_consideration,
                     structured_output=EvaluationModel,
                     output_max_length=1024,
                 )
@@ -693,7 +728,7 @@ class StatsGenerator:
         Updates `summary_answer` with enriched considerations.
         """
 
-        logger.debug("Tagging considerations based on affirmed documents...")
+        logger.info("Tagging considerations based on affirmed documents...")
 
         if not considerations:
             logger.warning("No summary or considerations available.")
@@ -829,7 +864,7 @@ class RagAnswersManager:
             cached_result = DOCUMENT_CACHE.load(cache_key)
 
             if cached_result:
-                logger.debug(
+                logger.info(
                     f"[RAG] Loaded cached result for doc #{document.id}"
                 )
                 ProjectDocumentRAG.objects.create(
@@ -899,7 +934,7 @@ class RagAnswersManager:
                 self.project_rag.save()
 
             if max_doc_ans and ans_counter >= max_doc_ans:
-                logger.debug("Max document answers reached.")
+                logger.info("Max document answers reached.")
                 break
         return
 
@@ -953,7 +988,7 @@ class RagAnswersManager:
         project_rag.valid_answer_count counts valid and confident responses.
         """
 
-        logger.debug("Starting RAG processing for documents.")
+        logger.info("Starting RAG processing for documents.")
 
         # Getting documents queryset
         queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
@@ -1067,7 +1102,7 @@ class RagAnswersManager:
                 classification_stats=stats,
                 user=self.project_rag.project.user,
             )
-            logger.debug(f"Open-ended statistics generated: {stats}")
+            logger.info(f"Open-ended statistics generated: {stats}")
 
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
@@ -1084,7 +1119,7 @@ class RagAnswersManager:
             summary_dict["considerations"] = tagged_considerations
             self.project_rag.summary_answer = json.dumps(summary_dict)
             self.project_rag.save()
-            logger.debug("Completed tagging considerations.")
+            logger.info("Completed tagging considerations.")
 
         self.project_rag.status = "completed"
         self.project_rag.save()
