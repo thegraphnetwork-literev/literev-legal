@@ -247,26 +247,28 @@ class OpenAIAnswerClient:
     def __init__(self, api_key):
         self.api_key = api_key
         self.document_answering_system_prompt = (
-            "You are a factual legal assistant. "
-            "Always answer in French based solely on the provided context. "
-            "Before answering, always verify that the question type (open or closed) matches the expected answer format. "
-            "Only respond if the answer is consistent with the question type. "
-            "If the answer format does not correspond to the question type, do not respond."
-            "If you are absolutely certain the context has no relevant information, "
-            'return exactly the string "Réponse non disponible".'
+            "You are a factual legal assistant that answers questions in French using solely the provided context. "
+            "First, determine if the question is OPEN or CLOSED. Then answer accordingly:\n"
+            "- For CLOSED questions, start your answer with one of these labels exactly: 'oui', 'non', 'peut_etre', or 'mixte'. "
+            "Follow the label immediately with a brief, factual justification strictly based on the context.\n"
+            "- For OPEN questions, provide a concise, informative answer fully grounded in the context.\n"
+            'If the context lacks relevant information, respond exactly: "Réponse non disponible".\n'
+            "Always avoid adding information not found in the context."
         )
+
         self.document_answering_user_prompt = (
             'Question: "{query}"\n\n'
             "Context:\n{context}\n\n"
-            "Please respond in JSON format with two fields:\n"
+            "Please respond ONLY in the following valid JSON format:\n"
             "{{\n"
-            '  "answer": "<your concise answer here>",\n'
-            '  "highlight": "<up to 5 consecutive sentences from context>"\n'
+            '  "answer": "<label plus concise justification for CLOSED questions, or direct answer for OPEN questions>",\n'
+            '  "highlight": "<up to 5 consecutive sentences from the context that fully support the answer>"\n'
             "}}\n\n"
             "Rules:\n"
-            "- Do not infer or imagine details.\n"
-            "- Do not include information that is not explicitly stated in the context.\n"
-            "- The highlight must fully justify the answer.\n"
+            "- Do NOT infer or add information not explicitly in the context.\n"
+            "- The 'answer' field must string together the label and factual support for CLOSED questions.\n"
+            "- The 'answer' field for OPEN questions should be a precise summary from the context.\n"
+            "- The 'highlight' field must contain contextual excerpts that fully justify the 'answer'."
         )
 
     def get_answer(self, query, chunks):
@@ -441,7 +443,7 @@ class QuestionClassifier:
             Either "open" or "closed", based on LLM classification.
         """
 
-        logger.debug("Classifying the question type...")
+        logger.info("Classifying the question type...")
 
         question_type_gen = get_rag_generator(
             system_message=self.system_question_classifier,
@@ -457,7 +459,7 @@ class QuestionClassifier:
 
         result = result_obj.question_type
 
-        logger.debug("Completed question type classification.")
+        logger.info("Completed question type classification.")
 
         return result
 
@@ -507,11 +509,11 @@ class StatsGenerator:
         Stores results in ProjectRAGStats.
         """
 
-        logger.debug("Generating closed-ended statistics...")
+        logger.info("Generating closed-ended statistics...")
 
         classified_labels = self.categorize_closed_answers(query, answers)
         stats = self.compute_polar_answer_stats(classified_labels)
-        logger.debug(f"Classification stats saved: {stats}")
+        logger.info(f"Classification stats saved: {stats}")
 
         return stats
 
@@ -532,7 +534,7 @@ class StatsGenerator:
             Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
 
-        logger.debug("Classifying answers with LLM and structured output...")
+        logger.info("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = get_rag_generator(
             system_message=self.system_classification_answer,
@@ -558,7 +560,7 @@ class StatsGenerator:
                 )
                 categories.append("error")  # fallback category
 
-        logger.debug("Completed answer classification.")
+        logger.info("Completed answer classification.")
 
         return categories
 
@@ -580,7 +582,7 @@ class StatsGenerator:
             Includes counts, percentages, and total size.
         """
 
-        logger.debug("Computing statistics...")
+        logger.info("Computing statistics...")
 
         error_count = 0
         total = len(classified_labels)
@@ -607,7 +609,7 @@ class StatsGenerator:
             for k, v in counts.items()
         }
 
-        logger.debug("Completed statistics computation.")
+        logger.info("Completed statistics computation.")
 
         return {
             "counts": counts,
@@ -651,7 +653,7 @@ class StatsGenerator:
         Results include frequencies and supporting document IDs.
         """
 
-        logger.debug("Generating open-ended answer statistics...")
+        logger.info("Generating open-ended answer statistics...")
 
         if not considerations:
             logger.warning("No considerations found in summary to evaluate.")
@@ -726,7 +728,7 @@ class StatsGenerator:
         Updates `summary_answer` with enriched considerations.
         """
 
-        logger.debug("Tagging considerations based on affirmed documents...")
+        logger.info("Tagging considerations based on affirmed documents...")
 
         if not considerations:
             logger.warning("No summary or considerations available.")
@@ -862,7 +864,7 @@ class RagAnswersManager:
             cached_result = DOCUMENT_CACHE.load(cache_key)
 
             if cached_result:
-                logger.debug(
+                logger.info(
                     f"[RAG] Loaded cached result for doc #{document.id}"
                 )
                 ProjectDocumentRAG.objects.create(
@@ -932,7 +934,7 @@ class RagAnswersManager:
                 self.project_rag.save()
 
             if max_doc_ans and ans_counter >= max_doc_ans:
-                logger.debug("Max document answers reached.")
+                logger.info("Max document answers reached.")
                 break
         return
 
@@ -986,7 +988,7 @@ class RagAnswersManager:
         project_rag.valid_answer_count counts valid and confident responses.
         """
 
-        logger.debug("Starting RAG processing for documents.")
+        logger.info("Starting RAG processing for documents.")
 
         # Getting documents queryset
         queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
@@ -1100,7 +1102,7 @@ class RagAnswersManager:
                 classification_stats=stats,
                 user=self.project_rag.project.user,
             )
-            logger.debug(f"Open-ended statistics generated: {stats}")
+            logger.info(f"Open-ended statistics generated: {stats}")
 
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
@@ -1117,7 +1119,7 @@ class RagAnswersManager:
             summary_dict["considerations"] = tagged_considerations
             self.project_rag.summary_answer = json.dumps(summary_dict)
             self.project_rag.save()
-            logger.debug("Completed tagging considerations.")
+            logger.info("Completed tagging considerations.")
 
         self.project_rag.status = "completed"
         self.project_rag.save()
