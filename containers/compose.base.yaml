@@ -89,11 +89,6 @@ services:
         condition: service_healthy
       literev-postgres:
         condition: service_started
-    environment:
-      OMP_NUM_THREADS: "1" # max threads for OpenMP
-      OPENBLAS_NUM_THREADS: "1" # threads for OpenBLAS-backed NumPy/Scipy
-      MKL_NUM_THREADS: "1" # threads for MKL-backed NumPy/Scipy
-      NUMEXPR_NUM_THREADS: "1" # threads for numexpr (often used by Pandas).
     volumes:
       - container_data_dir:${CONTAINER_VOLUME_DATA_DIR}
       - static_root:${STATIC_ROOT:-/tmp/literev/static}
