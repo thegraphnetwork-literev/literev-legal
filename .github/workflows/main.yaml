@@ -50,6 +50,7 @@ env:
   REDIS_PORT: 6379
   REDIS_HOST: localhost
   REDIS_DB: 0
+  REDIS_USERNAME: app
   CLUSTERING_MIN_DOCUMENTS: 20
   MIN_CONFIDENCE: 0.0
 
@@ -159,6 +160,11 @@ jobs:
 
       - name: Install dependencies
         run: ./scripts/install-dev.sh
+
+      - name: Generate Redis ACL config & password
+        run: |
+          makim containers.redis-setup
+          echo "REDIS_PASSWORD=$(cat containers/redis/config/redis.pass)" >> "$GITHUB_ENV"
 
       - name: Clean-up
         run: |
@@ -361,6 +367,11 @@ jobs:
 
       - name: Install dependencies
         run: ./scripts/install-dev.sh
+
+      - name: Generate Redis ACL config & password
+        run: |
+          makim containers.redis-setup
+          echo "REDIS_PASSWORD=$(cat containers/redis/config/redis.pass)" >> "$GITHUB_ENV"
 
       - name: Clean-up and Setup
         run: |
