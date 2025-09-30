@@ -1,29 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null)"; then :; else
-  ROOT="$(cd "$HERE/../../.." && pwd)"
-fi
 
-RDIR="$ROOT/containers/redis"
-CONF="$RDIR/config/redis.conf"
-PASS_FILE="$RDIR/config/redis.pass"
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ROOT_DIR="$(git -C "$BASE_DIR" rev-parse --show-toplevel 2>/dev/null)"; then :; else
+  ROOT_DIR="$(cd "$BASE_DIR/../../.." && pwd)"
+fi
+RDIR="$ROOT_DIR/containers/redis"
+CFG_DIR="$RDIR/config"
+CONF="$CFG_DIR/redis.conf"
+PASS_FILE="$CFG_DIR/redis.pass"
 
 umask 077
-mkdir -p "$RDIR/config"
+mkdir -p "$CFG_DIR"
 
-# Generate password once if missing
+# --- Create password once if missing ---
 if [ ! -s "$PASS_FILE" ]; then
-  openssl rand -base64 36 | tr -d '\n' > "$PASS_FILE"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -base64 36 | tr -d '\n' > "$PASS_FILE"
+  else
+    python3 - <<'PY' > "$PASS_FILE"
+import base64, secrets
+print(base64.b64encode(secrets.token_bytes(32)).decode(), end="")
+PY
+  fi
 fi
-PASS="$(cat "$PASS_FILE")"
 
-# Write a fresh config atomically (no sed pitfalls)
-TMP_CONF="$(mktemp "$RDIR/config/.redis.conf.XXXXXX")"
+PASS="$(cat "$PASS_FILE")"
+[ -n "$PASS" ] || { echo "ERROR: empty password file at $PASS_FILE"; exit 1; }
+
+# --- Write a fresh redis.conf atomically (no sed/ampersand issues) ---
+TMP_CONF="$(mktemp "$CFG_DIR/.redis.conf.XXXXXX")"
 cat > "$TMP_CONF" <<EOF
 protected-mode yes
 user default off
+# NOTE: '>' is part of the ACL syntax; clients must NOT include it in REDIS_PASSWORD.
 user app on >$PASS ~* &* +@all -@dangerous
 rename-command FLUSHALL ""
 rename-command FLUSHDB  ""
@@ -33,16 +44,10 @@ rename-command SHUTDOWN ""
 EOF
 mv "$TMP_CONF" "$CONF"
 
-# Permissions so redis (container user) can read them
 chmod 0644 "$CONF"
-chmod 0644 "$PASS_FILE"
+chmod 0644 "$PASS_FILE"   # change to 0600 if the container never reads this file
 
-# Keep secret file out of git
-grep -qxF 'containers/redis/config/redis.pass' "$ROOT/.gitignore" \
-  || echo 'containers/redis/config/redis.pass' >> "$ROOT/.gitignore"
-
-# Minimal status (mask the password)
-echo "redis.conf written -> $CONF"
-echo "redis.pass written -> $PASS_FILE"
-grep -nE '^user[[:space:]]+app[[:space:]]+on' "$CONF" \
-  | sed 's/>[^ ]\+/>******/'
+# --- Minimal status (mask the secret) ---
+echo "redis.conf -> $CONF"
+echo "redis.pass -> $PASS_FILE"
+awk '/^user[[:space:]]+app[[:space:]]+on/ {sub(/>[^ ]+/,">******"); print}' "$CONF"
