@@ -1,4 +1,4 @@
-"""Test settings for literev project."""
+"""Settings for local testing."""
 
 import os
 

@@ -166,6 +166,25 @@ jobs:
           makim containers.redis-setup
           echo "REDIS_PASSWORD=$(cat containers/redis/config/redis.pass)" >> "$GITHUB_ENV"
 
+      - name: Start test Redis (host-visible)
+        run: |
+          docker rm -f test-redis 2>/dev/null || true
+          docker run -d --name test-redis -p 6379:6379 \
+            -v "$PWD/containers/redis/config:/usr/local/etc/redis:ro" \
+            redis:7-alpine redis-server /usr/local/etc/redis/redis.conf
+          # Wait for Redis to be ready with ACL auth
+          PASS="$(cat containers/redis/config/redis.pass)"
+          for i in {1..30}; do
+            if docker exec test-redis redis-cli --user app --pass "$PASS" PING | grep -q PONG; then
+              echo "Redis is ready"; break
+            fi
+            sleep 1
+          done
+
+      - name: Clean-up
+        run: |
+          makim clean.all
+
       - name: Clean-up
         run: |
           makim clean.all

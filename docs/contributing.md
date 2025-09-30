@@ -196,7 +196,7 @@ NUMBER_TRIALS=20
 UPDATE_INTERVAL=2700000
 
 ```
-Note: To generate the REDIS_PASSWORD should be exexute previusly:
+Note: To generate the REDIS PASSWORD you must first execute:
 
 ```bash
  makim containers.redis-setup
