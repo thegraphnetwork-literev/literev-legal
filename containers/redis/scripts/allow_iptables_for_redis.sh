@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --- become root once (works in Makim & CLI) ---
-if [ "$(id -u)" -ne 0 ]; then
-  # passwordless sudo: OK
-  if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    exec sudo -n "$0" "$@"
-  fi
-  # no TTY under Makim -> cannot prompt; tell the user what to do
-  echo "This needs root. Run: sudo $0"
-  exit 1
-fi
 
 # Pick your user-defined network
 NET=literev-legal_literev
