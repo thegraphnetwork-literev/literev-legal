@@ -213,14 +213,22 @@ This command creates:
 * Updates `./.env` so `REDIS_PASSWORD` matches `redis.pass`
 
 If your host drops inter-container traffic to port 6379 via `DOCKER-USER`,
-you can also add an allow rule limited to the project’s Docker bridge:
+you can add an allow rule limited to the project’s Docker bridge:
 
 ```bash
-makim containers.redis-setup --set-iptables
+*With cached sudo (no prompt):*
+sudo -v && makim containers.redis-setup --set-iptables
+
+*Or pass the password explicitly:*
+makim containers.redis-setup --set-iptables --sudo-password 'yourpass'
+
+*Or via env (keeps CLI args cleaner):*
+SUDO_PASSWORD='yourpass' makim containers.redis-setup --set-iptables
 ```
 
-You may be prompted for sudo; this only adjusts a single ACCEPT rule for the
-Redis container IP on the project bridge.
+The iptables script will use cached sudo if available, otherwise it reads
+`SUDO_PASSWORD` when provided. If neither is available, it skips the rule and
+prints a warning.
 
 ### Not using containers
 

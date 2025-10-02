@@ -463,18 +463,27 @@ groups:
           mkdir -p ${CONTAINER_VOLUME_DATA_DIR}/static
 
       redis-setup:
-        help: Generate Redis password/config; optionally update iptables
+        help: |
+          Generate Redis password/config; optionally update iptables
         env-file: ./.env
         args:
           set-iptables:
-            help: Update iptables to allow Redis container traffic
+            help: |
+              Update iptables to allow Redis container traffic
             type: bool
             action: store_true
             default: false
+          sudo-password:
+            help: |
+              Sudo password for non-interactive iptables update (optional)
+            type: string
+            default: ""
         run: |
+          set -euo pipefail
           bash containers/redis/scripts/generate_redis_password.sh
-          # ${{ 'sudo bash containers/redis/scripts/allow_iptables_for_redis' if args.set_iptables else 'true' }}
-
+          IPT_SCRIPT=containers/redis/scripts/allow_iptables_for_redis.sh
+          ${{ 'SUDO_PASSWORD="' + args.sudo_password + '" bash ${IPT_SCRIPT}'
+              if args.set_iptables else 'true' }}
 
       postgres-dump-database:
         backend: bash

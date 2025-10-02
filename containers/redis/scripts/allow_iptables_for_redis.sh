@@ -1,19 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-
-# Pick your user-defined network
 NET=literev-legal_literev
-
-# Get its linux bridge name (br-<first 12 chars of network id>)
-BR=br-$(docker network inspect -f '{{.Id}}' "$NET" | cut -c1-12)
-
-# Get the Redis container IP on that network
 REDIS_CONT=literev-legal-literev-redis-1
-REDIS_IP=$(docker inspect -f '{{ (index .NetworkSettings.Networks "'"$NET"'").IPAddress }}' "$REDIS_CONT")
+
+BR="br-$(docker network inspect -f '{{.Id}}' "$NET" | cut -c1-12)"
+REDIS_IP="$(docker inspect -f '{{ (index .NetworkSettings.Networks "'"$NET"'").IPAddress }}' "$REDIS_CONT")"
 echo "$REDIS_IP"
 
-# Insert an ACCEPT rule *above* the DROP to allow only intra-bridge traffic to Redis:6379
-iptables -I DOCKER-USER 1 -i "$BR" -o "$BR" -p tcp -d "$REDIS_IP" --dport 6379 -j ACCEPT || true
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+  if sudo -n true 2>/dev/null; then
+    SUDO="sudo -n"
+  elif [ -n "${SUDO_PASSWORD:-}" ]; then
+    SUDO="sudo -S"
+  else
+    echo "WARNING: skipping iptables update (no root and no SUDO_PASSWORD). Re-run with sudo or set SUDO_PASSWORD." >&2
+    exit 0
+  fi
+fi
 
-echo "[II] iptables updated to allow Redis access from the $NET network"
+run_ipt() {
+  if [ -z "$SUDO" ]; then
+    iptables "$@"
+  elif [[ "$SUDO" == *"-S"* ]]; then
+    printf '%s\n' "$SUDO_PASSWORD" | $SUDO iptables "$@"
+  else
+    $SUDO iptables "$@"
+  fi
+}
+
+# Ensure DOCKER-USER exists and insert allow rule once
+run_ipt -n -L DOCKER-USER >/dev/null 2>&1 || { run_ipt -N DOCKER-USER; run_ipt -I FORWARD 1 -j DOCKER-USER; }
+run_ipt -C DOCKER-USER -i "$BR" -o "$BR" -p tcp -d "$REDIS_IP" --dport 6379 -j ACCEPT 2>/dev/null \
+  || run_ipt -I DOCKER-USER 1 -i "$BR" -o "$BR" -p tcp -d "$REDIS_IP" --dport 6379 -j ACCEPT
