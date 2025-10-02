@@ -472,9 +472,8 @@ groups:
             action: store_true
             default: false
         run: |
-          set -euo pipefail
           bash containers/redis/scripts/generate_redis_password.sh
-          # ${{ 'sudo bash containers/redis/scripts/alow_iptables_for_redis.sh' if args.set_iptables else 'true' }}
+          # ${{ 'sudo bash containers/redis/scripts/allow_iptables_for_redis' if args.set_iptables else 'true' }}
 
 
       postgres-dump-database:
