@@ -1,4 +1,4 @@
-"""Tests for literev.legal.extract_minor_major module."""
+"""Test minor/major extraction and classification."""
 
 import json
 import re
