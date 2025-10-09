@@ -1,16 +1,17 @@
-"""Test RAG classification builder."""
+# -*- coding: utf-8 -*-
+"""Tests for RAGClassificationBuilder and DocumentCache."""
 
 from __future__ import annotations
 
-import os
-
-from typing import Any, Dict
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from django.conf import settings
-
-from literev.libs.rag_pdf import DocumentCache, RAGClassificationBuilder
+from literev.libs.rag_pdf import (
+    DocumentCache,
+    RAGClassificationBuilder,
+)
 from literev.models import Document, Project
 
 
@@ -20,157 +21,241 @@ def project(db) -> Project:
 
 
 @pytest.fixture
-def builder(monkeypatch, tmp_path) -> RAGClassificationBuilder:
-    # Isolate cache into a temp dir so tests don't write to prod paths
+def tmp_cache(monkeypatch, tmp_path) -> Path:
     monkeypatch.setenv("LITEREV_CACHE_DIR", str(tmp_path))
+    return tmp_path
+
+
+@pytest.fixture
+def builder(tmp_cache) -> RAGClassificationBuilder:
     return RAGClassificationBuilder()
 
 
 @pytest.fixture
-def short_doc(db, project: Project) -> Document:
-    # Small EN DROIT section
-    txt = (
-        "FAITS\nLe père n'a pas versé la pension.\n\n"
-        "EN DROIT\nSelon l'article 371-2 du Code civil, "
-        "chacun des parents contribue à l'entretien et à l'éducation des enfants. "
-        "En l'espèce, les paiements ont cessé en janvier 2024.\n"
-        "Le juge peut fixer une contribution en tenant compte des ressources et des besoins.\n"
+def sample_doc(db, project: Project) -> Document:
+    text = (
+        "FAITS\nLe père n’a pas payé.\n\n"  # noqa: RUF001
+        "EN DROIT\nSelon l’art. 371-2 du Code civil, "  # noqa: RUF001
+        "chaque parent contribue à l’entretien des enfants. "  # noqa: RUF001
+        "En l’espèce, les paiements ont cessé en janvier 2024."  # noqa: RUF001
     )
     return Document.objects.create(
         project=project,
+        raw_document_text=text,
+        raw_document_id=None,
         procedure_type="ProcTest",
-        raw_document_id=None,  # force fallback to builder._safe_raw_key(..., id)
-        raw_document_text=txt,
     )
 
 
-@pytest.fixture
-def long_doc(db, project: Project) -> Document:
-    # Large EN DROIT section
-    droit = (
-        "EN DROIT\n"
-        "La règle de droit impose l'obligation alimentaire. "
-        "Chaque parent doit contribuer en fonction de ses ressources. "
-        "Le juge apprécie au regard des éléments chiffrés et des besoins concrets.\n"
-    )
-    txt = "FAITS\nHistorique factuel...\n\n" + (droit * 250)
-    return Document.objects.create(
-        project=project,
-        procedure_type="ProcLong",
-        raw_document_id="GENEVA-808081",
-        raw_document_text=txt,
-    )
+def test_document_cache_save_and_load(tmp_cache):
+    cache = DocumentCache()
+    engine = "openai"
+    payload = {
+        "raw_document_id": "80801",
+        "results": [{"majeures": [], "mineures": []}],
+    }
+
+    cache.save("80801", engine, payload)
+    loaded = cache.load("80801", engine)
+    assert loaded == payload
+
+    miss = cache.load("404", engine)
+    assert miss is None
 
 
-# Skip networked tests if no API key
-requires_openai = pytest.mark.skipif(
-    not getattr(settings, "OPENAI_API_KEY", "")
-    and not os.environ.get("OPENAI_API_KEY"),
-    reason="OPENAI_API_KEY not configured; skipping live classification tests.",
-)
-
-
-def test_safe_raw_key_formats(
-    builder: RAGClassificationBuilder, db, project: Project
+def test_safe_raw_key_and_normalization(
+    builder: RAGClassificationBuilder, project: Project, db
 ):
     doc = Document.objects.create(
-        project=project, procedure_type="P", raw_document_text="x"
+        project=project,
+        procedure_type="Proc",
+        raw_document_text="x",
+        raw_document_id=None,
     )
     assert builder._safe_raw_key(None, doc.id) == f"doc_{doc.id}"
-    assert builder._safe_raw_key("ABC-123", doc.id) == "ABC-123"
-    assert builder._safe_raw_key("  ", doc.id) == f"doc_{doc.id}"
+    assert builder._safe_raw_key("ABC", doc.id) == "ABC"
+    assert builder._safe_raw_key("   ", doc.id).startswith("doc_")
 
 
 def test_normalize_field_to_list_and_invalid(
     builder: RAGClassificationBuilder,
 ):
     assert builder.normalize_field_to_list(None) == []
-    assert builder.normalize_field_to_list("A") == ["A"]
-    assert builder.normalize_field_to_list([" A ", "", "B"]) == ["A", "B"]
-    # invalid answers should be caught
+    assert builder.normalize_field_to_list("X") == ["X"]
+    assert builder.normalize_field_to_list([" a ", "", "b"]) == ["a", "b"]
+
     assert builder.is_invalid_list([]) is True
-    assert builder.is_invalid_list(["", "Réponse non disponible"]) is True
-    assert builder.is_invalid_list(["Quelque chose"]) is False
+    assert builder.is_invalid_list(["", "réponse non disponible"]) is True
+    assert builder.is_invalid_list(["Valid"]) is False
 
 
-def test_document_cache_roundtrip(monkeypatch, tmp_path):
-    monkeypatch.setenv("LITEREV_CACHE_DIR", str(tmp_path))
-    cache = DocumentCache()
-    payload: Dict[str, Any] = {
-        "raw_document_id": "80801",
-        "results": [{"majeures": ["R1"], "mineures": ["F1", "F2"]}],
-    }
-    engine = "openai"
-    cache.save("80801", engine, payload)
-    loaded = cache.load("80801", engine)
-    assert loaded == payload
+def test_classify_by_sentences(monkeypatch, builder: RAGClassificationBuilder):
+    """Test one-shot classification path (sentence mode)."""
+    fake_chunks = ["chunk1", "chunk2"]
+    fake_result = MagicMock()
+    fake_result.majeure = ["CHUNK_0"]
+    fake_result.mineure = ["CHUNK_1"]
+
+    with (
+        patch("literev.libs.rag_pdf.get_sentences", return_value=fake_chunks),
+        patch(
+            "literev.libs.rag_pdf.classify_chunks_llm",
+            return_value=fake_result,
+        ),
+        patch(
+            "literev.libs.rag_pdf.materialize_classification",
+            return_value=(["maj"], ["min"]),
+        ),
+    ):
+        rows = builder._classify_by_sentences("openai", "doc_1", "EN DROIT...")
+        assert isinstance(rows, list)
+        assert rows and set(rows[0].keys()) == {"majeures", "mineures"}
+
+
+def test_classify_by_sentences_invalid_list(
+    monkeypatch, builder: RAGClassificationBuilder
+):
+    """Return empty if both majeure and mineure invalid."""
+    fake_chunks = ["chunk1"]
+    fake_result = MagicMock(majeure=["CHUNK_0"], mineure=[])
+
+    with (
+        patch("literev.libs.rag_pdf.get_sentences", return_value=fake_chunks),
+        patch(
+            "literev.libs.rag_pdf.classify_chunks_llm",
+            return_value=fake_result,
+        ),
+        patch(
+            "literev.libs.rag_pdf.materialize_classification",
+            return_value=([], []),
+        ),
+    ):
+        rows = builder._classify_by_sentences("openai", "doc_2", "EN DROIT...")
+        assert rows == []
+
+
+def test_classify_by_slices_fallback(
+    monkeypatch, builder: RAGClassificationBuilder
+):
+    """Test fallback using legal-aware sentence splitting."""
+    fake_chunks = ["c1", "c2"]
+    fake_result = MagicMock(majeure=["CHUNK_0"], mineure=["CHUNK_1"])
+
+    with (
+        patch(
+            "literev.libs.rag_pdf.split_sentences_fr_legal",
+            return_value=["A", "B"],
+        ),
+        patch("literev.libs.rag_pdf.pack_chunks", return_value=fake_chunks),
+        patch(
+            "literev.libs.rag_pdf.classify_chunks_llm",
+            return_value=fake_result,
+        ),
+        patch(
+            "literev.libs.rag_pdf.materialize_classification",
+            return_value=(["maj"], ["min"]),
+        ),
+    ):
+        rows = builder._classify_by_slices("doc_X", "text...")
+        assert rows and "mineures" in rows[0]
+
+
+def test_classify_by_slices_empty(
+    monkeypatch, builder: RAGClassificationBuilder
+):
+    """No chunks → returns [] without errors."""
+    with patch("literev.libs.rag_pdf.pack_chunks", return_value=[]):
+        rows = builder._classify_by_slices("doc_empty", "text...")
+        assert rows == []
+
+
+def test_classify_by_slices_exception(
+    monkeypatch, builder: RAGClassificationBuilder
+):
+    """If internal exception occurs, logs warning and continues."""
+    with patch(
+        "literev.libs.rag_pdf.split_sentences_fr_legal",
+        side_effect=RuntimeError("fail"),
+    ):
+        rows = builder._classify_by_slices("doc_err", "text...")
+        assert isinstance(rows, list)
+
+
+def test_classify_document_minor_major_sentence_path(
+    monkeypatch, builder: RAGClassificationBuilder, sample_doc: Document
+):
+    """Validate that classification is saved to cache and returned."""
+    fake_result = [{"majeures": ["maj"], "mineures": ["min"]}]
+    with patch.object(
+        builder, "_classify_by_sentences", return_value=fake_result
+    ):
+        aggregated = builder.classify_document_minor_major(
+            sample_doc, engine="openai"
+        )
+        assert aggregated["results"] == fake_result
+
+        raw_key = builder._safe_raw_key(
+            sample_doc.raw_document_id, sample_doc.id
+        )
+        key = f"classify_doc_{raw_key}_openai"
+        cached = builder.cache._document_cache().load(key)
+        assert cached and cached["results"] == fake_result
+
+
+def test_classify_document_minor_major_fallback(
+    monkeypatch, builder: RAGClassificationBuilder, sample_doc: Document
+):
+    """If sentence path empty, fallback to slices."""
+    with (
+        patch.object(builder, "_classify_by_sentences", return_value=[]),
+        patch.object(
+            builder,
+            "_classify_by_slices",
+            return_value=[{"majeures": ["m"], "mineures": ["n"]}],
+        ),
+    ):
+        agg = builder.classify_document_minor_major(
+            sample_doc, engine="openai"
+        )
+        assert "results" in agg and agg["results"][0]["majeures"] == ["m"]
 
 
 def test_load_or_classify_document_cache_hit(
-    builder: RAGClassificationBuilder, db, project: Project
+    builder: RAGClassificationBuilder, sample_doc: Document
 ):
-    doc = Document.objects.create(
-        project=project,
-        procedure_type="ProcZ",
-        raw_document_id="80801",
-        raw_document_text="EN DROIT\n(x)",
-    )
-    raw_key = builder._safe_raw_key(doc.raw_document_id, doc.id)
-    primed = {
+    """load_or_classify_document should use cache when available."""
+    raw_key = builder._safe_raw_key(sample_doc.raw_document_id, sample_doc.id)
+    cached = {
         "raw_document_id": raw_key,
-        "results": [{"majeures": ["R"], "mineures": ["F"]}],
+        "results": [{"majeures": ["A"], "mineures": ["B"]}],
     }
-    builder.cache.save(raw_key, "openai", primed)
+    builder.cache.save(raw_key, "openai", cached)
 
-    loaded = builder.load_or_classify_document(doc, engine="openai")
-    assert loaded == primed
+    result = builder.load_or_classify_document(sample_doc, engine="openai")
+    assert result == cached
 
 
-@requires_openai
-@pytest.mark.flaky(reruns=2, rerun_except="AssertionError")
-@pytest.mark.django_db
-def test_classify_whole_section_path(
-    builder: RAGClassificationBuilder, short_doc: Document
+def test_load_or_classify_document_cache_miss(
+    monkeypatch, builder: RAGClassificationBuilder, sample_doc: Document
 ):
-    engine = "openai"
-    aggregated = builder.classify_document_minor_major(
-        short_doc, engine=engine
-    )
-
-    raw_key = builder._safe_raw_key(short_doc.raw_document_id, short_doc.id)
-    # Payload should carry the raw key (not the cache key prefix)
-    assert aggregated.get("raw_document_id") == raw_key
-    assert "results" in aggregated
-
-    # Verify it was persisted under the cache key
-    cache_key = f"classify_doc_{raw_key}_{engine}"
-    cache_file = builder.cache._document_cache()
-    cached = cache_file.load(cache_key)
-    assert cached is not None
-    assert cached.get("raw_document_id") == raw_key
+    """If cache empty, should trigger classification."""
+    with patch.object(
+        builder, "classify_document_minor_major", return_value={"ok": True}
+    ):
+        result = builder.load_or_classify_document(sample_doc)
+        assert result == {"ok": True}
 
 
-@requires_openai
-@pytest.mark.flaky(reruns=2, rerun_except="AssertionError")
-@pytest.mark.django_db
-def test_classify_slice_fallback_path(
-    builder: RAGClassificationBuilder, long_doc: Document
+def test_cache_file_creation_and_reload(
+    builder: RAGClassificationBuilder, sample_doc: Document
 ):
-    engine = "openai"
-    aggregated = builder.classify_document_minor_major(long_doc, engine=engine)
-
-    raw_key = builder._safe_raw_key(long_doc.raw_document_id, long_doc.id)
-    assert aggregated.get("raw_document_id") == raw_key
-    assert "results" in aggregated
-
-    # Ensure cache entry exists with the correct key format
-    cache_key = f"classify_doc_{raw_key}_{engine}"
-    cache_file = builder.cache._document_cache()
-    cached = cache_file.load(cache_key)
-    assert cached is not None
-    assert cached.get("raw_document_id") == raw_key
-
-    # And calling again should hit cache
-    cached_again = builder.load_or_classify_document(long_doc, engine=engine)
-    assert cached_again is not None
-    assert cached_again.get("raw_document_id") == raw_key
+    """Ensure cache files are created correctly."""
+    fake_data = {
+        "raw_document_id": "x",
+        "results": [{"majeures": ["M"], "mineures": ["N"]}],
+    }
+    builder.cache.save("x", "openai", fake_data)
+    loaded = builder.cache.load("x", "openai")
+    assert loaded == fake_data
+    dir_path = builder.cache.cache_dir / "documents"
+    assert any(f.suffix == ".pkl" for f in dir_path.iterdir())

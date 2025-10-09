@@ -36,7 +36,7 @@ from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
-from literev.legal.extract_mineure_majeure import (
+from literev.legal.extract_minor_major import (
     Classification,
     classify_chunks_llm,
     get_sentences,
