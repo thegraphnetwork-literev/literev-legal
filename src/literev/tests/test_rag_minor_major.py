@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+import literev.libs.rag_pdf as rag_pdf  # <— add this import
+
 from literev.libs.rag_pdf import (
     DocumentCache,
     RAGClassificationBuilder,
@@ -22,12 +24,15 @@ def project(db) -> Project:
 @pytest.fixture
 def tmp_cache(monkeypatch, tmp_path) -> Path:
     monkeypatch.setenv("LITEREV_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(rag_pdf, "CACHE_DIR", tmp_path, raising=True)
     return tmp_path
 
 
 @pytest.fixture
 def builder(tmp_cache) -> RAGClassificationBuilder:
-    return RAGClassificationBuilder()
+    _builder = RAGClassificationBuilder()
+    _builder.cache = DocumentCache()
+    return _builder
 
 
 @pytest.fixture
@@ -235,14 +240,14 @@ def test_load_or_classify_document_cache_hit(
 
 
 def test_load_or_classify_document_cache_miss(
-    monkeypatch, builder: RAGClassificationBuilder, sample_doc: Document
+    builder: RAGClassificationBuilder, sample_doc: Document
 ):
-    """If cache empty, should trigger classification."""
     with patch.object(
         builder, "classify_document_minor_major", return_value={"ok": True}
-    ):
-        result = builder.load_or_classify_document(sample_doc)
-        assert result == {"ok": True}
+    ) as mocked:
+        out = builder.load_or_classify_document(sample_doc, engine="openai")
+    assert out == {"ok": True}
+    mocked.assert_called_once()
 
 
 def test_cache_file_creation_and_reload(

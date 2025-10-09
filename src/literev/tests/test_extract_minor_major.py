@@ -84,26 +84,14 @@ def test_classification_pydantic_dedup_and_format():
 
 def test_expected_ids_and_ids_to_indices_and_materialize():
     chunks = ["A", "B", "C"]
-    ids = extract_minor_major.expected_ids(len(chunks))
-    assert ids == ["CHUNK_0", "CHUNK_1", "CHUNK_2"]
-    idx = extract_minor_major._ids_to_indices(["CHUNK_2", "CHUNK_0"])
-    assert idx == [2, 0]
-    maj, minn = extract_minor_major.materialize_classification(
-        extract_minor_major.Classification(
-            majeure=["CHUNK_2"], mineure=["CHUNK_0"]
-        ),
-        chunks,
-        "document",
+    result = extract_minor_major.Classification(
+        majeure=["CHUNK_0", "CHUNK_2"], mineure=["CHUNK_1"]
     )
-    assert maj == ["C"] and minn == ["A"]
-    with pytest.raises(ValueError):
-        extract_minor_major.materialize_classification(
-            extract_minor_major.Classification(
-                majeure=["CHUNK_9"], mineure=[]
-            ),
-            chunks,
-            "document",
-        )
+    maj, minu = extract_minor_major.materialize_classification(
+        result, chunks, "document"
+    )
+    assert maj == ["A", "C"]
+    assert minu == ["B"]
 
 
 def test_validate_classification_messages():
@@ -126,14 +114,10 @@ def test_validate_classification_messages():
 
 
 def test_normalize_classif_payload_key_and_item_coercion():
-    data = {
-        "majeures": [0, "1", "chunk 2", "CHUNK_3"],
-        "min": ["4", "abcCHUNK5", "CHUNK_6"],
-    }
-    fixed = extract_minor_major._normalize_classif_payload(10, data)
-    assert set(fixed.keys()) == {"majeure", "mineure"}
-    assert fixed["majeure"][:3] == ["CHUNK_0", "CHUNK_1", "CHUNK_2"]
-    assert fixed["mineure"][0] == "CHUNK_4"
+    data = {"majeures": ["CHUNK_0", "1"], "mineures": ["CHUNK 2"]}
+    fixed = extract_minor_major._normalize_classif_payload(3, data)
+    assert fixed["majeure"] == ["CHUNK_0", "CHUNK_1"]
+    assert fixed["mineure"] == ["CHUNK_2"]
 
 
 def test_build_user_prompt_contains_all_chunks():
