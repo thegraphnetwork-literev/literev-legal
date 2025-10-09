@@ -5,8 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
-import textwrap
 
 from functools import wraps
 from hashlib import sha256
@@ -18,9 +16,6 @@ from typing import (
     List,
     Literal,
     Optional,
-    Set,
-    Tuple,
-    Union,
     cast,
 )
 
@@ -41,7 +36,6 @@ from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
-# rag_pdf.py (top)
 from literev.legal.extract_mineure_majeure import (
     Classification,
     classify_chunks_llm,
@@ -428,7 +422,7 @@ class QuestionClassifier:
             Either "open" or "closed", based on LLM classification.
         """
 
-        logger.info("Classifying the question type...")
+        logger.debug("Classifying the question type...")
 
         question_type_gen = get_rag_generator(
             prompt_template=self.prompt_check_question_type,
@@ -443,7 +437,7 @@ class QuestionClassifier:
 
         result = result_obj.question_type
 
-        logger.info("Completed question type classification.")
+        logger.debug("Completed question type classification.")
 
         return result
 
@@ -488,11 +482,11 @@ class StatsGenerator:
         Stores results in ProjectRAGStats.
         """
 
-        logger.info("Generating closed-ended statistics...")
+        logger.debug("Generating closed-ended statistics...")
 
         classified_labels = self.categorize_closed_answers(query, answers)
         stats = self.compute_polar_answer_stats(classified_labels)
-        logger.info(f"Classification stats saved: {stats}")
+        logger.debug(f"Classification stats saved: {stats}")
 
         return stats
 
@@ -513,7 +507,7 @@ class StatsGenerator:
             Categories: 'oui', 'non', 'peut_etre', 'mixte', or 'error'.
         """
 
-        logger.info("Classifying answers with LLM and structured output...")
+        logger.debug("Classifying answers with LLM and structured output...")
 
         closed_answer_gen = get_rag_generator(
             prompt_template=self.classification_template_prompt,
@@ -538,7 +532,7 @@ class StatsGenerator:
                 )
                 categories.append("error")  # fallback category
 
-        logger.info("Completed answer classification.")
+        logger.debug("Completed answer classification.")
 
         return categories
 
@@ -560,7 +554,7 @@ class StatsGenerator:
             Includes counts, percentages, and total size.
         """
 
-        logger.info("Computing statistics...")
+        logger.debug("Computing statistics...")
 
         error_count = 0
         total = len(classified_labels)
@@ -587,7 +581,7 @@ class StatsGenerator:
             for k, v in counts.items()
         }
 
-        logger.info("Completed statistics computation.")
+        logger.debug("Completed statistics computation.")
 
         return {
             "counts": counts,
@@ -631,7 +625,7 @@ class StatsGenerator:
         Results include frequencies and supporting document IDs.
         """
 
-        logger.info("Generating open-ended answer statistics...")
+        logger.debug("Generating open-ended answer statistics...")
 
         if not considerations:
             logger.warning("No considerations found in summary to evaluate.")
@@ -704,7 +698,7 @@ class StatsGenerator:
         Updates `summary_answer` with enriched considerations.
         """
 
-        logger.info("Tagging considerations based on affirmed documents...")
+        logger.debug("Tagging considerations based on affirmed documents...")
 
         if not considerations:
             logger.warning("No summary or considerations available.")
@@ -793,7 +787,7 @@ class RagAnswersManager:
                 "citation_context": answer_dict["citation_context"],
             },
         )
-        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
+        logger.debug(f"[RAG] Saved result to cache for article #{document.id}")
 
     def _create_and_save_empty_response(
         self,
@@ -816,21 +810,21 @@ class RagAnswersManager:
                 "citation_context": answer_dict["citation_context"],
             },
         )
-        logger.info(f"[RAG] Saved result to cache for article #{document.id}")
+        logger.debug(f"[RAG] Saved result to cache for article #{document.id}")
 
     def get_and_save_answers_from_documents(
         self, documents: list[Document], max_doc_ans: int | None = None
     ) -> None:
-        # Getting individual answers per document
+        """Generate and store answers for each document in the project."""
         if max_doc_ans:
             self.project_rag.num_documents = max_doc_ans
         else:
             self.project_rag.num_documents = len(self.documents_ids)
-
         self.project_rag.save()
 
         documents_asked = 0
         ans_counter = 0
+        builder = RAGClassificationBuilder()
 
         for document in documents:
             documents_asked += 1
@@ -840,7 +834,7 @@ class RagAnswersManager:
             cached_result = DOCUMENT_CACHE.load(cache_key)
 
             if cached_result:
-                logger.info(
+                logger.debug(
                     f"[RAG] Loaded cached result for doc #{document.id}"
                 )
                 ProjectDocumentRAG.objects.create(
@@ -850,38 +844,55 @@ class RagAnswersManager:
                     answer=cached_result["answer"],
                     citation_context=cached_result.get("citation_context", []),
                 )
-
-                cached_answer = cached_result["answer"].lower()
+                cached_answer = (cached_result["answer"] or "").lower()
                 not_valid_answers = [
                     "réponse non disponible",
                     "no content available",
                     "error generating response",
                     "no content available",
                 ]
-
                 if cached_answer and not any(
-                    cached_answer.startswith(not_valid_answer)
-                    for not_valid_answer in not_valid_answers
+                    cached_answer.startswith(bad) for bad in not_valid_answers
                 ):
                     ans_counter += 1
                 continue
 
-            chunks = RAGClassificationBuilder().get_fragments_for_answering(
-                document
-            )
+            try:
+                aggregated = builder.load_or_classify_document(
+                    document, engine="openai"
+                )
+                rows = aggregated.get("results", [])
+                chunks = [
+                    frag.strip()
+                    for row in rows
+                    for frag in row.get("mineures", [])
+                    if frag and isinstance(frag, str)
+                ]
+            except Exception as exc:
+                logger.warning(
+                    f"Classification failed for doc {document.id}: {exc}"
+                )
+                chunks = []
 
             if not chunks:
                 logger.warning(
-                    f"There is no chunks for document: {document.id}"
+                    f"There are no chunks for document: {document.id}"
+                )
+                self._create_and_save_empty_response(
+                    cache_key,
+                    document,
+                    {
+                        "answer": "Réponse non disponible",
+                        "citation": "",
+                        "citation_context": [],
+                    },
                 )
                 continue
 
             rag_answer_dict = self.answer_generator.get_answer(
                 self.project_rag.query, chunks
             )
-
-            ll_answer = rag_answer_dict["answer"].lower()
-
+            llm_answer = (rag_answer_dict.get("answer") or "").lower()
             not_valid_answers = [
                 "réponse non disponible",
                 "no content available",
@@ -889,9 +900,8 @@ class RagAnswersManager:
                 "no content available",
             ]
 
-            if ll_answer and not any(
-                ll_answer.startswith(not_valid_answer)
-                for not_valid_answer in not_valid_answers
+            if llm_answer and not any(
+                llm_answer.startswith(bad) for bad in not_valid_answers
             ):
                 self.save_and_cache_rag_answer(
                     cache_key, document, rag_answer_dict
@@ -899,7 +909,7 @@ class RagAnswersManager:
                 ans_counter += 1
             else:
                 logger.warning(
-                    f"There is no answer for query: {self.project_rag.query}, document: {document.id}"
+                    f"No valid answer for query: {self.project_rag.query}, document: {document.id}"
                 )
                 self._create_and_save_empty_response(
                     cache_key, document, rag_answer_dict
@@ -910,8 +920,9 @@ class RagAnswersManager:
                 self.project_rag.save()
 
             if max_doc_ans and ans_counter >= max_doc_ans:
-                logger.info("Max document answers reached.")
+                logger.debug("Max document answers reached.")
                 break
+
         return
 
     def get_and_save_answers_scores(
@@ -964,7 +975,7 @@ class RagAnswersManager:
         project_rag.valid_answer_count counts valid and confident responses.
         """
 
-        logger.info("Starting RAG processing for documents.")
+        logger.debug("Starting RAG processing for documents.")
 
         # Getting documents queryset
         queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
@@ -1078,7 +1089,7 @@ class RagAnswersManager:
                 classification_stats=stats,
                 user=self.project_rag.project.user,
             )
-            logger.info(f"Open-ended statistics generated: {stats}")
+            logger.debug(f"Open-ended statistics generated: {stats}")
 
             self.project_rag.status = "tagging_considerations"
             self.project_rag.save()
@@ -1095,12 +1106,12 @@ class RagAnswersManager:
             summary_dict["considerations"] = tagged_considerations
             self.project_rag.summary_answer = json.dumps(summary_dict)
             self.project_rag.save()
-            logger.info("Completed tagging considerations.")
+            logger.debug("Completed tagging considerations.")
 
         self.project_rag.status = "completed"
         self.project_rag.save()
 
-        logger.info("RAG pipeline completed for documents.")
+        logger.debug("RAG pipeline completed for documents.")
 
 
 class DocumentCache:
@@ -1123,9 +1134,9 @@ class DocumentCache:
         dir_path = self.cache_dir / "documents"
         data = self._document_cache().load(key)
         if data is not None:
-            logger.info(f"[CLASSIFY][CACHE-HIT]: key={key} dir={dir_path}")
+            logger.debug(f"[CLASSIFY][CACHE-HIT]: key={key} dir={dir_path}")
         else:
-            logger.info(f"[CLASSIFY][CACHE-MISS]: key={key} dir={dir_path}")
+            logger.debug(f"[CLASSIFY][CACHE-MISS]: key={key} dir={dir_path}")
         return data
 
     def save(
@@ -1135,7 +1146,7 @@ class DocumentCache:
         key = f"classify_doc_{raw_document_key}_{engine}"
         dir_path = self.cache_dir / "documents"
         self._document_cache().save(key, aggregated)
-        logger.info(
+        logger.debug(
             f"[CLASSIFY][CACHE-SAVE]: key={key} dir={dir_path} "
             f"items={len(aggregated.get('results', []))}"
         )
@@ -1145,7 +1156,7 @@ JuridicField = Literal["majeures", "mineures"]
 
 
 class RAGClassificationBuilder:
-    """Minor/Major classification with line-aware slicing to avoid max_tokens."""
+    """Minor/Major classification with sentence-first, legal-split fallback."""
 
     def __init__(self) -> None:
         self.cache_dir: Path = CACHE_DIR
@@ -1157,49 +1168,18 @@ class RAGClassificationBuilder:
             "hactar": {"provider": "hactar", "chat": "mistral-small3.1:24b"},
         }
 
-        self.invalid_answers: Set[str] = {
+        self.invalid_answers: set[str] = {
             "",
             "réponse non disponible",
             "reponse non disponible",
-            "no content available.",
             "no content available",
-            "error generating response.",
+            "error generating response",
         }
-
-        self.classification_system_prompt = (
-            "Tu es un expert en droit. Je te donne un texte de jurisprudence "
-            "et les définitions suivantes :\n\n"
-            "Majeure : C'est la règle de droit applicable au cas d'espèce. "
-            "Elle peut être une loi, un règlement, un contrat, ou même une "
-            "jurisprudence. La majeure énonce une règle générale et "
-            "abstraite.\n"
-            "Mineure : C'est la description des faits pertinents de l'affaire. "
-            "Il s'agit de qualifier les faits de l'espèce et de les faire "
-            "rentrer dans une catégorie juridique définie. C'est également le "
-            "résultat de l'application de la règle de droit aux faits.\n\n"
-            "Ta tâche :\n"
-            "- Découpe le texte en segments de phrases si nécessaire.\n"
-            "- Si une phrase contient à la fois des éléments de majeure et de "
-            "  mineure, sépare-la en segments distincts pour que chaque "
-            "  segment corresponde uniquement à l'une ou l'autre catégorie.\n"
-            "- Ne modifie jamais le texte original : conserve les "
-            "  formulations exactes.\n"
-            "- Pour chaque segment, indique clairement s'il relève de la "
-            "  majeure ou de la mineure.\n"
-        )
-
-        self.classification_user_prompt = 'Texte: "{context}"\n\n{query}\n'
 
     @staticmethod
     def _safe_raw_key(raw_id: Optional[str], doc_id: Optional[int]) -> str:
         raw_id = (raw_id or "").strip()
         return raw_id if raw_id else f"doc_{int(doc_id or 0)}"
-
-    @staticmethod
-    def _clean_ws(text: str) -> str:
-        """Clean and normalize whitespace in a string."""
-        text = (text or "").replace("\xa0", " ").replace("\u202f", " ")
-        return re.sub(r"\s+", " ", text).strip()
 
     @staticmethod
     def normalize_field_to_list(value: Any) -> List[str]:
@@ -1219,112 +1199,11 @@ class RAGClassificationBuilder:
         return []
 
     def is_invalid_list(self, texts: List[str]) -> bool:
-        """Checks if a list of texts is invalid based on predefined invalid answers."""
+        """True if the list is empty or only contains invalid placeholders."""
         if not texts:
             return True
         lowered = [t.strip().lower() for t in texts if isinstance(t, str)]
         return all((not t) or (t in self.invalid_answers) for t in lowered)
-
-    @staticmethod
-    def slice_text_by_lines(text: str, max_chars: int = 1600) -> List[str]:
-        """
-        Slices text into chunks based on line breaks, respecting max_chars.
-        """
-        normalized = (text or "").replace("\xa0", " ").replace("\u202f", " ")
-        normalized = (
-            normalized.replace("\r\n", "\n").replace("\r", "\n").strip()
-        )
-        if not normalized:
-            return []
-
-        slices: List[str] = []
-        current_buffer_lines: List[str] = []
-        current_length: int = 0
-
-        def flush_current_buffer() -> None:
-            nonlocal current_buffer_lines, current_length
-            if current_buffer_lines:
-                slices.append("\n".join(current_buffer_lines).strip())
-                current_buffer_lines = []
-                current_length = 0
-
-        for raw_line in normalized.split("\n"):
-            line_text = raw_line.rstrip()
-
-            if not line_text:
-                added_length = 1 if current_buffer_lines else 0
-                if current_length + added_length <= max_chars:
-                    current_buffer_lines.append(
-                        ""
-                    )  # keep a blank boundary line
-                    current_length += added_length
-                else:
-                    flush_current_buffer()
-                    current_buffer_lines.append("")
-                    current_length = 0
-                continue
-
-            # Hard-wrap lines that individually exceed max_chars
-            if len(line_text) > max_chars:
-                flush_current_buffer()
-                start_index = 0
-                while start_index < len(line_text):
-                    end_index = min(len(line_text), start_index + max_chars)
-                    chunk = line_text[start_index:end_index].strip()
-                    if chunk:
-                        slices.append(chunk)
-                    start_index = end_index
-                continue
-
-            added_length = (1 if current_buffer_lines else 0) + len(line_text)
-            if current_length + added_length > max_chars:
-                flush_current_buffer()
-                current_buffer_lines.append(line_text)
-                current_length = len(line_text)
-            else:
-                current_buffer_lines.append(line_text)
-                current_length += added_length
-
-        flush_current_buffer()
-        return [s for s in slices if s]
-
-    def _build_generator(
-        self,
-        output_max_length: int = 2048,
-        engine: str = "openai",
-    ) -> Union[OpenAIGen, HactarGen]:
-        """Builds and returns a generator instance for the specified engine."""
-        if engine not in self.model_config:
-            raise ValueError(f"Unknown engine: {engine}")
-        conf = self.model_config[engine]
-        model_name = conf["chat"]
-
-        # Critical: keep output small to leave room for input
-        common = dict(
-            system_message=self.classification_system_prompt,
-            prompt_template=self.classification_user_prompt,
-            temperature=0.0,
-            output_max_length=output_max_length,
-            api_params={
-                "top_p": 0.0,
-                "frequency_penalty": 0.0,
-                "presence_penalty": 0.0,
-            },
-            structured_output=MinorMajorPair,
-            cache=CacheFile(target_dir=self.cache_dir / f"gen_{engine}"),
-        )
-
-        if conf["provider"] == "hactar":
-            return HactarGen(
-                api_key=getattr(settings, "HACTAR_API_KEY", ""),
-                model_name=model_name,
-                **common,  # type: ignore[arg-type]
-            )
-        return OpenAIGen(
-            api_key=getattr(settings, "OPENAI_API_KEY", ""),
-            model_name=model_name,
-            **common,  # type: ignore[arg-type]
-        )
 
     def _classify_by_sentences(
         self,
@@ -1332,19 +1211,18 @@ class RAGClassificationBuilder:
         raw_key: str,
         raw_text: str,
     ) -> list[dict[str, list[str]]]:
-        """One-shot classification using the new chunk-ID pipeline."""
-        logger.info(
+        """Primary path: sentence split → one-shot chunk-ID classification."""
+        logger.debug(
             f"[CLASSIFY]: start sentence classification raw_id={raw_key}"
         )
 
-        text = normalize_text(raw_text)
+        text = normalize_text(raw_text or "")
         chunks = get_sentences(text)
 
         if not chunks:
             return []
 
         result: Classification = classify_chunks_llm(chunks, openai_llm_call)
-
         maj_texts, min_texts = materialize_classification(
             result, chunks, "document"
         )
@@ -1356,61 +1234,58 @@ class RAGClassificationBuilder:
             return []
 
         rows = [{"majeures": majeures, "mineures": mineures}]
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: done sentence classification raw_id={raw_key} results={len(rows)}"
         )
         return rows
 
     def _classify_by_slices(
         self,
-        engine: str,
         raw_key: str,
         raw_text: str,
     ) -> list[dict[str, list[str]]]:
-        """Slice text, classify each slice with chunk-ID pipeline."""
-        slices = self.slice_text_by_lines(raw_text, max_chars=1600)
-        logger.info(
-            f"[CLASSIFY]: start raw_id={raw_key} "
-            f"len_chars={len(raw_text)} slices={len(slices)}"
-        )
+        """Fallback: legal-aware split → token packer → one classification."""
+        logger.debug(f"[CLASSIFY]: start raw_id={raw_key}")
 
         rows: list[dict[str, list[str]]] = []
+        try:
+            text = normalize_text(raw_text or "")
+            sents = split_sentences_fr_legal(text)
+            chunks = pack_chunks(sents, max_tokens=900, overlap_tokens=80)
 
-        for idx, slice_text in enumerate(slices):
-            try:
-                text = normalize_text(slice_text)
-                sents = split_sentences_fr_legal(text)
-                chunks = pack_chunks(sents, max_tokens=900, overlap_tokens=80)
-                if not chunks:
-                    continue
-
-                result: Classification = classify_chunks_llm(
-                    chunks, openai_llm_call
+            if not chunks:
+                logger.debug(
+                    f"[CLASSIFY]: raw_id={raw_key} no chunks produced"
                 )
-                maj_texts, min_texts = materialize_classification(
-                    result, chunks, "document"
+                return rows
+
+            result: Classification = classify_chunks_llm(
+                chunks, openai_llm_call
+            )
+            maj_texts, min_texts = materialize_classification(
+                result, chunks, "document"
+            )
+
+            majeures = self.normalize_field_to_list(maj_texts)
+            mineures = self.normalize_field_to_list(min_texts)
+
+            if self.is_invalid_list(majeures) and self.is_invalid_list(
+                mineures
+            ):
+                logger.debug(
+                    f"[CLASSIFY]: raw_id={raw_key} empty classification"
                 )
+                return rows
 
-                majeures = self.normalize_field_to_list(maj_texts)
-                mineures = self.normalize_field_to_list(min_texts)
+            rows.append({"majeures": majeures, "mineures": mineures})
 
-                if self.is_invalid_list(majeures) and self.is_invalid_list(
-                    mineures
-                ):
-                    continue
+        except Exception as exc:
+            logger.warning(f"[CLASSIFY]: raw_id={raw_key} skipped: {exc}")
 
-                rows.append({"majeures": majeures, "mineures": mineures})
-                logger.info(f"[CLASSIFY]: raw_id={raw_key} slice={idx}")
-
-            except Exception as exc:
-                logger.warning(
-                    f"[CLASSIFY]: raw_id={raw_key} slice={idx} skipped: {exc}"
-                )
-                continue
-
-        logger.info(
-            f"[CLASSIFY]: done by slice raw_id={raw_key} results={len(rows)}"
+        logger.debug(
+            f"[CLASSIFY]: done by slice raw_id={raw_key} results={len(rows)}",
         )
+
         return rows
 
     def classify_document_minor_major(
@@ -1430,28 +1305,24 @@ class RAGClassificationBuilder:
         )
         if rows:
             aggregated = {"raw_document_id": raw_key, "results": rows}
-
             self.cache.save(raw_key, engine, aggregated)
-
-            logger.info(
-                f"[CLASSIFY]: finish classification by sentence raw_id={raw_key} results={len(rows)}"
+            logger.debug(
+                f"[CLASSIFY]: finish by sentence raw_id={raw_key} results={len(rows)}"
             )
             return aggregated
 
-        # Fallback to slices
+        # Fallback to legal-aware slices
         logger.warning(f"[CLASSIFY]: fallback to slicing raw_id={raw_key}")
         rows = self._classify_by_slices(
-            engine=engine, raw_key=raw_key, raw_text=document.raw_document_text
+            raw_key=raw_key, raw_text=document.raw_document_text
         )
 
         aggregated = {"raw_document_id": raw_key, "results": rows}
-
         self.cache.save(raw_key, engine, aggregated)
 
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: finish slicing raw_id={raw_key} results={len(rows)}"
         )
-
         return aggregated
 
     def load_or_classify_document(
@@ -1460,74 +1331,19 @@ class RAGClassificationBuilder:
         *,
         engine: str = "openai",
     ) -> Dict[str, Any]:
-        """Loads a cached document or classifies it if not cached."""
+        """Load cached classification or run it if not cached."""
         raw_key = self._safe_raw_key(
             getattr(document, "raw_document_id", None),
             getattr(document, "id", None),
         )
         cached = self.cache.load(raw_key, engine)
         if cached:
-            logger.info(
-                f"[CLASSIFY]: using cached classification raw_id={raw_key} "
-                f"results={len(cached.get('results', []))}"
+            logger.debug(
+                f"[CLASSIFY]: using cached classification raw_id={raw_key} results={len(cached.get('results', []))}"
             )
             return cached
 
-        logger.info(
+        logger.debug(
             f"[CLASSIFY]: cache miss, running classification raw_id={raw_key}"
         )
         return self.classify_document_minor_major(document, engine=engine)
-
-    def build_corpus_from_lists(
-        self,
-        results_by_document: Dict[str, Dict[str, Any]],
-        field: JuridicField,
-    ) -> List[Tuple[str, str, int]]:
-        """
-        Flatten classification for a single field (plural payload key).
-        Returns a list of (text, raw_document_id, item_index).
-        """
-        corpus: List[Tuple[str, str, int]] = []
-        for raw_id, aggregated in results_by_document.items():
-            rows = aggregated.get("results", []) or []
-            for i, row in enumerate(rows):
-                for item_index, text in enumerate(row.get(field) or []):
-                    cleaned = self._clean_ws(text)
-                    if cleaned:
-                        corpus.append((cleaned, raw_id, item_index))
-        return corpus
-
-    def get_fragments_for_answering(
-        self,
-        document,
-        *,
-        engine: str = "openai",
-        field: JuridicField = "mineures",
-        max_chars_per_chunk: int = 1600,
-    ) -> List[str]:
-        """Return cleaned fragments for answering from cached classification."""
-        aggregated = self.load_or_classify_document(document, engine=engine)
-
-        rows = aggregated.get("results") or ()
-        raw_items = (t for row in rows for t in (row.get(field) or ()))
-
-        seen: Set[str] = set()
-        chunks: List[str] = []
-
-        for frag in raw_items:
-            frag_cleaned = self._clean_ws(frag)
-            if not frag_cleaned or frag_cleaned in seen:
-                continue
-            seen.add(frag_cleaned)
-
-            # textwrap.wrap returns [s] if len(s) <= width
-            for piece in textwrap.wrap(
-                frag_cleaned,
-                width=max_chars_per_chunk,
-                break_long_words=False,
-                break_on_hyphens=False,
-            ):
-                if piece:
-                    chunks.append(piece)
-
-        return chunks

@@ -6,7 +6,7 @@ import random
 import re
 import time
 
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 from django.conf import settings
 from openai import OpenAI
@@ -27,44 +27,39 @@ SPLIT_RE = re.compile(r"([.!?]+)(?=(?:\s+)(?:[A-ZÉÈÊÀÂÎÔÛÄËÏÖÜÇ0-9
 
 
 try:
-    from ftfy import fix_text as _ftfy  # type: ignore
+    from ftfy import fix_text as _ftfy
 except Exception:
     _ftfy = None
 
 
 def _fix_mojibake(s: str) -> str:
-    """Best-effort encoding repair; uses ftfy if available.
-
-    Parameters
-    ----------
-    s : str
-        Input text.
-
-    Returns
-    -------
-    str
-        Repaired text.
-    """
+    """Best-effort encoding repair; uses ftfy if available."""
     if _ftfy:
         return _ftfy(s)
     rep = {
-        "â": "’",
-        "â": "–",
-        "â": "—",
-        "â": "“",
-        "â": "”",
-        "Ã©": "é",
-        "Ã¨": "è",
-        "Ãª": "ê",
-        "Ã«": "ë",
-        "Ã": "à",
-        "Ã¢": "â",
-        "Ã§": "ç",
-        "Ã®": "î",
-        "Ã´": "ô",
-        "Ã»": "û",
-        "Ã¼": "ü",
-        "Ã¶": "ö",
+        # RIGHT SINGLE QUOTATION MARK
+        "\u00e2\u0080\u0099": "\u2019",
+        # EN DASH
+        "\u00e2\u0080\u0093": "\u2013",
+        # EM DASH
+        "\u00e2\u0080\u0094": "\u2014",
+        # LEFT DOUBLE QUOTATION MARK
+        "\u00e2\u0080\u009c": "\u201c",
+        # RIGHT DOUBLE QUOTATION MARK
+        "\u00e2\u0080\u009d": "\u201d",
+        # Latin-1 decoded UTF-8 sequences for French letters
+        "\u00c3\u00a9": "\u00e9",  # e acute
+        "\u00c3\u00a8": "\u00e8",  # e grave
+        "\u00c3\u00aa": "\u00ea",  # e circumflex
+        "\u00c3\u00ab": "\u00eb",  # e diaeresis
+        "\u00c3": "\u00e0",  # a grave (common collapsed form)
+        "\u00c3\u00a2": "\u00e2",  # a circumflex
+        "\u00c3\u00a7": "\u00e7",  # c cedilla
+        "\u00c3\u00ae": "\u00ee",  # i circumflex
+        "\u00c3\u00b4": "\u00f4",  # o circumflex
+        "\u00c3\u00bb": "\u00fb",  # u circumflex
+        "\u00c3\u00bc": "\u00fc",  # u diaeresis
+        "\u00c3\u00b6": "\u00f6",  # o diaeresis
     }
     for k, v in rep.items():
         s = s.replace(k, v)
@@ -72,18 +67,7 @@ def _fix_mojibake(s: str) -> str:
 
 
 def normalize_text(raw: str) -> str:
-    """Clean and merge fragmented lines before sentence chunking.
-
-    Parameters
-    ----------
-    raw : str
-        Raw text that may contain escapes, mojibake, or broken lines.
-
-    Returns
-    -------
-    str
-        Cleaned text.
-    """
+    """Clean and merge fragmented lines before sentence chunking."""
     s = raw or ""
     s = (
         s.replace("\\'", "'")
@@ -97,12 +81,16 @@ def normalize_text(raw: str) -> str:
     s = re.sub(r"[ \t]*\n[ \t]*", "\n", s).strip()
 
     lines = s.splitlines()
-    merged = []
+    merged: list[str] = []
+    # Accept ASCII ), ", right guillemet, right single quote (via escapes)
+    terminal_rx = re.compile(r'[.!?:;)"\u00BB\u2019]\s*$')
+
     for line in lines:
-        if merged and not re.search(r"[.!?:;)]\s*$", merged[-1]):
+        if merged and not terminal_rx.search(merged[-1]):
             merged[-1] = f"{merged[-1]} {line.strip()}"
         else:
             merged.append(line.strip())
+
     s = " ".join(merged)
     s = re.sub(r"\s{2,}", " ", s).strip()
     return s
@@ -162,7 +150,7 @@ def split_sentences_fr_legal(text: str) -> list[str]:
         parts.append(tail)
     parts = [_unshield(p) for p in parts if p.strip()]
 
-    repaired = []
+    repaired: list[str] = []
     for p in parts:
         if repaired:
             prev = repaired[-1]
@@ -177,7 +165,7 @@ def split_sentences_fr_legal(text: str) -> list[str]:
                 continue
         repaired.append(p)
 
-    merged = []
+    merged: list[str] = []
     for seg in repaired:
         is_short_paren = re.fullmatch(r"\([\s\S]{0,160}\)?\.?", seg)
         if (
@@ -206,9 +194,9 @@ def split_sentences_fr_legal(text: str) -> list[str]:
     return out
 
 
-# token-aware packer (tiktoken optional)
+_ENC: Any = None
 try:
-    import tiktoken  # type: ignore
+    import tiktoken
 
     _ENC = tiktoken.get_encoding("cl100k_base")
 
@@ -219,8 +207,7 @@ try:
         ids = _ENC.encode(txt)
         keep = max(0, len(ids) - keep)
         return _ENC.decode(ids[keep:])
-except Exception:
-    _ENC = None
+except Exception:  # pragma: no cover - optional dependency
 
     def _tlen(x: str) -> int:
         return max(1, len(x) // 4)
@@ -269,7 +256,7 @@ def pack_chunks(
         if sl > max_tokens:
             # hard wrap long sentence
             words = s.split(" ")
-            buf = []
+            buf: list[str] = []
             bt = 0
             for w in words:
                 add = (" " if buf else "") + w
@@ -477,7 +464,7 @@ def openai_llm_call(
             sleep_s = (
                 base_backoff * (2**attempt) * (1 + 0.25 * random.random())
             )
-            logger.info(
+            logger.debug(
                 f"[LLM] retry {attempt + 1}/{retries} after error: {e} (sleep={sleep_s:.2f}s)",
             )
             time.sleep(sleep_s)
@@ -610,41 +597,42 @@ def classify_chunks_llm(
     sys_p = SYSTEM_PROMPT
     usr_p = build_user_prompt(chunks)
 
-    logger.info(
-        f"[MM] classify_chunks_llm: n_chunks={
-            len(chunks)}, approx_chars={sum(len(c) for c in chunks)}"
+    logger.debug(
+        f"[MM] classify_chunks_llm: n_chunks={len(chunks)}, approx_chars={sum(len(c) for c in chunks)}"
     )
-    logger.info(f"[MM] attempt 1/1 — sending prompt with {len(chunks)} CHUNKs")
+    logger.debug(
+        f"[MM] attempt 1/1 — sending prompt with {len(chunks)} CHUNKs"
+    )
 
     raw = llm_call(sys_p, usr_p) or ""
     raw = raw.strip()
 
-    logger.info(f"[MM] attempt 1 — raw_len={len(raw)}")
-    logger.info(f"[MM] attempt 1 — raw_head_tail={_dbg_preview(raw, 500)}")
+    logger.debug(f"[MM] attempt 1 — raw_len={len(raw)}")
+    logger.debug(f"[MM] attempt 1 — raw_head_tail={_dbg_preview(raw, 500)}")
 
     m = re.search(r"\{[\s\S]*\}\s*$", raw)
     body = m.group(0) if m else raw
     if not m:
-        logger.info(
+        logger.debug(
             "[MM] attempt 1 — no trailing JSON braces found; using full raw"
         )
 
     try:
         data = json.loads(body)
     except Exception as e:
-        logger.info(f"[MM][PARSE] attempt 1 — exception={e!r}")
-        logger.info(
+        logger.debug(f"[MM][PARSE] attempt 1 — exception={e!r}")
+        logger.debug(
             f"[MM][PARSE] attempt 1 — body_head_tail={_dbg_preview(body, 500)}"
         )
         raise ValueError(f"Invalid classification JSON: {e}")
 
     data = _normalize_classif_payload(len(chunks), data)
-    logger.info(
+    logger.debug(
         f"[MM] attempt 1 — parsed JSON keys={sorted(list(data.keys()))}",
     )
 
     if ("majeures" in data) or ("mineures" in data):
-        logger.info(
+        logger.debug(
             f"[MM][WARN] plural keys detected (expected 'majeure'/'mineure'): {sorted(list(data.keys()))}",
             sorted(list(data.keys())),
         )
@@ -660,26 +648,26 @@ def classify_chunks_llm(
     overlap = maj_raw & min_raw
 
     if unknown:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] unknown={len(unknown)} sample={list(unknown)[:10]}",
         )
         maj_raw -= unknown
         min_raw -= unknown
 
     if overlap:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] both={len(overlap)} sample={list(overlap)[:10]}",
         )
         maj_raw -= overlap
         min_raw |= overlap
 
     if missing:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] missing={len(missing)} sample={list(missing)[:10]}",
         )
         min_raw |= missing
 
-    logger.info(
+    logger.debug(
         f"[MM] VALID (set-policy). majeure={len(maj_raw)} mineure={len(min_raw)}",
     )
     return Classification(majeure=list(maj_raw), mineure=list(min_raw))
