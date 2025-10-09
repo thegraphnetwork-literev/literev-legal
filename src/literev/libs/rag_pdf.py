@@ -237,7 +237,7 @@ def get_rag_generator(
     else:
         return OpenAIGen(
             api_key=settings.OPENAI_API_KEY,
-            model_name=model_name or "gpt-4o-mini",
+            model_name=model_name or "gpt-4.1-mini",
             **common_params,  # type: ignore
         )
 
@@ -295,12 +295,12 @@ class OpenAIAnswerClient:
             augmented = OpenAIAug(
                 api_key=self.api_key,
                 top_k=30,
-                model_name="text-embedding-ada-002",
+                model_name="text-embedding-3-large",
                 cache=AUG_CACHE,
             )
             generation = OpenAIGen(
                 api_key=self.api_key,
-                model_name="gpt-4o-mini",
+                model_name="gpt-4.1-mini",
                 system_message=self.document_answering_system_prompt,
                 prompt_template=self.document_answering_user_prompt,
                 temperature=0.0,
@@ -1115,9 +1115,7 @@ class RagAnswersManager:
 
 
 class DocumentCache:
-    """Cache for classification artifacts under /tmp/rago, keyed by
-    raw_document_id + engine.
-    """
+    """Cache for document classifications."""
 
     def __init__(self) -> None:
         self.cache_dir: Path = CACHE_DIR
@@ -1164,7 +1162,7 @@ class RAGClassificationBuilder:
         self.cache = DocumentCache()
 
         self.model_config: Dict[str, Dict[str, str]] = {
-            "openai": {"provider": "openai", "chat": "gpt-4o-mini"},
+            "openai": {"provider": "openai", "chat": "gpt-4.1-mini"},
             "hactar": {"provider": "hactar", "chat": "mistral-small3.1:24b"},
         }
 
