@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-# tests/test_extract_mineure_majeure.py
+"""Tests for literev.legal.extract_minor_major module."""
 
 import json
 import re

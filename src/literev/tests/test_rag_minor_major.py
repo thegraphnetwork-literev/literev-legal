@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for RAGClassificationBuilder and DocumentCache."""
 
 from __future__ import annotations
