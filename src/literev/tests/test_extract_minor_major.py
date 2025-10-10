@@ -79,15 +79,6 @@ def test_pack_chunks_overlap_and_wrap():
     assert all(isinstance(c, str) and c.strip() for c in chunks)
 
 
-def test_classification_pydantic_dedup_and_format():
-    c = extract_minor_major.Classification(
-        majeure=["CHUNK_1", "CHUNK_1"], mineure=["CHUNK_2"]
-    )
-    assert c.majeure == ["CHUNK_1"]
-    with pytest.raises(ValueError):
-        extract_minor_major.Classification(majeure=["BAD"], mineure=[])
-
-
 def test_expected_ids_and_ids_to_indices_and_materialize():
     chunks = ["A", "B", "C"]
     result = extract_minor_major.Classification(

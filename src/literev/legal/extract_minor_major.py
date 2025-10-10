@@ -12,13 +12,10 @@ from typing import Any, Callable, Optional, Tuple
 
 from django.conf import settings
 from openai import OpenAI
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 
 logger = logging.getLogger("__name__")
 logger.setLevel(logging.INFO)
-
-EMBED_MODEL = "text-embedding-3-large"
-
 
 DOT = "⟂"
 ABBR = r"(?:art|al|let|consid|cf|n|no|n°|ch|p|etc)"
@@ -96,14 +93,6 @@ def normalize_text(raw: str) -> str:
     s = " ".join(merged)
     s = re.sub(r"\s{2,}", " ", s).strip()
     return s
-
-
-DOT = "⟂"
-ABBR = r"(?:art|al|let|consid|cf|n|no|n°|ch|p|etc)"
-ABBR_DOT = re.compile(rf"\b({ABBR})\.", re.IGNORECASE)
-DOTTED_NUM = re.compile(r"(?<=\d)\.(?=\d)")
-PARENS = re.compile(r"\((.*?)\)", re.DOTALL)
-SPLIT_RE = re.compile(r"([.!?]+)(?=(?:\s+)(?:[A-ZÉÈÊÀÂÎÔÛÄËÏÖÜÇ0-9'»\(\[]))")
 
 
 def _shield(t: str) -> str:
@@ -299,21 +288,6 @@ class Classification(BaseModel):
     majeure: list[str]
     mineure: list[str]
 
-    @field_validator("majeure", "mineure", mode="before")
-    def _dedup(cls, v):
-        """Ensure list of unique CHUNK_i strings, preserving order."""
-        if not isinstance(v, list):
-            raise TypeError("Expected a list of chunk IDs.")
-        seen = set()
-        cleaned = []
-        for item in v:
-            if not isinstance(item, str) or not item.startswith("CHUNK_"):
-                raise ValueError(f"Invalid chunk ID format: {item}")
-            if item not in seen:
-                seen.add(item)
-                cleaned.append(item)
-        return cleaned
-
 
 def expected_ids(n: int) -> list[str]:
     """Return expected CHUNK_i identifiers for n chunks."""
@@ -466,7 +440,7 @@ def openai_llm_call(
             sleep_s = (
                 base_backoff * (2**attempt) * (1 + 0.25 * random.random())
             )
-            logger.info(
+            logger.debug(
                 f"[LLM] retry {attempt + 1}/{retries} after error: {e} (sleep={sleep_s:.2f}s)",
             )
             time.sleep(sleep_s)
@@ -599,46 +573,48 @@ def classify_chunks_llm(
     sys_p = SYSTEM_PROMPT
     usr_p = build_user_prompt(chunks)
 
-    logger.info(
+    logger.debug(
         f"[MM] classify_chunks_llm: n_chunks={len(chunks)}, approx_chars={sum(len(c) for c in chunks)}"
     )
-    logger.info(f"[MM] attempt 1/1 — sending prompt with {len(chunks)} CHUNKs")
+    logger.debug(
+        f"[MM] attempt 1/1 — sending prompt with {len(chunks)} CHUNKs"
+    )
 
     raw = llm_call(sys_p, usr_p) or ""
     raw = raw.strip()
 
-    logger.info(f"[MM] attempt 1 — raw_len={len(raw)}")
-    logger.info(f"[MM] attempt 1 — raw_head_tail={_dbg_preview(raw, 500)}")
+    logger.debug(f"[MM] attempt 1 — raw_len={len(raw)}")
+    logger.debug(f"[MM] attempt 1 — raw_head_tail={_dbg_preview(raw, 500)}")
 
     m = re.search(r"\{[\s\S]*\}\s*$", raw)
     body = m.group(0) if m else raw
     if not m:
-        logger.info(
+        logger.debug(
             "[MM] attempt 1 — no trailing JSON braces found; using full raw"
         )
 
     try:
         data = json.loads(body)
     except Exception as e:
-        logger.info(f"[MM][PARSE] attempt 1 — exception={e!r}")
-        logger.info(
+        logger.debug(f"[MM][PARSE] attempt 1 — exception={e!r}")
+        logger.debug(
             f"[MM][PARSE] attempt 1 — body_head_tail={_dbg_preview(body, 500)}"
         )
         raise ValueError(f"Invalid classification JSON: {e}")
 
     data = _normalize_classif_payload(len(chunks), data)
-    logger.info(
+    logger.debug(
         f"[MM] attempt 1 — parsed JSON keys={sorted(list(data.keys()))}",
     )
 
     if ("majeures" in data) or ("mineures" in data):
-        logger.info(
+        logger.debug(
             f"[MM][WARN] plural keys detected (expected 'majeure'/'mineure'): {sorted(list(data.keys()))}",
             sorted(list(data.keys())),
         )
 
-    maj_raw = set(dict.fromkeys((data.get("majeure") or [])))
-    min_raw = set(dict.fromkeys((data.get("mineure") or [])))
+    maj_raw = {s for s in (data.get("majeure") or []) if _CHUNK_RX.match(s)}
+    min_raw = {s for s in (data.get("mineure") or []) if _CHUNK_RX.match(s)}
 
     expected = set(expected_ids(len(chunks)))
     got = maj_raw | min_raw
@@ -648,26 +624,26 @@ def classify_chunks_llm(
     overlap = maj_raw & min_raw
 
     if unknown:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] unknown={len(unknown)} sample={list(unknown)[:10]}",
         )
         maj_raw -= unknown
         min_raw -= unknown
 
     if overlap:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] both={len(overlap)} sample={list(overlap)[:10]}",
         )
         maj_raw -= overlap
         min_raw |= overlap
 
     if missing:
-        logger.info(
+        logger.debug(
             f"[MM][VALIDATOR] missing={len(missing)} sample={list(missing)[:10]}",
         )
         min_raw |= missing
 
-    logger.info(
+    logger.debug(
         f"[MM] VALID (set-policy). majeure={len(maj_raw)} mineure={len(min_raw)}",
     )
     return Classification(majeure=list(maj_raw), mineure=list(min_raw))
