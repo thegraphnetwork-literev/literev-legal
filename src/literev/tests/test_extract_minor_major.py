@@ -49,9 +49,15 @@ def test_split_sentences_fr_legal_core():
 def test_shield_unshield_roundtrip():
     t = "cf. art. 5 LTF (voir p. 12.3)."
     sh = extract_minor_major._shield(t)
-    assert "." not in sh.replace(")", "")  # dots inside protected areas masked
-    un = extract_minor_major._unshield(sh)
-    assert un == t
+    # Protected areas must be dot-masked
+    assert "cf⟂" in sh
+    assert "art⟂" in sh
+    assert "(voir p⟂ 12⟂3)." in sh  # final dot is sentence punctuation
+    # No unmasked dot should remain *inside* the string (except the last)
+    assert sh.endswith(".")
+    assert "." not in sh[:-1]
+    # Round-trip must restore the original text
+    assert extract_minor_major._unshield(sh) == t
 
 
 def test_tlen_tail_tokens_defined():
