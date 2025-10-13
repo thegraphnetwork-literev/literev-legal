@@ -649,14 +649,14 @@ def classify_chunks_llm(
     return Classification(majeure=list(maj_raw), mineure=list(min_raw))
 
 
-def get_sentences(texto: str) -> list[str]:
+def get_sentences(text: str) -> list[str]:
     """
     Split a French legal text into sentences while protecting periods that
     should not trigger a split (abbreviations, enumerations, decimals).
 
     Parameters
     ----------
-    texto : str
+    text : str
         Input text.
 
     Returns
@@ -730,7 +730,7 @@ def get_sentences(texto: str) -> list[str]:
     def unprotect(text: str) -> str:
         return text.replace(PLACEHOLDER, ".")
 
-    protected_text = protect(texto)
+    protected_text = protect(text)
 
     pattern = r"(?<=[.?!])\s+(?=[A-ZÀ-ÖØ-Ý])|\n+"
     sentences = [
