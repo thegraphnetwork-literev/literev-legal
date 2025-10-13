@@ -3,6 +3,7 @@
 import logging
 import time
 
+from datetime import datetime
 from pathlib import Path
 
 import joblib
@@ -12,7 +13,6 @@ from joblib import Parallel, delayed
 from rago.extensions.cache import CacheFile
 
 from literev.libs.collectors import ElasticSearchCollector
-from literev.libs.parsing import extract_after_endroit
 
 from .extract_mineur_majeur_utils import (
     _get_sentences,
@@ -46,14 +46,16 @@ def extract_mineur_majeur(document):
     try:
         # check if the doc has been processed
         cache_document_key = mm_cache_key(doc_id, ENGINE_NAME)
-
+        print("-----------------------")
+        print(cache_document_key)
+        print(CACHE_FILE)
+        print(CACHE_FILE.load(cache_document_key))
         if CACHE_FILE.load(cache_document_key):
             logging.info(f"skipping doc_id: {doc_id} because is cached")
             return
 
         # Here we extract sentences
-        text_after_endroit = extract_after_endroit(document_text)
-        text_after_endroit = normalize_text(text_after_endroit)
+        document_text = normalize_text(document_text)
         chunks = _get_sentences(document_text)
 
         logging.debug(f"[Doc {doc_id}] sentences={len(chunks)}")
@@ -114,26 +116,43 @@ class Command(BaseCommand):
     ) -> None:  # removed *args: Any, **options: Any because linter
         index_name = options["index_name"]
 
-        if index_name not in CHAMBERS_NAME:
-            logging.error(
-                f"index_name must be one of the following: {CHAMBERS_NAME}"
+        start_time = time.time()
+
+        if index_name == "test":
+            max_workers = 2
+            start_date = datetime(2023, 12, 1)
+            end_date = datetime(2024, 12, 31)
+
+            search_query = "police AND fils"
+
+            collector = ElasticSearchCollector(
+                index_name="administrative_court"
             )
-            raise
 
-        max_workers = int(options["max_workers"])
+            documents = collector.collect_documents(
+                search_query, start_date, end_date
+            )
+            logging.info(f"Document to process {len(documents)}")
+        else:
+            if index_name not in CHAMBERS_NAME:
+                logging.error(
+                    f"index_name must be one of the following: {CHAMBERS_NAME}"
+                )
+                raise
 
-        if max_workers > 8:
-            logging.error("Please provide a smaller max-workers")
-            raise
+            max_workers = int(options["max_workers"])
 
-        collector = ElasticSearchCollector(index_name=index_name)
+            if max_workers > 8:
+                logging.error("Please provide a smaller max-workers")
+                raise
+
+            collector = ElasticSearchCollector(index_name=index_name)
+            documents = collector.collect_all_documents()
+            logging.info(f"Document to process {len(documents)}")
 
         try:
-            start_time = time.time()
-            documents = collector.collect_all_documents()
-
             if not documents:
-                logging.error("No documents to porcess.")
+                logging.error("No documents to proccess.")
                 raise
 
             with joblib.parallel_backend("threading", n_jobs=max_workers):
@@ -143,11 +162,12 @@ class Command(BaseCommand):
                         for document in documents
                     ]
                 )
-            end_time = time.time()
-
-            total_time = (end_time - start_time) / 60
-
-            logging.info(f"Elapsed time {total_time} min")
 
         except Exception as e:
             logging.error(f"Chunking failed {e}")
+
+        end_time = time.time()
+
+        total_time = (end_time - start_time) / 60
+
+        logging.info(f"Elapsed time {total_time} min")
