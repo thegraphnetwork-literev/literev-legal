@@ -4,10 +4,10 @@ import logging
 import time
 
 from datetime import datetime
-from pathlib import Path
 
 import joblib
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from joblib import Parallel, delayed
 from rago.extensions.cache import CacheFile
@@ -23,12 +23,14 @@ from .extract_mineur_majeur_utils import (
     openai_llm_call,
 )
 
+CACHE_DIR = settings.LITEREV_CACHE_DIR
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+CACHE_CHUNKS = CacheFile(target_dir=CACHE_DIR / "chunks")
+
 CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
 LLM_MODEL = "gpt-4.1-mini"
 ENGINE_NAME = "openai"
-TMP_DIR = Path("/tmp") / "rago"
-TMP_DIR.mkdir(parents=True, exist_ok=True)
-CACHE_FILE = CacheFile(target_dir=TMP_DIR / "documents")
 
 
 def extract_mineur_majeur(document):
@@ -46,11 +48,7 @@ def extract_mineur_majeur(document):
     try:
         # check if the doc has been processed
         cache_document_key = mm_cache_key(doc_id, ENGINE_NAME)
-        print("-----------------------")
-        print(cache_document_key)
-        print(CACHE_FILE)
-        print(CACHE_FILE.load(cache_document_key))
-        if CACHE_FILE.load(cache_document_key):
+        if CACHE_CHUNKS.load(cache_document_key):
             logging.info(f"skipping doc_id: {doc_id} because is cached")
             return
 
@@ -78,7 +76,7 @@ def extract_mineur_majeur(document):
             "Mineures": mineures,
         }
 
-        CACHE_FILE.save(cache_document_key, aggregated)
+        CACHE_CHUNKS.save(cache_document_key, aggregated)
 
     except Exception as e:
         logging.error(f"An error has ocurred {e}")
@@ -90,7 +88,7 @@ def extract_mineur_majeur(document):
             "Mineures": [],
         }
 
-        CACHE_FILE.save(cache_document_key, aggregated)
+        CACHE_CHUNKS.save(cache_document_key, aggregated)
 
 
 class Command(BaseCommand):
