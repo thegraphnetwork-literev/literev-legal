@@ -1,7 +1,5 @@
 import logging
 
-from pathlib import Path
-
 import joblib
 
 from chromadb import PersistentClient
@@ -15,14 +13,17 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
 
-TMP_DIR = Path("/tmp") / "rago"
-TMP_DIR.mkdir(parents=True, exist_ok=True)
-CACHE_FILE = CacheFile(target_dir=TMP_DIR / "documents")
+CACHE_DIR = settings.LITEREV_CACHE_DIR
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+CACHE_CHUNKS = CacheFile(target_dir=CACHE_DIR / "chunks")
 
 OPENAI_API_KEY = settings.OPENAI_API_KEY
 EMBEDDING_MODEL = "text-embedding-3-small"
-CHAT_MODEL = "gpt-5-mini"
-CHROMA_DIR = TMP_DIR / "chroma_db"
+CHAT_MODEL = "gpt-4.1-mini"
+
+
+CHROMA_DIR = CACHE_DIR / "chroma_db"
 
 CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
 ENGINE = "openai"
@@ -47,7 +48,7 @@ def embedd_chunks(chunks):
 
 def load_mineures(document_id):
     key = f"classified_doc_{ENGINE}_{document_id}"
-    data = CACHE_FILE.load(key)
+    data = CACHE_CHUNKS.load(key)
 
     if not data:
         logging.info(f"There is chunks for document: {document_id}")
@@ -93,6 +94,13 @@ class Command(BaseCommand):
             required=False,
             help="collection of ids name",
             default="test",
+        )
+        parser.add_argument(
+            "--max-workers",
+            type=str,
+            required=False,
+            help="How many threads should work in parallel.",
+            default=2,
         )
 
     def handle(self, *args, **options):
