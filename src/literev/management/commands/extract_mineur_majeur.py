@@ -1,5 +1,6 @@
 # New command to extract mineur majeur
 
+import json
 import logging
 import time
 
@@ -10,23 +11,19 @@ import joblib
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from joblib import Parallel, delayed
-from rago.extensions.cache import CacheFile
 
 from literev.libs.collectors import ElasticSearchCollector
 
 from .extract_mineur_majeur_utils import (
-    _get_sentences,
-    classify_chunks_llm,
-    materialize_classification,
-    mm_cache_key,
-    normalize_text,
-    openai_llm_call,
+    classify_decision,
+    get_filename,
 )
 
 CACHE_DIR = settings.LITEREV_CACHE_DIR
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-CACHE_CHUNKS = CacheFile(target_dir=CACHE_DIR / "chunks")
+CACHE_STRUCTURED_DOCUMENTS = CACHE_DIR / "structured_data_documents"
+CACHE_STRUCTURED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 
 CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
 LLM_MODEL = "gpt-4.1-mini"
@@ -36,59 +33,59 @@ ENGINE_NAME = "openai"
 def extract_mineur_majeur(document):
     doc_id = getattr(document, "doc_id", "")
     document_text = getattr(document, "document_text", "")
+    decision_type = getattr(document, "decision_type", "")
+    decision_date = getattr(document, "decision_date", "")
 
     if not doc_id:
         logging.info("There is no doc_id")
         procedure_type = getattr(document, "procedure_type", "")
-        decision_type = getattr(document, "decision_type", "")
         logging.info(
             f"procedure_type: {procedure_type}, decision type: {decision_type}"
         )
         return
+
+    if not decision_type:
+        logging.info("There is no decision type code")
+        procedure_type = getattr(document, "procedure_type", "")
+        logging.info(
+            f"document id: {doc_id}, procedure_type: {procedure_type}, decision type: {decision_type}"
+        )
+        return
+
     try:
         # check if the doc has been processed
-        cache_document_key = mm_cache_key(doc_id, ENGINE_NAME)
-        if CACHE_CHUNKS.load(cache_document_key):
-            logging.info(f"skipping doc_id: {doc_id} because is cached")
+        document_filename = get_filename(decision_type)
+        document_path = CACHE_STRUCTURED_DOCUMENTS / document_filename
+
+        if document_path.is_file():
+            logging.info(
+                f"skipping doc_id: {doc_id} with decision type:  because is cached"
+            )
             return
 
-        # Here we extract sentences
-        document_text = normalize_text(document_text)
-        chunks = _get_sentences(document_text)
+        struct_json_doc = classify_decision(document_text)
+        breakdown = {k: len(v) for k, v in struct_json_doc.items()}
+        breakdown["Total"] = sum(breakdown.values())
 
-        logging.debug(f"[Doc {doc_id}] sentences={len(chunks)}")
-
-        majeures: list[str] = []
-        mineures: list[str] = []
-
-        clf = classify_chunks_llm(chunks, openai_llm_call)
-        majeures, mineures = materialize_classification(
-            clf, chunks, order="document"
-        )
-
-        logging.debug(
-            f"[Doc {doc_id}] majeures={len(majeures)} mineures={len(mineures)}"
-        )
-
-        aggregated = {
-            "doc_id": doc_id,
-            "Majeures": majeures,
-            "Mineures": mineures,
+        output = {
+            "metadata": {
+                "date": decision_date,
+                "id": doc_id,
+                "numero": decision_type,
+            },
+            "breakdown": breakdown,
+            "structured_sentences": struct_json_doc,
         }
 
-        CACHE_CHUNKS.save(cache_document_key, aggregated)
+        logging.debug(f"[Doc {doc_id} {decision_type}]")
+
+        with open(document_path, "w", encoding="utf-8") as f:
+            json.dump(output, f, ensure_ascii=False, indent=2)
 
     except Exception as e:
         logging.error(f"An error has ocurred {e}")
         logging.info(f"document failed to extract mineur and majeur {doc_id}")
         # save in cache failed extracting chunks
-        aggregated = {
-            "doc_id": doc_id,
-            "Majeures": [],
-            "Mineures": [],
-        }
-
-        CACHE_CHUNKS.save(cache_document_key, aggregated)
 
 
 class Command(BaseCommand):
