@@ -11,8 +11,10 @@ CHAT_MODEL = "gpt-4.1-mini"
 _openai_client = OpenAI(api_key=getattr(settings, "OPENAI_API_KEY", ""))
 
 
-def get_filename(decision_code: str) -> str:
-    return f"decision_{decision_code}_structured.json".replace("/", "_")
+def get_filename(doc_id: str, decision_code: str, index_name: str) -> str:
+    return f"{doc_id}__{decision_code}__{index_name}_structured.json".replace(
+        "/", "_"
+    )
 
 
 def classify_decision(decision_text: str):
