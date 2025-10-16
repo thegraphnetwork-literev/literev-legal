@@ -25,9 +25,24 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_STRUCTURED_DOCUMENTS = CACHE_DIR / "structured_data_documents"
 CACHE_STRUCTURED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 
-CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
+CHAMBERS_NAME = [
+    "penal_court",
+    "civil_court",
+    "administrative_court",
+    "chambre_penale",
+]
 LLM_MODEL = "gpt-4.1-mini"
 ENGINE_NAME = "openai"
+
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+
+def custom_log(message):
+    with open(CACHE_DIR / "chunking_logs.txt", "a") as f:
+        f.write(message)
 
 
 def extract_mineur_majeur(document):
@@ -35,6 +50,7 @@ def extract_mineur_majeur(document):
     document_text = getattr(document, "document_text", "")
     decision_type = getattr(document, "decision_type", "")
     decision_date = getattr(document, "decision_date", "")
+    chamber = getattr(document, "chamber", "")
 
     if not doc_id:
         logging.info("There is no doc_id")
@@ -64,20 +80,18 @@ def extract_mineur_majeur(document):
             return
 
         struct_json_doc = classify_decision(document_text)
-        breakdown = {k: len(v) for k, v in struct_json_doc.items()}
-        breakdown["Total"] = sum(breakdown.values())
 
         output = {
             "metadata": {
                 "date": decision_date,
                 "id": doc_id,
                 "numero": decision_type,
+                "chamber": chamber,
             },
-            "breakdown": breakdown,
             "structured_sentences": struct_json_doc,
         }
 
-        logging.debug(f"[Doc {doc_id} {decision_type}]")
+        logging.info(f"Extracted chunks for [Doc {doc_id} {decision_type}]")
 
         with open(document_path, "w", encoding="utf-8") as f:
             json.dump(output, f, ensure_ascii=False, indent=2)
@@ -85,6 +99,9 @@ def extract_mineur_majeur(document):
     except Exception as e:
         logging.error(f"An error has ocurred {e}")
         logging.info(f"document failed to extract mineur and majeur {doc_id}")
+        custom_log(
+            f"\nAn error has ocurred {e} \ndocument failed to extract mineur and majeur {doc_id}"
+        )
         # save in cache failed extracting chunks
 
 
@@ -127,7 +144,10 @@ class Command(BaseCommand):
             documents = collector.collect_documents(
                 search_query, start_date, end_date
             )
+
             logging.info(f"Document to process {len(documents)}")
+            custom_log(f"\n---------------- Logs for {index_name}")
+            custom_log(f"Document to process {len(documents)}")
         else:
             if index_name not in CHAMBERS_NAME:
                 logging.error(
@@ -144,6 +164,8 @@ class Command(BaseCommand):
             collector = ElasticSearchCollector(index_name=index_name)
             documents = collector.collect_all_documents()
             logging.info(f"Document to process {len(documents)}")
+            custom_log(f"\n---------------- Logs for {index_name}")
+            custom_log(f"Document to process {len(documents)}")
 
         try:
             if not documents:
@@ -166,3 +188,4 @@ class Command(BaseCommand):
         total_time = (end_time - start_time) / 60
 
         logging.info(f"Elapsed time {total_time} min")
+        custom_log(f"\nElapsed time {total_time} min")
