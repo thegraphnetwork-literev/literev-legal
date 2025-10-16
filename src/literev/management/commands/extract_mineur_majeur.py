@@ -14,7 +14,7 @@ from joblib import Parallel, delayed
 
 from literev.libs.collectors import ElasticSearchCollector
 
-from .extract_mineur_majeur_utils import (
+from .utils.classify_mineur_majeur import (
     classify_decision,
     get_filename,
 )
@@ -31,8 +31,6 @@ CHAMBERS_NAME = [
     "administrative_court",
     "chambre_penale",
 ]
-LLM_MODEL = "gpt-4.1-mini"
-ENGINE_NAME = "openai"
 
 
 logging.basicConfig(

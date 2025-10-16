@@ -4,7 +4,7 @@ import logging
 from django.conf import settings
 from openai import OpenAI
 
-logger = logging.getLogger("rag_notebook")
+logger = logging.getLogger("minuer majeur classify")
 logger.setLevel(logging.DEBUG)
 
 CHAT_MODEL = "gpt-4.1-mini"
