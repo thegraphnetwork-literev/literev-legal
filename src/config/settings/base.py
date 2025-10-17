@@ -359,8 +359,8 @@ LITEREV_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 LITEREV_CHAMBER_NAMES = env.list(
     "LITEREV_CHAMBER_NAMES",
     default=[
-        "penal_court",
-        "civil_court",
-        "administrative_court",
+        "chambre_penale",
+        "chambre_civile",
+        "chambre_administrative",
     ],
 )
