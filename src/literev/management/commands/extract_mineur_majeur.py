@@ -20,18 +20,11 @@ from .utils.classify_mineur_majeur import (
 )
 
 CACHE_DIR = settings.LITEREV_CACHE_DIR
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CACHE_STRUCTURED_DOCUMENTS = CACHE_DIR / "structured_data_documents"
 CACHE_STRUCTURED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 
-CHAMBERS_NAME = [
-    "penal_court",
-    "civil_court",
-    "administrative_court",
-    "chambre_penale",
-]
-
+CHAMBERS_NAME = settings.LITEREV_CHAMBER_NAMES
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"

@@ -53,6 +53,7 @@ env:
   REDIS_USERNAME: app
   CLUSTERING_MIN_DOCUMENTS: 20
   MIN_CONFIDENCE: 0.0
+  CHAMBER_NAMES: '["penal_court", "civil_court", "administrative_court"]'
 
 jobs:
   check_branch:

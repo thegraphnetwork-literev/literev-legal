@@ -352,3 +352,15 @@ ES_SSL_CERTS = os.environ.get("ES_SSL_CERTS", default=False)
 PROCESS_ALL_CORPUS_QUERY = os.environ.get(
     "PROCESS_ALL_CORPUS_QUERY", default="#PROCESS-ALL-CORPUS-LITEREV-00"
 )
+
+LITEREV_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+# LITEREV CHAMBERS
+LITEREV_CHAMBER_NAMES = env.list(
+    "LITEREV_CHAMBER_NAMES",
+    default=[
+        "penal_court",
+        "civil_court",
+        "administrative_court",
+    ],
+)
