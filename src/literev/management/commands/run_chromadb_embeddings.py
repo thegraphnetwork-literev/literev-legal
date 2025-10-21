@@ -1,4 +1,6 @@
+import json
 import logging
+import time
 
 import joblib
 
@@ -7,7 +9,6 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from joblib import Parallel, delayed
 from openai import OpenAI
-from rago.extensions.cache import CacheFile
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -16,26 +17,35 @@ logging.basicConfig(
 CACHE_DIR = settings.LITEREV_CACHE_DIR
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-CACHE_CHUNKS = CacheFile(target_dir=CACHE_DIR / "chunks")
+CACHE_STRUCTURED_DOCUMENTS = CACHE_DIR / "structured_data_documents"
+CACHE_STRUCTURED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
+
+CHAMBERS_NAME = [
+    "penal_court",
+    "civil_court",
+    "administrative_court",
+    "chambre_penale",
+    "test",
+]
 
 OPENAI_API_KEY = settings.OPENAI_API_KEY
-EMBEDDING_MODEL = "text-embedding-3-small"
+EMBEDDING_MODEL = "text-embedding-3-large"
 CHAT_MODEL = "gpt-4.1-mini"
-
 
 CHROMA_DIR = CACHE_DIR / "chroma_db"
 
-CHAMBERS_NAME = ["penal_court", "civil_court", "administrative_court"]
 ENGINE = "openai"
 # set the number of workers
-MAX_WORKERS = 8
-
 
 openai_client = OpenAI(api_key=OPENAI_API_KEY)
 chroma = PersistentClient(path=CHROMA_DIR)
 
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 
-def embedd_chunks(chunks):
+
+def embedd_sentences(chunks):
     vectors = []
     for chunk in chunks:
         resp = openai_client.embeddings.create(
@@ -46,42 +56,50 @@ def embedd_chunks(chunks):
     return vectors
 
 
-def load_mineures(document_id):
-    key = f"classified_doc_{ENGINE}_{document_id}"
-    data = CACHE_CHUNKS.load(key)
+def upsert_document_chunks(document, collection):
+    document_id = document["id"]
+    embedded_ids = []
+    document_texts = []
+    metas = []
 
-    if not data:
-        logging.info(f"There is chunks for document: {document_id}")
-        return None
-
-    return data.get("Mineures", [])
-
-
-def upsert_document_chunks(document_id, collection):
-    chunks = load_mineures(str(document_id))
-
-    if not chunks:
-        logging.info(f"No chunks for document_id: {document_id}")
+    if not document_id:
+        logging.info(f"There is no id for document in {collection}")
         return
 
-    embeddings = embedd_chunks(chunks)
+    for section, sentence_list in document["structured_senteces"].items():
+        for idx, raw in enumerate(sentence_list):
+            text = (raw or "").strip()
+            if not text:
+                continue
+            embedded_sentence_doc_id = f"{document_id}|{section}|{idx}"
+            # Check if the record exists
+            record = collection.get(ids=[embedded_sentence_doc_id], include=[])
+            if record["ids"]:
+                logging.info(f"Record exists: {embedded_sentence_doc_id}")
+                continue
+            embedded_ids.append(embedded_sentence_doc_id)
+            document_texts.append(text)
+            metas.append(
+                {
+                    "document_id": document_id,
+                    "section": section,
+                    "position": idx,
+                }
+            )
+    # document_texts, embedded_ids, metas
+    if document_texts:
+        embeddings = embedd_sentences(document_texts)
 
-    n_chunks = len(chunks)
-    ids = [f"{document_id}::chunk:{index}" for index in range(n_chunks)]
-    metadatas = [
-        {
-            "document_id": document_id,
-            "chunk_index": index,
-            # check if needed court name
-        }
-        for index in range(n_chunks)
-    ]
+        collection.upsert(
+            ids=embedded_ids,
+            embeddings=embeddings,
+            documents=document_texts,
+            medadatas=metas,
+        )
 
-    collection.upsert(
-        ids=ids, embeddings=embeddings, documents=chunks, medadatas=metadatas
-    )
-
-    logging.info(f"Upserted {n_chunks} chunks for document_id={document_id}")
+        logging.info(
+            f"Upserted {len(embedded_ids)} sentences for document_id={document_id}"
+        )
 
 
 class Command(BaseCommand):
@@ -89,11 +107,10 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "--collection-name",
+            "--index-name",
             type=str,
-            required=False,
-            help="collection of ids name",
-            default="test",
+            required=True,
+            help="The name of the legal chamber to generate embeddings for.",
         )
         parser.add_argument(
             "--max-workers",
@@ -104,22 +121,30 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        COLLECTION_NAME = options.get("collection_name", "test")
-        collection = chroma.get_or_create_collection(name=COLLECTION_NAME)
+        index_name = options["index_name"]
+        max_workers = int(options["max_workers"])
 
-        collection_ids = COLLECTION_NAME + "ids"
+        start_time = time.time()
 
-        with open(collection_ids, "r") as f:
-            documents_ids = f.readlines()
+        collection = chroma.get_or_create_collection(name=index_name)
+
+        documents = []
+
+        for file in CACHE_STRUCTURED_DOCUMENTS.glob(
+            f"*{index_name}_structured.json"
+        ):
+            with open(file, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+                documents.append(doc)
+
+        logging.info(f"Documents to embbed {len(documents)}")
 
         try:
-            with joblib.parallel_backend("threading", n_jobs=MAX_WORKERS):
+            with joblib.parallel_backend("threading", n_jobs=max_workers):
                 Parallel()(
                     [
-                        delayed(upsert_document_chunks)(
-                            document_id, collection
-                        )
-                        for document_id in documents_ids
+                        delayed(upsert_document_chunks)(document, collection)
+                        for document in documents
                     ]
                 )
         except Exception as e:
@@ -128,3 +153,7 @@ class Command(BaseCommand):
                 exc_info=True,
             )
             raise
+
+        end_time = time.time()
+
+        logging.info(f"Total time elapsed {(end_time - start_time) / 60} min")
