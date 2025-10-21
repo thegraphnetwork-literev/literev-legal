@@ -2,6 +2,8 @@ import json
 import logging
 import time
 
+from typing import Any
+
 import joblib
 
 from chromadb import PersistentClient
@@ -15,16 +17,14 @@ logging.basicConfig(
 )
 
 CACHE_DIR = settings.LITEREV_CACHE_DIR
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CACHE_STRUCTURED_DOCUMENTS = CACHE_DIR / "structured_data_documents"
 CACHE_STRUCTURED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 
-CHAMBERS_NAME = [
-    "penal_court",
-    "civil_court",
-    "administrative_court",
+CHAMBER_NAMES = [
+    "chambre_administrative",
     "chambre_penale",
+    "chambre_civile",
     "test",
 ]
 
@@ -35,7 +35,9 @@ CHAT_MODEL = "gpt-4.1-mini"
 CHROMA_DIR = CACHE_DIR / "chroma_db"
 
 ENGINE = "openai"
-# set the number of workers
+EMBED_BATCH = 128  # number of texts per embedding request
+UPSERT_BATCH = 200  # number of docs per upsert to Chroma
+
 
 openai_client = OpenAI(api_key=OPENAI_API_KEY)
 chroma = PersistentClient(path=CHROMA_DIR)
@@ -45,40 +47,28 @@ logging.basicConfig(
 )
 
 
-def embedd_sentences(chunks):
-    vectors = []
-    for chunk in chunks:
-        resp = openai_client.embeddings.create(
-            model=EMBEDDING_MODEL, input=[chunk]
-        )
-        vectors.extend([d.embedding for d in resp.data])
-
-    return vectors
+def custom_log(message):
+    with open(CACHE_DIR / "chunking_logs.txt", "a") as f:
+        f.write(message)
 
 
-def upsert_document_chunks(document, collection):
+def prepare_docs_from_item(document):
+    docs: list[str] = []
+    embedded_ids: list[str | int] = []
+    metas: list[dict[str, Any]] = []
     document_id = document["id"]
-    embedded_ids = []
-    document_texts = []
-    metas = []
 
     if not document_id:
-        logging.info(f"There is no id for document in {collection}")
-        return
+        return docs, embedded_ids, metas
 
-    for section, sentence_list in document["structured_senteces"].items():
+    for section, sentence_list in document["structured_sentences"].items():
         for idx, raw in enumerate(sentence_list):
             text = (raw or "").strip()
             if not text:
                 continue
-            embedded_sentence_doc_id = f"{document_id}|{section}|{idx}"
-            # Check if the record exists
-            record = collection.get(ids=[embedded_sentence_doc_id], include=[])
-            if record["ids"]:
-                logging.info(f"Record exists: {embedded_sentence_doc_id}")
-                continue
+            embedded_sentence_doc_id = f"{document_id}|{section}|{idx:04d}"
             embedded_ids.append(embedded_sentence_doc_id)
-            document_texts.append(text)
+            docs.append(text)
             metas.append(
                 {
                     "document_id": document_id,
@@ -86,20 +76,105 @@ def upsert_document_chunks(document, collection):
                     "position": idx,
                 }
             )
-    # document_texts, embedded_ids, metas
-    if document_texts:
-        embeddings = embedd_sentences(document_texts)
 
+    return docs, embedded_ids, metas
+
+
+def existing_ids_in_collection(
+    collection, candidate_ids: list[str]
+) -> set[str]:
+    found: set[str] = set()
+    BATCH = 1000
+    for i in range(0, len(candidate_ids), BATCH):
+        batch = candidate_ids[i : i + BATCH]
+        res = collection.get(ids=batch, include=["metadatas"])
+        for _id in res.get("ids", []):
+            found.add(_id)
+    return found
+
+
+def embed_batch_request(texts_batch: list[str]):
+    """
+    Embeds one batch of texts with retries and backoff.
+    Runs inside worker threads (create client per thread).
+    """
+    try:
+        resp = openai_client.embeddings.create(
+            model=EMBEDDING_MODEL, input=texts_batch
+        )
+        return [d.embedding for d in resp.data]
+
+    except Exception as e:
+        logging.info(f"Error trying to embedd {e}")
+        raise
+
+
+def embed_texts_parallel(
+    texts: list[str],
+    max_workers: int,
+    batch_size: int = EMBED_BATCH,
+) -> list[list[float]]:
+    """
+    Split texts into batches, embed batches in parallel (threading backend),
+    and return embeddings aligned to the input order.
+    """
+    # Build batches (start_idx, end_idx)
+    indices = []
+    for i in range(0, len(texts), batch_size):
+        indices.append((i, min(i + batch_size, len(texts))))
+
+    # Run parallel embedding for each batch
+    with joblib.parallel_backend("threading", n_jobs=max_workers):
+        batch_results = Parallel(prefer="threads")(
+            delayed(embed_batch_request)(texts[s:e]) for (s, e) in indices
+        )
+
+    # Flatten back to the original order
+    embs: list[list[float]] = [None] * len(texts)  # type: ignore
+    for (s, e), emb_list in zip(indices, batch_results):
+        for off, emb in enumerate(emb_list):
+            embs[s + off] = emb
+
+    return embs
+
+
+def upsert_document_chunks(document_path, collection, max_workers):
+    with open(document_path, "r", encoding="utf-8") as f:
+        document = json.load(f)
+
+    docs, ids, metas = prepare_docs_from_item(document)
+
+    # Skip already indexed chunks
+    found = existing_ids_in_collection(collection, ids)
+    if len(found) == len(ids):
+        print(f"Item {document['id']} already fully indexed; skipping.")
+        return
+
+    missing_docs, missing_ids, missing_metas = [], [], []
+
+    for d, i, m in zip(docs, ids, metas):
+        if i not in found:
+            missing_docs.append(d)
+            missing_ids.append(i)
+            missing_metas.append(m)
+
+    print(f"Embedding {len(missing_docs)} docs for item {document['id']}")
+
+    embs = embed_texts_parallel(texts=missing_docs, max_workers=max_workers)
+
+    # Upsert to Chroma (single-threaded, batched)
+    for i in range(0, len(missing_ids), UPSERT_BATCH):
         collection.upsert(
-            ids=embedded_ids,
-            embeddings=embeddings,
-            documents=document_texts,
-            medadatas=metas,
+            ids=missing_ids[i : i + UPSERT_BATCH],
+            documents=missing_docs[i : i + UPSERT_BATCH],
+            metadatas=missing_metas[i : i + UPSERT_BATCH],
+            embeddings=embs[i : i + UPSERT_BATCH],
         )
+    print(f"Indexed item {document['id']}.")
 
-        logging.info(
-            f"Upserted {len(embedded_ids)} sentences for document_id={document_id}"
-        )
+    logging.info(
+        f"Upserted {len(embs)} sentences for document_id={document['id']}"
+    )
 
 
 class Command(BaseCommand):
@@ -128,31 +203,20 @@ class Command(BaseCommand):
 
         collection = chroma.get_or_create_collection(name=index_name)
 
-        documents = []
+        documents_paths = list(
+            CACHE_STRUCTURED_DOCUMENTS.glob(f"*{index_name}_structured.json")
+        )
 
-        for file in CACHE_STRUCTURED_DOCUMENTS.glob(
-            f"*{index_name}_structured.json"
-        ):
-            with open(file, "r", encoding="utf-8") as f:
-                doc = json.load(f)
-                documents.append(doc)
+        logging.info(f"Documents to embbed {len(documents_paths)}")
 
-        logging.info(f"Documents to embbed {len(documents)}")
-
-        try:
-            with joblib.parallel_backend("threading", n_jobs=max_workers):
-                Parallel()(
-                    [
-                        delayed(upsert_document_chunks)(document, collection)
-                        for document in documents
-                    ]
+        for document_path in documents_paths:
+            try:
+                upsert_document_chunks(document_path, collection, max_workers)
+            except Exception as e:
+                logging.error(
+                    f"An critical error occurred during the process: {e}",
+                    exc_info=True,
                 )
-        except Exception as e:
-            logging.error(
-                f"An critical error occurred during the process: {e}",
-                exc_info=True,
-            )
-            raise
 
         end_time = time.time()
 
