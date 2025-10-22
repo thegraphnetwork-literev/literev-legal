@@ -146,7 +146,7 @@ def upsert_document_chunks(document_path, collection, max_workers):
     with open(document_path, "r", encoding="utf-8") as f:
         document = json.load(f)
 
-    _, decision_type, _ = document_path.name.split("__")
+    _, decision_type, __ = document_path.name.split("__")
 
     decision_type = decision_type.replace("_", "/")
 
@@ -156,10 +156,10 @@ def upsert_document_chunks(document_path, collection, max_workers):
     found = existing_ids_in_collection(collection, ids)
     if len(found) == len(ids):
         logging.info(
-            f"Document {document['id']} Desicion type: {decision_type} already fully indexed; skipping."
+            f"Document {document['id']} decision type: {decision_type} already fully indexed; skipping."
         )
         custom_log(
-            f"\nDocument: {document['id']} Desicion type: {decision_type} is already indexed"
+            f"\nDocument: {document['id']} decision type: {decision_type} is already indexed"
         )
         return
 
@@ -187,7 +187,7 @@ def upsert_document_chunks(document_path, collection, max_workers):
         )
 
     logging.info(
-        f"Upserted {len(embs)} sentences for document_id={document['id']}, desicion type: {decision_type}"
+        f"Upserted {len(embs)} sentences for document_id={document['id']}, decision type: {decision_type}"
     )
 
 
@@ -239,3 +239,4 @@ class Command(BaseCommand):
         end_time = time.time()
 
         logging.info(f"Total time elapsed {(end_time - start_time) / 60} min")
+        custom_log(f"\nTotal time elapsed {(end_time - start_time) / 60} min")
