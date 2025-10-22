@@ -48,7 +48,7 @@ logging.basicConfig(
 
 
 def custom_log(message):
-    with open(CACHE_DIR / "chunking_logs.txt", "a") as f:
+    with open(CACHE_DIR / "embedding_logs.txt", "a") as f:
         f.write(message)
 
 
@@ -148,6 +148,7 @@ def upsert_document_chunks(document_path, collection, max_workers):
     found = existing_ids_in_collection(collection, ids)
     if len(found) == len(ids):
         print(f"Item {document['id']} already fully indexed; skipping.")
+        custom_log(f"\nDocument: {document['id']} is already indexed")
         return
 
     missing_docs, missing_ids, missing_metas = [], [], []
@@ -158,7 +159,9 @@ def upsert_document_chunks(document_path, collection, max_workers):
             missing_ids.append(i)
             missing_metas.append(m)
 
-    print(f"Embedding {len(missing_docs)} docs for item {document['id']}")
+    logging.info(
+        f"Embedding {len(missing_docs)} docs for item {document['id']}"
+    )
 
     embs = embed_texts_parallel(texts=missing_docs, max_workers=max_workers)
 
@@ -170,7 +173,6 @@ def upsert_document_chunks(document_path, collection, max_workers):
             metadatas=missing_metas[i : i + UPSERT_BATCH],
             embeddings=embs[i : i + UPSERT_BATCH],
         )
-    print(f"Indexed item {document['id']}.")
 
     logging.info(
         f"Upserted {len(embs)} sentences for document_id={document['id']}"
@@ -217,6 +219,10 @@ class Command(BaseCommand):
                     f"An critical error occurred during the process: {e}",
                     exc_info=True,
                 )
+                custom_log(
+                    f"\nAn critical error occurred during the process: {e}"
+                )
+                custom_log(f"\ndocument: {document_path}")
 
         end_time = time.time()
 
