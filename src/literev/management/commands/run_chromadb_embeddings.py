@@ -66,7 +66,7 @@ def prepare_docs_from_item(document):
             text = (raw or "").strip()
             if not text:
                 continue
-            embedded_sentence_doc_id = f"{document_id}|{section}|{idx:04d}"
+            embedded_sentence_doc_id = f"{document_id}|{section}|{idx}"
             embedded_ids.append(embedded_sentence_doc_id)
             docs.append(text)
             metas.append(
