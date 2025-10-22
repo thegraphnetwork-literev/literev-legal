@@ -55,7 +55,7 @@ def custom_log(message):
         f.write(message)
 
 
-def prepare_docs_from_item(document):
+def prepare_docs_from_item(document, decision_type):
     docs: list[str] = []
     embedded_ids: list[str | int] = []
     metas: list[dict[str, Any]] = []
@@ -69,11 +69,12 @@ def prepare_docs_from_item(document):
             text = (raw or "").strip()
             if not text:
                 continue
-            embedded_sentence_doc_id = f"{document_id}|{section}|{idx}"
+            embedded_sentence_doc_id = f"{decision_type}|{section}|{idx}"
             embedded_ids.append(embedded_sentence_doc_id)
             docs.append(text)
             metas.append(
                 {
+                    "decision_type": decision_type,
                     "document_id": document_id,
                     "section": section,
                     "position": idx,
@@ -145,7 +146,11 @@ def upsert_document_chunks(document_path, collection, max_workers):
     with open(document_path, "r", encoding="utf-8") as f:
         document = json.load(f)
 
-    docs, ids, metas = prepare_docs_from_item(document)
+    _, decision_type, _ = document_path.name.split("__")
+
+    decision_type = decision_type.replace("_", "/")
+
+    docs, ids, metas = prepare_docs_from_item(document, decision_type)
 
     # Skip already indexed chunks
     found = existing_ids_in_collection(collection, ids)
