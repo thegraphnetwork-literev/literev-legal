@@ -155,8 +155,12 @@ def upsert_document_chunks(document_path, collection, max_workers):
     # Skip already indexed chunks
     found = existing_ids_in_collection(collection, ids)
     if len(found) == len(ids):
-        print(f"Item {document['id']} already fully indexed; skipping.")
-        custom_log(f"\nDocument: {document['id']} is already indexed")
+        logging.info(
+            f"Document {document['id']} Desicion type: {decision_type} already fully indexed; skipping."
+        )
+        custom_log(
+            f"\nDocument: {document['id']} Desicion type: {decision_type} is already indexed"
+        )
         return
 
     missing_docs, missing_ids, missing_metas = [], [], []
@@ -183,7 +187,7 @@ def upsert_document_chunks(document_path, collection, max_workers):
         )
 
     logging.info(
-        f"Upserted {len(embs)} sentences for document_id={document['id']}"
+        f"Upserted {len(embs)} sentences for document_id={document['id']}, desicion type: {decision_type}"
     )
 
 
