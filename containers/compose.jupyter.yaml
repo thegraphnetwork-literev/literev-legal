@@ -1,6 +1,5 @@
 services:
   literev-jupyter:
-    image: literev-legal-literev:latest
     user: "${HOST_UID}:${HOST_GID}"
     hostname: literev-jupyter
     command: >
@@ -16,6 +15,7 @@ services:
       - ../.env
     working_dir: ${LITEREV_NOTEBOOKS_DIR}
     environment:
+      ENV: dev
       DJANGO_SETTINGS_MODULE: config.settings.dev
       PYTHONPATH: /opt/services/literev/src
     volumes:

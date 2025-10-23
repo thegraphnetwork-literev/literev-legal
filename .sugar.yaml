@@ -10,7 +10,6 @@ profiles:
       - containers/compose.base.yaml
       - containers/compose.prod.yaml
       - containers/compose.elasticsearch.yaml
-      - containers/compose.jupyter.yaml
     env-file: .env
     services:
       default:
@@ -18,7 +17,6 @@ profiles:
         - literev-postgres
         - literev-redis
         - literev-celery
-        - literev-jupyter
         - literev-nginx
         - certbot
       available:
@@ -33,13 +31,13 @@ profiles:
         - name: es-legal-1
         - name: es-legal-2
         - name: es-legal-3
-        - name: literev-jupyter
 
   dev:
     config-path:
       - containers/compose.base.yaml
       - containers/compose.dev.yaml
       - containers/compose.elasticsearch.yaml
+      - containers/compose.jupyter.yaml
     env-file: .env
     services:
       default:
@@ -53,6 +51,7 @@ profiles:
         - name: literev-redis
         - name: literev-celery
         - name: literev-elasticsearch
+        - name: literev-jupyter
 
   dev-host:
     config-path:
