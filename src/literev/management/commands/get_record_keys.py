@@ -111,7 +111,7 @@ class Command(BaseCommand):
 
             new_ids = []
             new_metas = []
-            for old_id, meta in zip(old_ids, metadatas):  # type: ignore
+            for old_id, meta in zip(old_ids, metadatas):
                 # Parse old id
                 try:
                     decision_type, section, idx = old_id.split("|", 3)
@@ -139,7 +139,7 @@ class Command(BaseCommand):
                     ids=new_ids,
                     embeddings=embeddings,
                     documents=documents,
-                    metadatas=new_metas,  # type: ignore
+                    metadatas=new_metas,
                 )
 
                 # After successful upsert, delete the old ids
