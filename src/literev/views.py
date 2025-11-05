@@ -599,7 +599,12 @@ def tableselect(
             context["error_message"] = (
                 "An error occurred while processing filters. Please try again later."
             )
-
+    step_not_valid_to_iterate = [
+        "getting_documents",
+        "question-answering",
+        "preparing",
+        "preprocessing",
+    ]
     # Add project details to the context
     context.update(
         {
@@ -607,6 +612,7 @@ def tableselect(
             "iteration_id": iteration_id,
             "project": project,
             "sort_by": order_by,
+            "step_not_valid_to_iterate": step_not_valid_to_iterate,
         }
     )
     return render(request, "tableselect.html", context)
