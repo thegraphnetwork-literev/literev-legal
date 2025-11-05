@@ -59,7 +59,7 @@ env:
 jobs:
   check_branch:
     name: Check if branch is ahead of main
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -253,7 +253,7 @@ jobs:
   linter:
     name: Linter
     needs: check_branch
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash -el {0}
