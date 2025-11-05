@@ -390,9 +390,8 @@
       try {
         sectionsAnwers = JSON.parse(documentRag.answer);
         has_section_answers = true
-        console.log(sectionsAnwers)
       } catch (e) {
-        console.log(documentRag.answer);
+        has_section_answers = false
       }
 
       const divContainer = document.createElement("div");
