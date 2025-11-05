@@ -63,12 +63,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: self-hosted setup
+      # - name: self-hosted setup
+      #   run: |
+      #     export HOST_UID=$(id -u)
+      #     export HOST_GID=$(id -g)
+      #     sudo mkdir -p /home/ci/actions-runner/_work/literev-legal/literev-legal/
+      #     sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+      #     sudo mkdir -p  /tmp/literev/
+      #     sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev
+
+      - name: dir setup
         run: |
           export HOST_UID=$(id -u)
           export HOST_GID=$(id -g)
-          sudo mkdir -p /home/ci/actions-runner/_work/literev-legal/literev-legal/
-          sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
           sudo mkdir -p  /tmp/literev/
           sudo chown -R ${HOST_UID}:${HOST_GID} /tmp/literev
 
@@ -269,11 +276,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: self-hosted setup
+    # - name: self-hosted setup
+    #   run: |
+    #     export HOST_UID=$(id -u)
+    #     export HOST_GID=$(id -g)
+    #     sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
+
+    - name: dir setup
       run: |
         export HOST_UID=$(id -u)
         export HOST_GID=$(id -g)
-        sudo chown -R ${HOST_UID}:${HOST_GID} /home/ci/actions-runner/_work/literev-legal/literev-legal/
         sudo mkdir -p /opt/data/literev
         sudo chown -R ${HOST_UID}:${HOST_GID} /opt/data/literev
 
