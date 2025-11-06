@@ -347,10 +347,7 @@ def projectpage(
         errors.append("Project not found or access denied.")
         return redirect(reverse("search"))
 
-    if not (
-        project.is_finish
-        or project.step in ["question-answering", "clustering", "plotting"]
-    ):
+    if project.step == "getting_documents":
         return redirect(reverse("search"))
 
     context["is_finish"] = project.is_finish
