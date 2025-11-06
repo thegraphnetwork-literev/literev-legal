@@ -32,67 +32,65 @@
                       aria-label="Close">
               </button>
             </div>
-            {% with project|count_processed_documents as documents_count %}
-              <div class="modal-body">
-                <ul class="list-group">
-                  <li class="list-group-item mx-4 ps-4">
-                    Number of documents : {{ documents_count }}
-                  </li>
-                  <!-- Use this piece of code when sharing project feature is enable -->
-                  <li class="list-group-item mx-4 ps-4">
-                    Owner : {{ user.username }}
-                  </li>
-                </ul>
-                <hr />
-                <div class="mx-4 mb-3">
-                  <label for="name-refinement"
-                         class="form-label">
-                    Please provide a Refinement name
-                  </label>
-                  <input class="form-control"
-                         id="name-refinement"
-                         type="text"
-                         name="refinement-name"
-                         placeholder="Refinement Name"
-                         required
-                         autofocus />
-                  <input type="hidden"
-                         name="filters"
-                         value="{{ filters }}" />
-                  <input type="hidden"
-                         name="document_pk_list"
-                         value="{{ document_pk_list }}" />
-                </div>
+            <div class="modal-body">
+              <ul class="list-group">
+                <li class="list-group-item mx-4 ps-4">
+                  Number of documents : {{ number_document }}
+                </li>
+                <!-- Use this piece of code when sharing project feature is enable -->
+                <li class="list-group-item mx-4 ps-4">
+                  Owner : {{ user.username }}
+                </li>
+              </ul>
+              <hr />
+              <div class="mx-4 mb-3">
+                <label for="name-refinement"
+                       class="form-label">
+                  Please provide a Refinement name
+                </label>
+                <input class="form-control"
+                       id="name-refinement"
+                       type="text"
+                       name="refinement-name"
+                       placeholder="Refinement Name"
+                       required
+                       autofocus />
+                <input type="hidden"
+                       name="filters"
+                       value="{{ filters }}" />
+                <input type="hidden"
+                       name="document_pk_list"
+                       value="{{ document_pk_list }}" />
               </div>
-              <div class="modal-footer">
-                <button class="cancel-generate btn btn-secondary"
-                        type="submit"
-                        name="submit"
-                        value="cancel">
-                  Cancel
-                </button>
-                <button id="continue-button"
-                        type="submit"
-                        name="submit"
-                        value="continue"
-                        class="btn btn-primary"
-                        {% if documents_count == 0 %}
-                          disabled
-                        {% endif %}>
-                  Continue
-                </button>
-                <button id="creating-refinement"
-                        class="btn btn-primary col-5"
-                        type="button"
+            </div>
+            <div class="modal-footer">
+              <button class="cancel-generate btn btn-secondary"
+                      type="submit"
+                      name="submit"
+                      value="cancel">
+                Cancel
+              </button>
+              <button id="continue-button"
+                      type="submit"
+                      name="submit"
+                      value="continue"
+                      class="btn btn-primary"
+                      {% if number_document == 0 %}
                         disabled
-                        hidden="">
-                  <span class="spinner-border spinner-border-sm"
-                        role="status"
-                        aria-hidden="true"></span>
-                  Creating ...
-                </button>
-              </div>
-            {% endwith %}
+                      {% endif %}>
+                Continue
+              </button>
+              <button id="creating-refinement"
+                      class="btn btn-primary col-5"
+                      type="button"
+                      disabled
+                      hidden="">
+                <span class="spinner-border spinner-border-sm"
+                      role="status"
+                      aria-hidden="true"></span>
+                Creating ...
+              </button>
+            </div>
           </div>
         </div>
       </form>
@@ -643,9 +641,11 @@
                   <option value="No_decis">
                     No Decision
                   </option>
-                  <option value="Keyword">
-                    Keyword Search
-                  </option>
+                  {% if project.is_finish or project.step == "clustering" or project.step == "plotting" %}
+                    <option value="Keyword">
+                      Keyword Search
+                    </option>
+                  {% endif %}
                   <option value="year_range">
                     Decision Year
                   </option>
