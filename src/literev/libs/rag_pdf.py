@@ -1502,8 +1502,21 @@ def get_answer_document_worker(
         answer = llm_answer(question, block_section)
     except Exception as e:
         logging.info(f"No ans chroma: {e}")
-        answer = "No answer from chromadb"
-        block_section = {"Majueres": [], "Mineur": []}
+
+        answer = """{
+            "Majeure": ["N/A"],
+            "Mineure-Faits": ["N/A"],
+            "Mineure-Subsommation": ["N/A"],
+            "Conclusion": ["N/A"],
+            "Metadata": ["N/A"]
+            }"""
+        block_section = {
+            "Majeure": [],
+            "Mineure-Faits": [],
+            "Mineure-Subsommation": [],
+            "Conclusion": [],
+            "Metadata": [],
+        }
 
     return payload["id"], block_section, answer
 
@@ -1536,11 +1549,11 @@ class CustomRagAnswersGenerator:
             documents = sort_documents_by_es_score(
                 self.project_rag.project, documents
             )[:max_doc_ans]
-
+            self.project_rag.num_documents = max_doc_ans
         else:
             documents = list(documents)
+            self.project_rag.num_documents = len(self.documents_ids)
 
-        self.project_rag.num_documents = len(self.documents_ids)
         self.project_rag.save()
 
         payloads = [
