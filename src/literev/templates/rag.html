@@ -386,13 +386,24 @@
       // answers = documentRag.answer
 
       let has_section_answers = false
-      let sectionsAnwers
+      let sectionsAnswers
       try {
-        sectionsAnwers = JSON.parse(documentRag.answer);
+        sectionsAnswers = JSON.parse(documentRag.answer);
         has_section_answers = true
+        if (
+          sectionsAnswers["Mineure-Faits"]==undefined &&
+          sectionsAnswers["Faits"]==undefined &&
+          sectionsAnswers["Mineure-Subsommation"]==undefined &&
+          sectionsAnswers["Subsommation"]==undefined &&
+          sectionsAnswers["Conclusion"]==undefined
+        ){
+          return null;
+        }
       } catch (e) {
         has_section_answers = false
       }
+
+
 
       const divContainer = document.createElement("div");
       divContainer.classList.add("mb-3");
@@ -446,7 +457,8 @@
       }
 
       if (has_section_answers) {
-        const faitAnswer = sectionsAnwers["Mineure-Faits"].join(" ") || "answer-not-available";
+        console.log(' section answers')
+        const faitAnswer = sectionsAnswers["Faits"]?.join(" ") || sectionsAnswers["Mineure-Faits"]?.join(" ") || "answer-not-available";
         if (faitAnswer!="answer-not-available") {
           const enFait = document.createElement("div");
           enFait.classList.add("mb-2");
@@ -459,7 +471,7 @@
           divContainer.appendChild(enFait)
         }
 
-        const subsomptionAnwer = sectionsAnwers["Mineure-Subsommation"].join(" ") || "answer-not-available";
+        const subsomptionAnwer = sectionsAnswers["Subsommation"]?.join(" ") || sectionsAnswers["Mineure-Subsommation"]?.join(" ") || "answer-not-available";
         if (subsomptionAnwer!="answer-not-available"){
           const subsomption = document.createElement("div");
           subsomption.classList.add("mb-2");
@@ -472,7 +484,7 @@
           divContainer.appendChild(subsomption)
         }
 
-        const conclusionAnswer = sectionsAnwers["Conclusion"].join(" ") || "answer-not-available";
+        const conclusionAnswer = sectionsAnswers["Conclusion"]?.join(" ") || "answer-not-available";
 
         if (conclusionAnswer!="answer-not-available"){
           const Conclusion = document.createElement("div");
