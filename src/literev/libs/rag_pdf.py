@@ -1565,9 +1565,7 @@ class CustomRagAnswersGenerator:
             .embedding
         )
 
-        collection = chroma_client.get_or_create_collection(
-            name="chambre_penale"
-        )
+        collection = chroma_client.get_collection(name="chambre_penale")
 
         with joblib.parallel_backend("threading", n_jobs=MAX_WORKERS_RAG):
             results = Parallel()(
