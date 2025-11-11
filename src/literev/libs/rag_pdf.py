@@ -1504,18 +1504,15 @@ def get_answer_document_worker(
         logging.info(f"No ans chroma: {e}")
 
         answer = """{
-            "Majeure": ["N/A"],
             "Mineure-Faits": ["N/A"],
             "Mineure-Subsommation": ["N/A"],
             "Conclusion": ["N/A"],
-            "Metadata": ["N/A"]
             }"""
         block_section = {
             "Majeure": [],
             "Mineure-Faits": [],
             "Mineure-Subsommation": [],
             "Conclusion": [],
-            "Metadata": [],
         }
 
     return payload["id"], block_section, answer
@@ -1568,7 +1565,9 @@ class CustomRagAnswersGenerator:
             .embedding
         )
 
-        collection = chroma_client.get_collection(name="chambre_penale")
+        collection = chroma_client.get_or_create_collection(
+            name="chambre_penale"
+        )
 
         with joblib.parallel_backend("threading", n_jobs=MAX_WORKERS_RAG):
             results = Parallel()(
@@ -1599,6 +1598,8 @@ class CustomRagAnswersGenerator:
         documents_rags = ProjectDocumentRAG.objects.filter(
             project_rag=self.project_rag
         )
+        print("-------------------")
+        print(block_section)
 
         majeure_list = []
         fait_list = []
@@ -1609,7 +1610,6 @@ class CustomRagAnswersGenerator:
 
         for doc_rag in documents_rags:
             answer_block = json.loads(doc_rag.answer)
-            majeure_list.extend(answer_block.get("Majeure", ""))
             fait_list.extend(answer_block.get("Mineure-Faits", ""))
             subsommation_list.extend(
                 answer_block.get("Mineure-Subsommation", "")
