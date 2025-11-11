@@ -188,8 +188,8 @@ def get_best_section_chunks(
     return blocks
 
 
-def get_majeures_summary(query, answers):
-    context = "\n\n".join(answers)
+def get_majeures_summary(query, majeures):
+    context = "\n\n".join(majeures)
 
     prompt = (
         "Based on ALL of the given answers extracted from the documents, "

@@ -1596,8 +1596,6 @@ class CustomRagAnswersGenerator:
         documents_rags = ProjectDocumentRAG.objects.filter(
             project_rag=self.project_rag
         )
-        print("-------------------")
-        print(block_section)
 
         majeure_list = []
         fait_list = []
@@ -1608,16 +1606,18 @@ class CustomRagAnswersGenerator:
 
         for doc_rag in documents_rags:
             answer_block = json.loads(doc_rag.answer)
-            fait_list.extend(answer_block.get("Mineure-Faits", ""))
+            fait_list.extend(answer_block.get("Mineure-Faits", []))
             subsommation_list.extend(
-                answer_block.get("Mineure-Subsommation", "")
+                answer_block.get("Mineure-Subsommation", [])
             )
             subsommation_dict[doc_rag.document.id] = "\n".join(
-                answer_block.get("Mineure-Subsommation", "")
+                answer_block.get("Mineure-Subsommation", [])
             )
             procedure_type_dict[doc_rag.document.id] = (
                 doc_rag.document.procedure_type
             )
+            # Getting majeures directly from the context not using the answer section majeure
+            majeure_list.extend(doc_rag.citation_context.get("Majeure", []))
 
             conclusion_list.extend(answer_block.get("Conclusion", ""))
 
