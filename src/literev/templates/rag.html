@@ -376,20 +376,20 @@
       if (Array.isArray(v)) {
         return v.length ? v.join(" ") : "";
         }
-        if (typeof v === "string") {
-          return v.trim();
-        }
+      if (typeof v === "string") {
+        return v.trim();
+      }
         return "";
       };
 
-      const pickText = (obj, keys) => {
-        if (!obj) return "";
-        for (const k of keys) {
-          const t = asText(obj[k]);
-          if (t) return t;
-        }
-        return "";
-      };
+    const pickText = (obj, keys) => {
+      if (!obj) return "";
+      for (const k of keys) {
+        const t = asText(obj[k]);
+        if (t) return t;
+      }
+      return "";
+    };
 
     const ansRowFactory = (documentRag) => {
       if (
@@ -433,7 +433,7 @@
       const procedureType = document.createElement("a");
       procedureType.classList.add("fs-5", "text-white", "badge", "text-bg-dark");
       procedureType.setAttribute("href", documentRag.document.url_document);
-      procedureType.setAttribute("target", "_blanck");
+      procedureType.setAttribute("target", "_blank");
       procedureType.textContent = documentRag.document.procedure_type;
       header.appendChild(procedureType); //to add
 
@@ -503,9 +503,9 @@
         if (subsomptionAnswer){
           const subsomption = document.createElement("div");
           subsomption.classList.add("mb-2");
-          const labelsubsomption = document.createElement("b");
-          labelsubsomption.textContent = "Subsomption: ";
-          subsomption.appendChild(labelsubsomption);
+          const labelSubsomption = document.createElement("b");
+          labelSubsomption.textContent = "Subsomption: ";
+          subsomption.appendChild(labelSubsomption);
           const textsubsomption = document.createTextNode(`${subsomptionAnswer}`);
           subsomption.appendChild(textsubsomption);  //to add
 
