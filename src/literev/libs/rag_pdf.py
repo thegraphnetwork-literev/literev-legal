@@ -1579,6 +1579,18 @@ class CustomRagAnswersGenerator:
                 )
         return []
 
+    def count_valid_rags(self, documents_rags):
+        counter = 0
+        for rag in documents_rags:
+            answers_block = json.loads(rag.answer)
+            if (
+                self.get_mineures_faits_answers(answers_block)
+                or self.get_mineure_subsommation_ans(answers_block)
+                or self.get_conclusion_ans(answers_block)
+            ):
+                counter += 1
+        return counter
+
     def get_and_save_answers_from_documents(self, max_doc_ans=None):
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
@@ -1667,7 +1679,9 @@ class CustomRagAnswersGenerator:
 
             conclusion_list.extend(self.get_conclusion_ans(answer_block))
 
-        self.project_rag.valid_answer_count = documents_rags.count()
+        self.project_rag.valid_answer_count = self.count_valid_rags(
+            documents_rags
+        )
 
         summary_dict = self.summary_generator.get_summary(
             self.project_rag.query, subsommation_list, create_considerations
