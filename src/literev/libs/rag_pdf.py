@@ -1546,7 +1546,7 @@ class CustomRagAnswersGenerator:
                 return fait if isinstance(fait, list) else [fait]
         return []
 
-    def get_mineure_subsommation(self, answers_block):
+    def get_mineure_subsommation_ans(self, answers_block):
         ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS = [
             "Mineure-Subsommation",
             "Subsommation",
@@ -1561,6 +1561,21 @@ class CustomRagAnswersGenerator:
                     subsomption
                     if isinstance(subsomption, list)
                     else [subsomption]
+                )
+        return []
+
+    def get_conclusion_ans(self, answers_block):
+        ALTERNATIVES_CONCLUSION_KEYS = [
+            "Conclusion",
+            "Décision finale",
+        ]
+        for key in ALTERNATIVES_CONCLUSION_KEYS:
+            if key in answers_block:
+                conclusion = answers_block[key]
+                return (
+                    conclusion
+                    if isinstance(conclusion, list)
+                    else [conclusion]
                 )
         return []
 
@@ -1637,11 +1652,12 @@ class CustomRagAnswersGenerator:
         for doc_rag in documents_rags:
             answer_block = json.loads(doc_rag.answer)
             fait_list.extend(self.get_mineures_faits_answers(answer_block))
-            subsommation_list.extend(
-                self.get_mineure_subsommation(answer_block)
+            subsomption_doc_ans = self.get_mineure_subsommation_ans(
+                answer_block
             )
+            subsommation_list.extend(subsomption_doc_ans)
             subsommation_dict[doc_rag.document.id] = "\n".join(
-                answer_block.get("Mineure-Subsommation", [])
+                subsomption_doc_ans
             )
             procedure_type_dict[doc_rag.document.id] = (
                 doc_rag.document.procedure_type
@@ -1649,7 +1665,7 @@ class CustomRagAnswersGenerator:
             # Getting majeures directly from the context not using the answer section majeure
             majeure_list.extend(doc_rag.citation_context.get("Majeure", []))
 
-            conclusion_list.extend(answer_block.get("Conclusion", ""))
+            conclusion_list.extend(self.get_conclusion_ans(answer_block))
 
         self.project_rag.valid_answer_count = documents_rags.count()
 
