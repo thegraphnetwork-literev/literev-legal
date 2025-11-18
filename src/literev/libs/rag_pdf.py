@@ -1534,6 +1534,36 @@ class CustomRagAnswersGenerator:
 
         self.summary_generator = OpenAISummaryGenerator(self.api_key)
 
+    def get_mineures_faits_answers(self, answers_block):
+        ALTERNATIVES_MINEURES_KEY = [
+            "Mineure-Faits",
+            "Faits",
+            "Examen des faits",
+        ]
+        for key in ALTERNATIVES_MINEURES_KEY:
+            if key in answers_block:
+                fait = answers_block[key]
+                return fait if isinstance(fait, list) else [fait]
+        return []
+
+    def get_mineure_subsommation(self, answers_block):
+        ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS = [
+            "Mineure-Subsommation",
+            "Subsommation",
+            "Mineure-Subsomption",
+            "Subsomption",
+            "Analyse juridique (subsomption)",
+        ]
+        for key in ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS:
+            if key in answers_block:
+                subsomption = answers_block[key]
+                return (
+                    subsomption
+                    if isinstance(subsomption, list)
+                    else [subsomption]
+                )
+        return []
+
     def get_and_save_answers_from_documents(self, max_doc_ans=None):
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
@@ -1606,9 +1636,9 @@ class CustomRagAnswersGenerator:
 
         for doc_rag in documents_rags:
             answer_block = json.loads(doc_rag.answer)
-            fait_list.extend(answer_block.get("Mineure-Faits", []))
+            fait_list.extend(self.get_mineures_faits_answers(answer_block))
             subsommation_list.extend(
-                answer_block.get("Mineure-Subsommation", [])
+                self.get_mineure_subsommation(answer_block)
             )
             subsommation_dict[doc_rag.document.id] = "\n".join(
                 answer_block.get("Mineure-Subsommation", [])
