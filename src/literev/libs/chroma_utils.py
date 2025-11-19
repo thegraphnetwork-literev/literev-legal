@@ -172,8 +172,8 @@ def llm_answer(question: str, blocks: dict[str, list[str]]) -> str:
 
     # getting the ans
     prompt = PROMPTS[0]
-    max_tokens = cast(str, prompt["max_tokens"])
-    temperature = cast(str, prompt["temperature"])
+    max_tokens = cast(int, prompt["max_tokens"])
+    temperature = cast(float, prompt["temperature"])
 
     # Prepare messages for the API
     system_message = cast(
