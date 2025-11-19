@@ -1535,6 +1535,10 @@ class CustomRagAnswersGenerator:
         self.summary_generator = OpenAISummaryGenerator(self.api_key)
 
     def get_mineures_faits_answers(self, answers_block):
+        """
+        Returns the list of answers from the fait section,
+        using all the alternatives from the keys
+        """
         ALTERNATIVES_MINEURES_KEY = [
             "Mineure-Faits",
             "Faits",
@@ -1547,6 +1551,10 @@ class CustomRagAnswersGenerator:
         return []
 
     def get_mineure_subsommation_ans(self, answers_block):
+        """
+        Returns the list of answers from the Subsommation section,
+        using all the alternatives from the keys
+        """
         ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS = [
             "Mineure-Subsommation",
             "Subsommation",
@@ -1565,6 +1573,10 @@ class CustomRagAnswersGenerator:
         return []
 
     def get_conclusion_ans(self, answers_block):
+        """
+        Returns the list of answers from the Conclusion section,
+        using all the alternatives from the keys
+        """
         ALTERNATIVES_CONCLUSION_KEYS = [
             "Conclusion",
             "Décision finale",
@@ -1580,9 +1592,15 @@ class CustomRagAnswersGenerator:
         return []
 
     def count_valid_rags(self, documents_rags):
+        """
+        Count valid rag answers to display.
+        """
         counter = 0
         for rag in documents_rags:
-            answers_block = json.loads(rag.answer)
+            try:
+                answers_block = json.loads(rag.answer)
+            except:
+                continue
             if (
                 self.get_mineures_faits_answers(answers_block)
                 or self.get_mineure_subsommation_ans(answers_block)

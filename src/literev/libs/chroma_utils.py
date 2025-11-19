@@ -42,26 +42,9 @@ PROMPTS = [
     },
 ]
 
-SYLLOGISM_QA_TEMPLATE = """
-You are a Swiss legal reasoning assistant. Use the syllogistic structure of Swiss judgments to answer.
 
-When answering:
-- Always reply ONLY as a valid JSON object.
-- Answer the following query strictly as a JSON object matching the Python type dict[str, list[str]]. The keys should be strings, and their values lists of strings.
-- Use these JSON keys as applicable: "Faits", "Subsommation", "Conclusion".
-- If about facts → use Mineure-Faits.
-- If about application → use Mineure-Subsommation.
-- If about decision → use Conclusion.
-- Explain reasoning explicitly and cite the sections you used.
-- Do NOT invent facts or legal rules not present.
+# Keeping ROUTING_HINTS to future implementation
 
-Question: {question}
-
-Context:
-{context}
-
-Answer (respond ONLY as valid JSON with the above keys):
-"""
 ROUTING_HINTS = {
     "majeure": [
         "règle",
@@ -145,7 +128,6 @@ def ask_to_openai(question: str, context: str) -> str:
     user = f"Question: {question}\n\nContext:\n{context}"
     chat = openai_client.chat.completions.create(
         model=CHAT_MODEL,
-        response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},
