@@ -35,12 +35,14 @@ CHAT_MODEL = "gpt-4.1-mini"
 CHROMA_DIR = CACHE_DIR / "chroma_db"
 
 ENGINE = "openai"
-EMBED_BATCH = 80  # number of texts per embedding request
+EMBED_BATCH = 128  # number of texts per embedding request
 UPSERT_BATCH = 200  # number of docs per upsert to Chroma
 
 
 openai_client = OpenAI(api_key=OPENAI_API_KEY)
-chroma = PersistentClient(path=CHROMA_DIR)
+chroma = PersistentClient(
+    path=CHROMA_DIR,
+)
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
