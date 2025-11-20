@@ -35,7 +35,7 @@ CHAT_MODEL = "gpt-4.1-mini"
 CHROMA_DIR = CACHE_DIR / "chroma_db"
 
 ENGINE = "openai"
-EMBED_BATCH = 128  # number of texts per embedding request
+EMBED_BATCH = 80  # number of texts per embedding request
 UPSERT_BATCH = 200  # number of docs per upsert to Chroma
 
 
