@@ -1612,7 +1612,57 @@ class CustomRagAnswersGenerator:
             ):
                 counter += 1
         return counter
+    def get_prompt_summary(question:str, subsommation_dict: dict[str|int, str]):
+        text = ""
+        for doc_id, resp in subsommation_dict.items():
+            text += f"[{doc_id}]:\n{resp}\n\n"
 
+        return (
+            f"Question: {question}\n\n"
+            f"Réponses des experts:\n{text}\n---\n\n"
+            "En t'appuyant UNIQUEMENT sur ces réponses, génère un objet JSON strictement respecté ayant la structure suivante :\n\n"
+            "{\n"
+            '  "summary": "Résumé synthétique en un paragraphe répondant à la question. Pas d\'exemple.",\n'
+            '  "key_elements": [ \n'
+            "     {\n"
+            '       "element": "Nom de l\'élément clé",\n'
+            '       "description": "Description de l\'élément en relation avec la question",\n'
+            '       "references": [1,3,5]    // Liste des numéros de documents\n'
+            "     }, ...\n"
+            "   ],\n"
+            '  "law_articles": [\n'
+            "     {\n"
+            '       "article": "Numéro ou titre d\'article",\n'
+            '       "content": "Contenu pertinent résumé ou extrait",\n'
+            '       "references": [2,4]    // Liste des numéros de documents\n'
+            "     }, ...\n"
+            "   ]\n"
+            "}\n"
+            "Donne seulement l'objet JSON, sans aucun texte autour.\n"
+        )
+    
+    def create_table_summary(question: str, subsommation_dict: list[str]):
+        try:
+            resp = client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "Expert juridique specialise en synthese jurisprudentielle.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.1,
+                max_tokens=1200,
+            )
+            summary = resp.choices[0].message.content.strip()
+            print("[OK] Summary generated")
+        except Exception as e:
+            print(f"[ERROR] {e}")
+            summary = "[ERROR]"    
+    
+        return summary
+    
     def get_and_save_answers_from_documents(self, max_doc_ans=None):
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
@@ -1705,61 +1755,63 @@ class CustomRagAnswersGenerator:
             documents_rags
         )
 
-        summary_dict = self.summary_generator.get_summary(
-            self.project_rag.query, subsommation_list, create_considerations
-        )
+        summary, table_summary, table_majeurs = self.create_table_summary(self.project.query, subsommation_dict)
 
-        regle_droit = get_majeures_summary(
-            self.project_rag.query, majeure_list
-        )
+        # summary_dict = self.summary_generator.get_summary(
+        #     self.project_rag.query, subsommation_list, create_considerations
+        # )
 
-        summary_dict["regle_droit"] = regle_droit
+        # regle_droit = get_majeures_summary(
+        #     self.project_rag.query, majeure_list
+        # )
 
-        self.project_rag.summary_answer = json.dumps(summary_dict)
-        self.project_rag.save()
+        # summary_dict["regle_droit"] = regle_droit
 
-        self.project_rag.status = "generating_statistics"
-        self.project_rag.save()
-        if self.question_type == "closed":
-            stats = self.stats_generator.generate_closed_answer_statistics(
-                self.project_rag.query, subsommation_list
-            )
-            ProjectRAGStats.objects.create(
-                project_rag=self.project_rag,
-                classification_stats=stats,
-                user=self.project_rag.project.user,
-            )
-        else:
-            stats = self.stats_generator.generate_open_answer_statistics_fait(
-                query=self.project_rag.query,
-                subsommation_dict=subsommation_dict,
-                considerations=summary_dict["considerations"],
-            )
+        # self.project_rag.summary_answer = json.dumps(summary_dict)
+        # self.project_rag.save()
 
-            # TODO: Check what happens when stats are empty
-            ProjectRAGStats.objects.create(
-                project_rag=self.project_rag,
-                classification_stats=stats,
-                user=self.project_rag.project.user,
-            )
-            logger.debug(f"Open-ended statistics generated: {stats}")
+        # self.project_rag.status = "generating_statistics"
+        # self.project_rag.save()
+        # if self.question_type == "closed":
+        #     stats = self.stats_generator.generate_closed_answer_statistics(
+        #         self.project_rag.query, subsommation_list
+        #     )
+        #     ProjectRAGStats.objects.create(
+        #         project_rag=self.project_rag,
+        #         classification_stats=stats,
+        #         user=self.project_rag.project.user,
+        #     )
+        # else:
+        #     stats = self.stats_generator.generate_open_answer_statistics_fait(
+        #         query=self.project_rag.query,
+        #         subsommation_dict=subsommation_dict,
+        #         considerations=summary_dict["considerations"],
+        #     )
 
-            self.project_rag.status = "tagging_considerations"
-            self.project_rag.save()
+        #     # TODO: Check what happens when stats are empty
+        #     ProjectRAGStats.objects.create(
+        #         project_rag=self.project_rag,
+        #         classification_stats=stats,
+        #         user=self.project_rag.project.user,
+        #     )
+        #     logger.debug(f"Open-ended statistics generated: {stats}")
 
-            tagged_considerations = (
-                self.stats_generator.tag_answers_considerations_v2(
-                    considerations=summary_dict["considerations"],
-                    procedure_type_dict=procedure_type_dict,
-                    classification_stats=stats,
-                )
-            )
+        #     self.project_rag.status = "tagging_considerations"
+        #     self.project_rag.save()
 
-            # TODO: Check what happens when tagged_considerations are empty
-            summary_dict["considerations"] = tagged_considerations
-            self.project_rag.summary_answer = json.dumps(summary_dict)
-            self.project_rag.save()
-            logger.debug("Completed tagging considerations.")
+        #     tagged_considerations = (
+        #         self.stats_generator.tag_answers_considerations_v2(
+        #             considerations=summary_dict["considerations"],
+        #             procedure_type_dict=procedure_type_dict,
+        #             classification_stats=stats,
+        #         )
+        #     )
+
+        #     # TODO: Check what happens when tagged_considerations are empty
+        #     summary_dict["considerations"] = tagged_considerations
+        #     self.project_rag.summary_answer = json.dumps(summary_dict)
+        #     self.project_rag.save()
+        #     logger.debug("Completed tagging considerations.")
 
         self.project_rag.status = "completed"
         self.project_rag.save()
