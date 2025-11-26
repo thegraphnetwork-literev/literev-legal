@@ -152,6 +152,26 @@
                   </div>
                 </div>
               {% endif %}
+              {% if key_elements %}
+                <div class="container mb-4 px-4">
+                  <div class="alert alert-info">
+                    <p id="general-regle">
+                      {{ key_elements }}
+                    </p>
+                  </div>
+                </div>
+              {% endif %}
+              {% if law_articles %}
+                <div class="container mb-4 px-4">
+                  <div class="alert alert-info">
+                    <p id="general-regle">
+                      {{ law_articles }}
+                    </p>
+                  </div>
+                </div>
+              {% endif %}
+
+
             </div>
             {% if show_closed_stats %}
 

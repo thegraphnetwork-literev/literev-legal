@@ -69,6 +69,8 @@ from literev.models import (
     ProjectRAGStats,
 )
 
+MODEL_CHAT = "gpt-4.1-mini"
+
 logging.basicConfig(level=settings.LOGGING_LEVEL)
 logger = logging.getLogger(__name__)
 
@@ -1612,7 +1614,8 @@ class CustomRagAnswersGenerator:
             ):
                 counter += 1
         return counter
-    def get_prompt_summary(question:str, subsommation_dict: dict[str|int, str]):
+    
+    def get_prompt_summary(self, question:str, subsommation_dict: dict[str|int, str]):
         text = ""
         for doc_id, resp in subsommation_dict.items():
             text += f"[{doc_id}]:\n{resp}\n\n"
@@ -1641,10 +1644,13 @@ class CustomRagAnswersGenerator:
             "Donne seulement l'objet JSON, sans aucun texte autour.\n"
         )
     
-    def create_table_summary(question: str, subsommation_dict: list[str]):
+    def create_table_summary(self, question: str, subsommation_dict: list[str]):
+
+        prompt = self.get_prompt_summary(question, subsommation_dict)
+        
         try:
-            resp = client.chat.completions.create(
-                model=model_name,
+            resp = openai_client.chat.completions.create(
+                model=MODEL_CHAT,
                 messages=[
                     {
                         "role": "system",
@@ -1652,13 +1658,16 @@ class CustomRagAnswersGenerator:
                     },
                     {"role": "user", "content": prompt},
                 ],
+                response_format={"type": "json_object"},
                 temperature=0.1,
                 max_tokens=1200,
             )
             summary = resp.choices[0].message.content.strip()
-            print("[OK] Summary generated")
+            logging.info("[OK] Summary generated")
+
         except Exception as e:
-            print(f"[ERROR] {e}")
+            
+            logging.info(f"[ERROR] {e}")
             summary = "[ERROR]"    
     
         return summary
@@ -1735,11 +1744,11 @@ class CustomRagAnswersGenerator:
 
         for doc_rag in documents_rags:
             answer_block = json.loads(doc_rag.answer)
-            fait_list.extend(self.get_mineures_faits_answers(answer_block))
+            #fait_list.extend(self.get_mineures_faits_answers(answer_block))
             subsomption_doc_ans = self.get_mineure_subsommation_ans(
                 answer_block
             )
-            subsommation_list.extend(subsomption_doc_ans)
+            #subsommation_list.extend(subsomption_doc_ans)
             subsommation_dict[doc_rag.document.id] = "\n".join(
                 subsomption_doc_ans
             )
@@ -1755,20 +1764,23 @@ class CustomRagAnswersGenerator:
             documents_rags
         )
 
-        summary, table_summary, table_majeurs = self.create_table_summary(self.project.query, subsommation_dict)
+        summary_dict = self.create_table_summary(self.project_rag.query, subsommation_dict)
 
-        # summary_dict = self.summary_generator.get_summary(
-        #     self.project_rag.query, subsommation_list, create_considerations
-        # )
+        summary_dict = self.summary_generator.get_summary(
+            self.project_rag.query, subsommation_list, create_considerations
+        )
 
         # regle_droit = get_majeures_summary(
         #     self.project_rag.query, majeure_list
         # )
 
         # summary_dict["regle_droit"] = regle_droit
-
-        # self.project_rag.summary_answer = json.dumps(summary_dict)
-        # self.project_rag.save()
+        print('--------------------')
+        print(summary_dict)
+        print(type(summary_dict))
+        self.project_rag.summary_answer = json.dumps(summary_dict)
+        self.project_rag.save()
+        print(summary_dict)
 
         # self.project_rag.status = "generating_statistics"
         # self.project_rag.save()
