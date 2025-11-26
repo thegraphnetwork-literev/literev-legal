@@ -740,19 +740,14 @@ def rag(
                 if project_rag.summary_answer
                 else {}
             )
-            print('----------------------')
-            print(type(answer_block))
-            print(answer_block)
 
             regle_droit = answer_block.get("regle_droit", "")
 
             if "key_elements" in answer_block:
                 key_elements = answer_block["key_elements"]
-            
+
             if "law_articles" in answer_block:
-                law_articles = answer_block["article_law"]
-
-
+                law_articles = answer_block["law_articles"]
 
         stats = getattr(project_rag, "stats", None)
 
@@ -841,7 +836,6 @@ def rag(
         "number_documents": len(documents_ids),
         "refinement_id": last_refinement.id if last_refinement else 0,
         "iteration_id": last_iteration.id if last_iteration else 0,
-        
         "natural_language_query": project.natural_language_query or "",
         "classification_total": sum(counts.values()),
         "oui_count": counts.get("oui", 0),
@@ -858,7 +852,7 @@ def rag(
         "summary_text": summary_text,
         "regle_droit": regle_droit,
         "considerations": considerations,
-        "key_elements" : key_elements,
+        "key_elements": key_elements,
         "law_articles": law_articles,
     }
 
