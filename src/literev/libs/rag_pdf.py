@@ -103,6 +103,32 @@ def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
     return wrapper
 
 
+INVALID_CHARS = ["\x00"]
+
+
+def sanitize_text_replace(s: str) -> str:
+    if not isinstance(s, str):
+        return s
+    for ch in INVALID_CHARS:
+        s = s.replace(ch, "")  # or ' ' or '\uFFFD'
+    return s
+
+
+def sanitize_replace(obj):
+    if isinstance(obj, str):
+        return sanitize_text_replace(obj)
+    if isinstance(obj, list):
+        return [sanitize_replace(x) for x in obj]
+    if isinstance(obj, dict):
+        return {
+            (
+                sanitize_text_replace(k) if isinstance(k, str) else k
+            ): sanitize_replace(v)
+            for k, v in obj.items()
+        }
+    return obj
+
+
 def compute_document_cache_key(query: str, document_id: int) -> str:
     """Compute a stable cache key per document, tied to a specific query."""
     return sha256(f"{query.strip()}::{document_id}".encode()).hexdigest()
@@ -1718,8 +1744,8 @@ class CustomRagAnswersGenerator:
             ProjectDocumentRAG.objects.create(
                 project_rag=self.project_rag,
                 document_id=doc_id,  # or document=Document.objects.get(id=doc_id)
-                citation_context=block_section,
-                answer=answer,
+                citation_context=sanitize_replace(block_section),
+                answer=sanitize_replace(answer),
             )
         # Implement answers for missing
 
