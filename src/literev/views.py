@@ -743,11 +743,9 @@ def rag(
 
             regle_droit = answer_block.get("regle_droit", "")
 
-            if "key_elements" in answer_block:
-                key_elements = answer_block["key_elements"]
+            key_elements = answer_block.get("key_elements", "")
 
-            if "law_articles" in answer_block:
-                law_articles = answer_block["law_articles"]
+            law_articles = answer_block.get("law_articles", "")
 
         stats = getattr(project_rag, "stats", None)
 
