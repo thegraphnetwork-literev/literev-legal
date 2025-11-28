@@ -1709,7 +1709,7 @@ class CustomRagAnswersGenerator:
                 ],
                 response_format={"type": "json_object"},
                 temperature=0.1,
-                max_tokens=2400,
+                max_completion_tokens=2400,
             )
             summary = resp.choices[0].message.content.strip()
             logging.info("[OK] Summary generated")
