@@ -1800,8 +1800,6 @@ class CustomRagAnswersGenerator:
         summary_dict_str = self.create_table_summary(
             self.project_rag.query, subsommation_dict, majueres_dict
         )
-        print(summary_dict_str)
-        print(type(summary_dict_str))
 
         self.project_rag.summary_answer = summary_dict_str
         self.project_rag.save()
