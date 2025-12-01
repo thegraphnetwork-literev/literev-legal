@@ -1641,6 +1641,25 @@ class CustomRagAnswersGenerator:
                 counter += 1
         return counter
 
+    def valid_rags(self, documents_rags):
+        """
+        Return valid document rags
+        """
+        valid_rags = []
+        for rag in documents_rags:
+            try:
+                answers_block = json.loads(rag.answer)
+            except:
+                continue
+            if (
+                self.get_mineures_faits_answers(answers_block)
+                or self.get_mineure_subsommation_ans(answers_block)
+                or self.get_conclusion_ans(answers_block)
+            ):
+                valid_rags.append(rag)
+
+        return valid_rags
+
     def get_prompt_summary(
         self,
         question: str,
@@ -1710,7 +1729,6 @@ class CustomRagAnswersGenerator:
                 ],
                 response_format={"type": "json_object"},
                 temperature=0.1,
-                max_completion_tokens=2400,
             )
             summary = resp.choices[0].message.content.strip()
             logging.info("[OK] Summary generated")
@@ -1791,7 +1809,7 @@ class CustomRagAnswersGenerator:
         subsommation_dict = {}
         majueres_dict = {}
 
-        for doc_rag in documents_rags:
+        for doc_rag in self.valid_rags(documents_rags):
             answer_block = json.loads(doc_rag.answer)
             subsomption_doc_ans = self.get_mineure_subsommation_ans(
                 answer_block
