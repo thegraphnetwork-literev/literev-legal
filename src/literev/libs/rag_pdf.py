@@ -1606,7 +1606,7 @@ class CustomRagAnswersGenerator:
                 elif isinstance(fait, dict):
                     return [value for value in fait.values()]
                 else:
-                    [fait]
+                    return [fait]
         return []
 
     def get_mineure_subsommation_ans(self, answers_block):
@@ -1629,7 +1629,7 @@ class CustomRagAnswersGenerator:
                 elif isinstance(subsomption, dict):
                     return [value for value in subsomption.values()]
                 else:
-                    [subsomption]
+                    return [subsomption]
         return []
 
     def get_conclusion_ans(self, answers_block):
