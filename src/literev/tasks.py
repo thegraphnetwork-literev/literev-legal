@@ -272,7 +272,7 @@ def get_nl_rag_ans(self, project_id: int) -> None:
 
     docs_ids = [doc.id for doc in top_docs]
     max_doc_ans = min(10, number_documents)
-    print("getting nl ans")
+
     if (
         "chambre_penale" in project.selected_indices
         or "chambre_civile" in project.selected_indices
