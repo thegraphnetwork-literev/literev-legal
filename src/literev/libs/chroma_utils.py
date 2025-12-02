@@ -154,7 +154,7 @@ def llm_answer(question: str, blocks: dict[str, list[str]]) -> str:
 
     # getting the ans
     prompt = PROMPTS[0]
-    max_tokens = cast(int, prompt["max_tokens"])
+    # max_tokens = cast(int, prompt["max_tokens"]) # Commenting this line to avoid having trunkated answers
     temperature = cast(float, prompt["temperature"])
 
     # Prepare messages for the API
@@ -172,7 +172,7 @@ def llm_answer(question: str, blocks: dict[str, list[str]]) -> str:
         model=CHAT_MODEL,
         messages=[system_message, user_message],
         response_format={"type": "json_object"},
-        max_completion_tokens=max_tokens,
+        # max_completion_tokens=max_tokens, # Commenting this line to avoid having trunkated answers
         temperature=temperature,
     )
 
