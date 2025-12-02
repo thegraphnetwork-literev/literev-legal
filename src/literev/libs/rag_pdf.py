@@ -1532,9 +1532,9 @@ def get_answer_document_worker(
         logging.info(f"No ans chroma: {e}")
 
         answer = """{
-            "Mineure-Faits": ["N/A"],
-            "Mineure-Subsommation": ["N/A"],
-            "Conclusion": ["N/A"],
+            "Examen des faits": [],
+            "Analyse juridique (subsomption)": [],
+            "Décision finale": []
             }"""
         block_section = {
             "Majeure": [],
@@ -1826,8 +1826,18 @@ class CustomRagAnswersGenerator:
             self.project_rag.query, subsommation_dict, majueres_dict
         )
 
-        self.project_rag.summary_answer = summary_dict_str
-        self.project_rag.save()
+        try:
+            _ = json.loads(summary_dict_str)
+            self.project_rag.summary_answer = summary_dict_str
+            self.project_rag.save()
+        except:
+            empty_summary = {
+                "summary": "Error getting answer from openai",
+                "key_elements": [],
+                "law_articles": [],
+            }
+            self.project_rag.summary_answer = json.dumps(empty_summary)
+            self.project_rag.save()
 
         self.project_rag.status = "completed"
         self.project_rag.save()

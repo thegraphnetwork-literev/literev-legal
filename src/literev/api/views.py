@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
-from django.db.models.functions import Lower, Trim
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rago.generation import OpenAIGen
@@ -190,24 +189,25 @@ class ProjectRAGbyProjectIdAPIView(APIView):
                 "You do not have permission to access this project."
             )
 
-        normalized_query = normalize_query(query)
-        matching_rags = (
-            ProjectRAG.objects.filter(project=project)
-            .annotate(normalized_query_db=Lower(Trim("query")))
-            .filter(normalized_query_db=normalized_query)
-        )
+        # Disabled to avoid cache results
+        # normalized_query = normalize_query(query)
+        # matching_rags = (
+        #     ProjectRAG.objects.filter(project=project)
+        #     .annotate(normalized_query_db=Lower(Trim("query")))
+        #     .filter(normalized_query_db=normalized_query)
+        # )
 
-        doc_id_set = set(document_ids)
-        for rag in matching_rags:
-            existing_doc_ids = set(
-                ProjectDocumentRAG.objects.filter(project_rag=rag).values_list(
-                    "document_id", flat=True
-                )
-            )
-            if doc_id_set == existing_doc_ids:
-                # Reuse existing RAG
-                serializer = ProjectRAGSerializer(rag)
-                return Response(serializer.data, status=status.HTTP_200_OK)
+        # doc_id_set = set(document_ids)
+        # for rag in matching_rags:
+        #     existing_doc_ids = set(
+        #         ProjectDocumentRAG.objects.filter(project_rag=rag).values_list(
+        #             "document_id", flat=True
+        #         )
+        #     )
+        #     if doc_id_set == existing_doc_ids:
+        #         # Reuse existing RAG
+        #         serializer = ProjectRAGSerializer(rag)
+        #         return Response(serializer.data, status=status.HTTP_200_OK)
 
         project_rag = ProjectRAG.objects.create(
             query=query.strip(),
