@@ -65,8 +65,8 @@ class ConvertToBooleanQueryAPIView(APIView):
         - Focus on semantic meaning, not literal word-for-word translation.
         - Always include all key legal concepts, relevant synonyms, and common legal formulations found in Swiss jurisprudence.
         - Never include more than 3 - 5 core concepts or main legal terms, or the search will return zero documents.
-        - For multi-word expressions, use double quotes (e.g., "vice du consentement").
-        - Never use double quotes for single-word terms.
+        - For any expression containing a space or an apostrophe (e.g., "demandeur d'asile", "droit d'auteur", "vice du consentement"), use double quotes.
+        - Never use double quotes for single-word terms (i.e., those with no space or apostrophe).
         - Boolean operators must be UPPER CASE: AND, OR, NOT.
 
         **Query construction:**
