@@ -115,6 +115,27 @@ def sanitize_text_replace(s: str) -> str:
     return s
 
 
+def flatten_and_sanitize(answer):
+    answer = sanitize_replace(answer)
+    json_value = json.loads(answer)
+    flatten = flatten_json_values(json_value)
+
+    return json.dumps(flatten)
+
+
+def flatten_json_values(d):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            # Join inner dict as lines of key: value
+            d[k] = "\n".join(f"{ik}: {iv}" for ik, iv in v.items())
+        elif isinstance(v, list):
+            # Join list as a single string (comma or bullet points)
+            d[k] = "\n".join(str(item) for item in v)
+        else:
+            d[k] = str(v)
+    return d
+
+
 def sanitize_replace(obj):
     if isinstance(obj, str):
         return sanitize_text_replace(obj)
@@ -1528,8 +1549,9 @@ def get_answer_document_worker(
             record_key, question, embedded_question, collection
         )
         answer = llm_answer(question, block_section)
+        _ = json.loads(answer)
     except Exception as e:
-        logging.info(f"No ans chroma: {e}")
+        logging.info(f"Error during generating answer: {e}")
 
         answer = """{
             "Examen des faits": [],
@@ -1579,7 +1601,12 @@ class CustomRagAnswersGenerator:
         for key in ALTERNATIVES_MINEURES_KEY:
             if key in answers_block:
                 fait = answers_block[key]
-                return fait if isinstance(fait, list) else [fait]
+                if isinstance(fait, list):
+                    return fait
+                elif isinstance(fait, dict):
+                    return [value for value in fait.values()]
+                else:
+                    [fait]
         return []
 
     def get_mineure_subsommation_ans(self, answers_block):
@@ -1597,11 +1624,12 @@ class CustomRagAnswersGenerator:
         for key in ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS:
             if key in answers_block:
                 subsomption = answers_block[key]
-                return (
-                    subsomption
-                    if isinstance(subsomption, list)
-                    else [subsomption]
-                )
+                if isinstance(subsomption, list):
+                    return subsomption
+                elif isinstance(subsomption, dict):
+                    return [value for value in subsomption.values()]
+                else:
+                    [subsomption]
         return []
 
     def get_conclusion_ans(self, answers_block):
@@ -1785,7 +1813,7 @@ class CustomRagAnswersGenerator:
                 project_rag=self.project_rag,
                 document_id=doc_id,  # or document=Document.objects.get(id=doc_id)
                 citation_context=sanitize_replace(block_section),
-                answer=sanitize_replace(answer),
+                answer=flatten_and_sanitize(answer),
             )
             # Update de counter safely
             ProjectRAG.objects.filter(pk=self.project_rag.pk).update(

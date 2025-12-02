@@ -35,8 +35,23 @@ PROMPTS = [
         "name": "A_strict_context",
         "system": STRICT_GUARD,
         "user_template": """
-        Question: {question}\n\nContexte: {context}\n\nInstruction: Répond à la question ci-dessus en te basant sur le contexte fourni. Structure ta réponse en un objet JSON contenant strictement les trois sections suivantes : "Examen des faits", "Analyse juridique (subsomption)".
-        et "Décision finale" : résumé de la conclusion.""",
+        Question: {question}
+
+        Contexte: {context}
+
+        **Instruction** : Réponds à la question ci-dessus en te basant uniquement sur le contexte fourni.
+
+        Structure ta réponse **strictement** en un objet JSON où chaque clé ("Examen des faits", "Analyse juridique (subsomption)", "Décision finale") a pour valeur une unique chaîne de caractères résumant la section concernée. N'utilise ni listes, ni dictionnaires imbriqués. Si tu veux séparer des éléments, utilise des points, des puces, ou des retours à la ligne dans la chaîne, mais jamais d'autres structures.
+
+        Exemple attendu :
+        {{
+            "Examen des faits": "Résumé des faits ici, sous forme de texte.",
+            "Analyse juridique (subsomption)": "Résumé de l'analyse ici, sous forme de texte.",
+            "Décision finale": "Résumé de la décision finale ici, sous forme de texte."
+        }}
+
+        Retourne uniquement ce JSON, sans ajout d'explications ni de texte supplémentaire.
+        """,
         "max_tokens": 2400,
         "temperature": 0.1,
     },
