@@ -55,6 +55,10 @@ def custom_log(message):
 
 
 def prepare_docs_from_item(document, decision_type):
+    """
+    Prepares document for do the embeddings, prepares unique id, metadata containing:
+    decition_type, record_key, section, position, and raw sentence
+    """
     docs: list[str] = []
     embedded_ids: list[str | int] = []
     metas: list[dict[str, Any]] = []
@@ -86,6 +90,9 @@ def prepare_docs_from_item(document, decision_type):
 def existing_ids_in_collection(
     collection, candidate_ids: list[str]
 ) -> set[str]:
+    """
+    Check if ids are already present in the chroma db, return the found.
+    """
     found: set[str] = set()
     BATCH = 1000
     for i in range(0, len(candidate_ids), BATCH):
@@ -142,6 +149,9 @@ def embed_texts_parallel(
 
 
 def upsert_document_chunks(document_path, collection, max_workers):
+    """
+    Saves the embedded version of document (from document_path) into chroma db.
+    """
     with open(document_path, "r", encoding="utf-8") as f:
         document = json.load(f)
 
@@ -191,7 +201,7 @@ def upsert_document_chunks(document_path, collection, max_workers):
 
 
 class Command(BaseCommand):
-    help = "Load mineurs chunks to embedd into chromadb"
+    help = "Loads document to embedd into chromadb, The json document should exist and the chamber name should be present in theirs path names"
 
     def add_arguments(self, parser):
         parser.add_argument(

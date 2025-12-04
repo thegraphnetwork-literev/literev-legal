@@ -37,6 +37,10 @@ def custom_log(message):
 
 
 def extract_mineur_majeur(document: str, index_name: str):
+    """
+    Extracts Majeures, Mineure-Fait, Mineure-subsommation and conclusion section from a raw document
+    (received from Elastic Search) and saves it as json file with its record_key (equivalent to cle fiches)
+    """
     record_key = getattr(document, "record_key", "")
     document_text = getattr(document, "document_text", "")
     decision_type = getattr(document, "decision_type", "")
@@ -97,7 +101,7 @@ def extract_mineur_majeur(document: str, index_name: str):
 
 
 class Command(BaseCommand):
-    help = "Extract mineur and majeur from documents"
+    help = "Extract mineur and majeur from documents and saves it into a json file"
 
     def add_arguments(self, parser):
         parser.add_argument(

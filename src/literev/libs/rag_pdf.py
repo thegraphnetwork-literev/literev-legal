@@ -108,6 +108,9 @@ INVALID_CHARS = ["\x00"]
 
 
 def sanitize_text_replace(s: str) -> str:
+    """
+    Remove null chars from a string
+    """
     if not isinstance(s, str):
         return s
     for ch in INVALID_CHARS:
@@ -116,6 +119,10 @@ def sanitize_text_replace(s: str) -> str:
 
 
 def flatten_and_sanitize(answer):
+    """
+    flatten answer in other word transform list and dicts to its equivalent in string
+    and every string is sanitized(removes null chars in the text)
+    """
     answer = sanitize_replace(answer)
     json_value = json.loads(answer)
     flatten = flatten_json_values(json_value)
@@ -124,6 +131,9 @@ def flatten_and_sanitize(answer):
 
 
 def flatten_json_values(d):
+    """
+    Flatten values from a dictionary
+    """
     for k, v in d.items():
         if isinstance(v, dict):
             # Join inner dict as lines of key: value
@@ -137,6 +147,9 @@ def flatten_json_values(d):
 
 
 def sanitize_replace(obj):
+    """
+    Sanitizes string from objects.
+    """
     if isinstance(obj, str):
         return sanitize_text_replace(obj)
     if isinstance(obj, list):
@@ -1694,6 +1707,10 @@ class CustomRagAnswersGenerator:
         subsommation_dict: dict[str | int, str],
         majeures_dict: dict[str | int, str],
     ):
+        """
+        Returns a prompt with create a summary from subsommation sections answers and create a table
+        with key_element from the cases and key article law from majueres sections.
+        """
         text = ""
         majeures_text = ""
         for doc_id, resp in subsommation_dict.items():
@@ -1741,6 +1758,9 @@ class CustomRagAnswersGenerator:
         subsommation_dict: dict[str | int, str],
         majeures_dict: dict[str | int, str],
     ) -> str:
+        """
+        Returns a json formatted string with a summary from the cases and a tables summarize key elements and key articles law.
+        """
         prompt = self.get_prompt_summary(
             question, subsommation_dict, majeures_dict
         )
@@ -1768,6 +1788,10 @@ class CustomRagAnswersGenerator:
         return summary
 
     def get_and_save_answers_from_documents(self, max_doc_ans=None):
+        """
+        Saves in the Database answers from openai (given a question or query), first get answers from documents and after that
+        get a summary from all subsommation section answers and summary tables showing key elements and key articles law.
+        """
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
         question = self.project_rag.query
