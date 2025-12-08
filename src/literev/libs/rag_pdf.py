@@ -109,7 +109,7 @@ INVALID_CHARS = ["\x00"]
 
 def sanitize_text_replace(s: str) -> str:
     """
-    Remove null chars from a string
+    Remove null chars from a string.
     """
     if not isinstance(s, str):
         return s
@@ -120,8 +120,8 @@ def sanitize_text_replace(s: str) -> str:
 
 def flatten_and_sanitize(answer):
     """
-    flatten answer in other word transform list and dicts to its equivalent in string
-    and every string is sanitized(removes null chars in the text)
+    Transform list and dicts to its equivalent string.
+    Every string is sanitized(removes null chars in the text).
     """
     answer = sanitize_replace(answer)
     json_value = json.loads(answer)
@@ -148,7 +148,7 @@ def flatten_json_values(d):
 
 def sanitize_replace(obj):
     """
-    Sanitizes string from objects.
+    Sanitize string from object.
     """
     if isinstance(obj, str):
         return sanitize_text_replace(obj)
@@ -1603,8 +1603,7 @@ class CustomRagAnswersGenerator:
 
     def get_mineures_faits_answers(self, answers_block):
         """
-        Returns the list of answers from the fait section,
-        using all the alternatives from the keys
+        Return the list of answers from the fait section.
         """
         ALTERNATIVES_MINEURES_KEY = [
             "Mineure-Faits",
@@ -1624,8 +1623,7 @@ class CustomRagAnswersGenerator:
 
     def get_mineure_subsommation_ans(self, answers_block):
         """
-        Returns the list of answers from the Subsommation section,
-        using all the alternatives from the keys
+        Return the list of answers from the Subsommation section.
         """
         ALTERNATIVES_MINEURES_SUBSOMPTION_KEYS = [
             "Mineure-Subsommation",
@@ -1647,8 +1645,7 @@ class CustomRagAnswersGenerator:
 
     def get_conclusion_ans(self, answers_block):
         """
-        Returns the list of answers from the Conclusion section,
-        using all the alternatives from the keys
+        Return the list of answers from the Conclusion section.
         """
         ALTERNATIVES_CONCLUSION_KEYS = [
             "Conclusion",
@@ -1684,7 +1681,7 @@ class CustomRagAnswersGenerator:
 
     def valid_rags(self, documents_rags):
         """
-        Return valid document rags
+        Return valid document rags.
         """
         valid_rags = []
         for rag in documents_rags:
@@ -1708,8 +1705,10 @@ class CustomRagAnswersGenerator:
         majeures_dict: dict[str | int, str],
     ):
         """
-        Returns a prompt with create a summary from subsommation sections answers and create a table
-        with key_element from the cases and key article law from majueres sections.
+        Return a prompt to create general summary and summary tables.
+        Create a general summary from subsommation sections answers,
+        create a table with key_elements from the cases and another table with
+        key article law from majueres sections.
         """
         text = ""
         majeures_text = ""
@@ -1759,7 +1758,7 @@ class CustomRagAnswersGenerator:
         majeures_dict: dict[str | int, str],
     ) -> str:
         """
-        Returns a json formatted string with a summary from the cases and a tables summarize key elements and key articles law.
+        Return a json formatted string with a general summary and summary table.
         """
         prompt = self.get_prompt_summary(
             question, subsommation_dict, majeures_dict
@@ -1789,8 +1788,10 @@ class CustomRagAnswersGenerator:
 
     def get_and_save_answers_from_documents(self, max_doc_ans=None):
         """
-        Saves in the Database answers from openai (given a question or query), first get answers from documents and after that
-        get a summary from all subsommation section answers and summary tables showing key elements and key articles law.
+        Save answers from openai in database.
+        Get answers from documents given a query,
+        Get a summary from all subsommation section answers
+        and summary tables showing key elements and key articles law.
         """
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
