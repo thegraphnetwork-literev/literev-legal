@@ -132,7 +132,7 @@ def flatten_and_sanitize(answer):
 
 def flatten_json_values(d):
     """
-    Flatten values from a dictionary
+    Flatten values from a dictionary.
     """
     for k, v in d.items():
         if isinstance(v, dict):

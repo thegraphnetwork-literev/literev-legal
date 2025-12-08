@@ -102,7 +102,7 @@ def extract_mineur_majeur(document: str, index_name: str):
 
 
 class Command(BaseCommand):
-    help = "Extract mineur and majeur from documents and saves it into a json file"
+    help = "Extract mineur and majeur from documents and saves it into a json file."
 
     def add_arguments(self, parser):
         parser.add_argument(
