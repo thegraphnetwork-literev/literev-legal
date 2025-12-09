@@ -645,7 +645,7 @@ def contentdocumenthl(
     highlight_sents += document_rag.citation_context.get(
         "Mineure-Subsommation", []
     )
-    raw_document_text = document_rag.document.raw_document_text
+    raw_document_text = cast(str, document_rag.document.raw_document_text)
 
     if highlight_sents:
         html_text = highlight_sentences_fuzzy(
