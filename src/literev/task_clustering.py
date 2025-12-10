@@ -201,7 +201,9 @@ def back_clustering_documents(self, project_id: int):
                 logging.info(
                     f"An error ocurred when creating cluster summary: {e}"
                 )
-                topic_summary_text = "Error during creating cluster summary"
+                topic_summary_text = (
+                    f"Error during creating cluster summary: {e}"
+                )
         else:
             topic_summary_text = (
                 nlp_topic_description(cluster) if cluster_num != -1 else ""

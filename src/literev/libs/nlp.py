@@ -463,7 +463,7 @@ PROMPT_CLUSTER_SUMMARY = """
             2. Justifie brièvement la réponse en explicitant l'information pertinente trouvée (exemples, contexte).
 
         DOCUMENTS (DÉCISIONS DU POUVOIR JUDICIAIRE DE GENÈVE) :
-        {cluster_documents}
+        {context}
 
         RÉSUMÉ (STRICTEMENT BASÉ SUR LES DOCUMENTS) :
         """
@@ -474,7 +474,6 @@ def get_best_chunk_documents(collection, embedded_query, record_keys):
     Return best ranked chunks sentences given embedded query.
     """
     documents = []
-
     for record_key in record_keys:
         results = collection.query(
             query_embeddings=embedded_query,
@@ -488,7 +487,7 @@ def get_best_chunk_documents(collection, embedded_query, record_keys):
             include=["documents"],
         )
         sentences = results.get("documents", [])
-        documents.append(sentences)
+        documents.append(sentences[0] if sentences else [])
 
     return documents
 
@@ -511,7 +510,6 @@ def get_cluster_summary(
 ) -> str:
     """
     Return summary for a given cluster.
-
     """
     if settings.DEBUG and not api_key:
         # returns dummy text if dev mode and there's no openai api key
@@ -538,7 +536,6 @@ def get_cluster_summary(
     )
 
     ctx = create_context(documents)
-
     resp = openai_client.chat.completions.create(
         model=GPT_MODEL,
         messages=[
@@ -556,7 +553,6 @@ def get_cluster_summary(
         temperature=0,
     )
     answer = resp.choices[0].message.content
-
     return answer if answer else ""
 
 
