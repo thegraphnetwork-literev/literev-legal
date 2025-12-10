@@ -56,6 +56,8 @@ def custom_log(message):
 
 def prepare_docs_from_item(document, decision_type):
     """
+    Prepare docs from item.
+
     Prepare document to do the embeddings.
     Prepares unique id, metadata containing:
     decition_type, record_key, section, position, and raw sentence.
@@ -92,7 +94,9 @@ def existing_ids_in_collection(
     collection, candidate_ids: list[str]
 ) -> set[str]:
     """
-    Check if ids are already present in the chroma db, return the found ids.
+    Check if ids are already present in the chroma db.
+
+    It returns the found ids.
     """
     found: set[str] = set()
     BATCH = 1000
@@ -107,6 +111,7 @@ def existing_ids_in_collection(
 def embed_batch_request(texts_batch: list[str]):
     """
     Embed one batch of texts with retries and backoff.
+
     Run inside worker threads (create client per thread).
     """
     try:
@@ -126,6 +131,8 @@ def embed_texts_parallel(
     batch_size: int = EMBED_BATCH,
 ) -> list[list[float]]:
     """
+    Embed texts in parallel.
+
     Split texts into batches, embed batches in parallel (threading backend),
     and return embeddings aligned to the input order.
     """
@@ -151,6 +158,8 @@ def embed_texts_parallel(
 
 def upsert_document_chunks(document_path, collection, max_workers):
     """
+    Upsert Cocument chunks.
+
     Save the embedded version of document (from document_path) into chroma db.
     """
     with open(document_path, "r", encoding="utf-8") as f:
