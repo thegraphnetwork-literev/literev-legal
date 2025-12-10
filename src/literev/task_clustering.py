@@ -185,17 +185,23 @@ def back_clustering_documents(self, project_id: int):
         # After the clustering is done, we generate the topic description
         new_chambres = settings.LITEREV_CHAMBER_NAMES
         if project.selected_indices[0] in new_chambres:
-            chamber_name = project.selected_indices[0]
-            question = (
-                project.natural_language_query
-                if project.natural_language_query
-                else project.query
-            )
-            topic_summary_text = (
-                get_cluster_summary(cluster, chamber_name, question)
-                if cluster_num != -1
-                else ""
-            )
+            try:
+                chamber_name = project.selected_indices[0]
+                question = (
+                    project.natural_language_query
+                    if project.natural_language_query
+                    else project.query
+                )
+                topic_summary_text = (
+                    get_cluster_summary(cluster, chamber_name, question)
+                    if cluster_num != -1
+                    else ""
+                )
+            except Exception as e:
+                logging.info(
+                    f"An error ocurred when creating cluster summary: {e}"
+                )
+                topic_summary_text = "Error during creating cluster summary"
         else:
             topic_summary_text = (
                 nlp_topic_description(cluster) if cluster_num != -1 else ""

@@ -470,6 +470,9 @@ PROMPT_CLUSTER_SUMMARY = """
 
 
 def get_best_chunk_documents(collection, embedded_query, record_keys):
+    """
+    Return best ranked chunks sentences given embedded query.
+    """
     documents = []
 
     for record_key in record_keys:
@@ -491,6 +494,9 @@ def get_best_chunk_documents(collection, embedded_query, record_keys):
 
 
 def create_context(documents):
+    """
+    Create the context from documents senteces for prompt summary.
+    """
     ctx = ""
     for idx, sents in enumerate(documents):
         sentences = "\n".join(sents)
@@ -503,6 +509,10 @@ def get_cluster_summary(
     question: str,
     api_key: str = settings.HACTAR_API_KEY,
 ) -> str:
+    """
+    Return summary for a given cluster.
+
+    """
     if settings.DEBUG and not api_key:
         # returns dummy text if dev mode and there's no openai api key
         return (
