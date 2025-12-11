@@ -31,17 +31,19 @@ logging.basicConfig(
 
 
 def custom_log(message):
+    """Write message in a file log."""
     with open(CACHE_DIR / "prepare_input_log.txt", "a") as f:
         f.write(message)
 
 
 def get_filename_input(record_key: str, index_name: str) -> str:
+    """Return a composed name."""
     return f"{record_key}__{index_name}.json"
 
 
 def save_document_input(document: str, index_name: str):
     """
-    Extract Majeures, Mineure-Fait, Mineure-subsommation and conclusion.
+    Save raw document content.
 
     Uses documents retrieved from Elastic Search and saves the results as json
     file with its record_key (equivalent to cle fiches).
@@ -156,7 +158,7 @@ class Command(BaseCommand):
                 )
 
         except Exception as e:
-            logging.error(f"Chunking failed {e}")
+            logging.error(f"Prepare input failed {e}")
 
         end_time = time.time()
 
