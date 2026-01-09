@@ -58,7 +58,7 @@ class Command(BaseCommand):
         counter_chamber = {}
 
         for document in documents:
-            chamber = getattr(document, "chambre")
+            chamber = getattr(document, "chamber")
             if chamber not in counter_chamber:
                 counter_chamber[chamber] = 0
 
