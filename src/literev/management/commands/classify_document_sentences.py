@@ -118,8 +118,8 @@ def get_splitted_documents(
         logging.error("No documents to proccess.")
         raise ValueError("No documents to process.")
 
-    with joblib.parallel_backend("loky", n_jobs=max_workers):
-        Parallel(n_jobs=max_workers)(
+    with joblib.parallel_backend("threading", n_jobs=max_workers):
+        Parallel()(
             delayed(get_splitted_document_worker)(document, index_name)
             for document in documents
         )
@@ -158,8 +158,11 @@ def _get_model_and_tokenizer():
 
 
 def classify_legal_document_worker(
-    document_path: str, index_name: str, batch_size: int = 32
+    document_path: str, index_name: str, batch_size: int, idx, total
 ):
+    if idx is not None and total is not None:
+        print(f"Processing document {idx + 1}/{total}")
+
     try:
         tokenizer, model, device = _get_model_and_tokenizer()
 
@@ -169,8 +172,6 @@ def classify_legal_document_worker(
         sentences = document_dict["raw_sentences"]
         record_key = document_dict["record_key"]
         decision_type = document_dict["decision_type"]
-
-        logging.info(len(sentences))
 
         classified_filename = get_classified_filename(
             record_key, decision_type, index_name
@@ -231,7 +232,7 @@ def classify_legal_document_worker(
             json.dump(document_results_dict, f, ensure_ascii=False, indent=2)
 
         logging.info(
-            f"classified for [Doc record_key: {record_key} {decision_type}]"
+            f"classified for [Doc record_key: {record_key} {decision_type}] sentences : {len(sentences)}"
         )
 
     except Exception as e:
@@ -263,7 +264,7 @@ class Command(BaseCommand):
             "--batch-size",
             type=int,
             required=False,
-            default=32,
+            default=64,
             help="Batch size for sentence classification.",
         )
 
@@ -295,13 +296,14 @@ class Command(BaseCommand):
                 CACHE_SPLITTED_DOCUMENTS.glob(f"*{index_name}_splitted.json")
             )
             documents_paths.sort()
+            total = len(documents_paths)
 
-            with joblib.parallel_backend("loky", n_jobs=max_workers):
-                Parallel(n_jobs=max_workers)(
+            with joblib.parallel_backend("threading", n_jobs=max_workers):
+                Parallel()(
                     delayed(classify_legal_document_worker)(
-                        document_path, index_name, batch_size
+                        document_path, index_name, batch_size, idx, total
                     )
-                    for document_path in documents_paths
+                    for idx, document_path in enumerate(documents_paths)
                 )
 
         except Exception as e:

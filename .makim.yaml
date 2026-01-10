@@ -534,7 +534,7 @@ groups:
             help: |
               Batch_size to tokenize.
             type: string
-            default: "32"
+            default: "64"
             required: false
         run: |
           sugar compose-ext start \
