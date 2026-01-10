@@ -118,8 +118,8 @@ def get_splitted_documents(
         logging.error("No documents to proccess.")
         raise ValueError("No documents to process.")
 
-    with joblib.parallel_backend("threading", n_jobs=max_workers):
-        Parallel()(
+    with joblib.parallel_backend("loky", n_jobs=max_workers):
+        Parallel(n_jobs=max_workers)(
             delayed(get_splitted_document_worker)(document, index_name)
             for document in documents
         )
@@ -292,14 +292,16 @@ class Command(BaseCommand):
         try:
             get_splitted_documents(index_name, max_workers, is_test)
 
+            logging.info("Splitting documents done")
+
             documents_paths = list(
                 CACHE_SPLITTED_DOCUMENTS.glob(f"*{index_name}_splitted.json")
             )
             documents_paths.sort()
             total = len(documents_paths)
 
-            with joblib.parallel_backend("threading", n_jobs=max_workers):
-                Parallel()(
+            with joblib.parallel_backend("loky", n_jobs=max_workers):
+                Parallel(n_jobs=max_workers)(
                     delayed(classify_legal_document_worker)(
                         document_path, index_name, batch_size, idx, total
                     )
