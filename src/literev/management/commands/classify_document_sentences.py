@@ -32,7 +32,7 @@ CACHE_SPLITTED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 CACHE_CLASSIFIED_DOCUMENTS = CACHE_DIR / "classified_documents"
 CACHE_CLASSIFIED_DOCUMENTS.mkdir(parents=True, exist_ok=True)
 
-MODEL_DIR = "merged_model"  # Specify this
+MODEL_DIR = CACHE_DIR / "merged_model"  # Specify this
 LABELS = [
     "Metadata",
     "Majeure",
