@@ -11,8 +11,6 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from joblib import Parallel, delayed
 from torch.nn.functional import softmax
-
-# from transformers import CamembertForSequenceClassification, CamembertTokenizer
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from literev.libs.collectors import ElasticSearchCollector
@@ -49,11 +47,13 @@ logging.basicConfig(
 
 
 def custom_log(message):
+    "Write message into a log classification file."
     with open(CACHE_DIR / "classification_logs.txt", "a") as f:
         f.write(message)
 
 
 def get_splitted_document_worker(document, index_name) -> None:
+    "Split and save a splitted document."
     try:
         record_key = getattr(document, "record_key", "")
         document_text = getattr(document, "document_text", "")
@@ -94,7 +94,12 @@ def get_splitted_document_worker(document, index_name) -> None:
 
 def get_splitted_documents(
     index_name: str, max_workers: int, is_test: bool = False
-):
+) -> None:
+    """
+    Split all document from a ElasticSearch given the index name.
+
+    Uses parallelization from joblib library.
+    """
     collector = ElasticSearchCollector(index_name=index_name)
     if not is_test:
         documents = collector.collect_all_documents()
@@ -134,6 +139,7 @@ torch.set_num_threads(1)
 
 
 def _get_model_and_tokenizer():
+    "Return the trained model and the tokenizer."
     global _TOKENIZER, _MODEL
     if _TOKENIZER is None:
         _TOKENIZER = AutoTokenizer.from_pretrained(MODEL_DIR, use_fast=True)
@@ -159,9 +165,14 @@ def _get_model_and_tokenizer():
 
 def classify_legal_document_worker(
     document_path: str, index_name: str, batch_size: int, idx, total
-):
+) -> None:
+    """
+    Classify a document into valid legal sections.
+
+    This function uses a trained model to classify sentences, and saves the results into the filesystem.
+    """
     if idx is not None and total is not None:
-        print(f"Processing document {idx + 1}/{total}")
+        logging.info(f"Processing document {idx + 1}/{total}")
 
     try:
         tokenizer, model, device = _get_model_and_tokenizer()
@@ -244,7 +255,7 @@ def classify_legal_document_worker(
 
 
 class Command(BaseCommand):
-    help = "Extract mineur and majeur from documents and saves it into a json file."
+    help = "Extract mineur and majeur from all documents and save it into a json file."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -264,7 +275,7 @@ class Command(BaseCommand):
             "--batch-size",
             type=int,
             required=False,
-            default=64,
+            default=128,
             help="Batch size for sentence classification.",
         )
 

@@ -57,6 +57,7 @@ PAR_CES_MOTIFS_RE = re.compile(r"(?m)^\s*(PAR\s+CES\s+MOTIFS\b.*)$")
 def get_splitted_filename(
     record_key: str, decision_code: str, index_name: str
 ) -> str:
+    "Return the name of the splitted document."
     return (
         f"{record_key}__{decision_code}__{index_name}_splitted.json".replace(
             "/", "_"
@@ -67,6 +68,7 @@ def get_splitted_filename(
 def get_classified_filename(
     record_key: str, decision_code: str, index_name: str
 ) -> str:
+    "Return the name of the classified document."
     return (
         f"{record_key}__{decision_code}__{index_name}_classified.json".replace(
             "/", "_"
@@ -75,12 +77,12 @@ def get_classified_filename(
 
 
 def _protect_dots_in_match(m: re.Match) -> str:
-    """Replace every '.' inside the matched string with DOT_SENTINEL."""
+    "Replace every '.' inside the matched string with DOT_SENTINEL."
     return m.group(0).replace(".", DOT_SENTINEL)
 
 
 def _is_heading_start(s: str) -> bool:
-    """True if the string begins with a major section heading."""
+    "Return True if the string begins with a major section heading otherwise else."
     return bool(
         re.match(
             r'^\s*["\u00ab(\[]*(?:EN\s+FAIT|EN\s+DROIT|EN\s+PROC[ÉE]DURE|PAR\s+CES\s+MOTIFS)\b',
@@ -91,11 +93,12 @@ def _is_heading_start(s: str) -> bool:
 
 def _normalize_linebreaks(text: str) -> str:
     """
-    - Normalize line endings
-    - Preserve paragraph breaks (blank lines)
-    - Preserve bullet/list item breaks as paragraph breaks
-    - Force paragraph boundaries around major section headings
-    - Convert remaining single newlines (soft wraps) into spaces
+    Normalize line endings.
+
+    Preserve paragraph breaks (blank lines)
+    Preserve bullet/list item breaks as paragraph breaks
+    Force paragraph boundaries around major section headings
+    Convert remaining single newlines (soft wraps) into spaces
     """
     text = re.sub(r"[\u00a0\t]", " ", text)
     text = re.sub(r"\r\n?", "\n", text)
@@ -130,6 +133,7 @@ def _normalize_linebreaks(text: str) -> str:
 def _split_into_blocks(text: str) -> list[str]:
     """
     Split text into blocks at paragraph breaks that introduce major headings.
+
     This lets us split BEFORE headings even if the previous block has no punctuation (typical header).
     """
     blocks = re.split(
@@ -145,6 +149,7 @@ def _split_into_blocks(text: str) -> list[str]:
 
 
 def legal_sentence_split(text: str) -> list[str]:
+    "Split the document into valid legal sentences."
     text = _normalize_linebreaks(text)
 
     # Protect abbreviation dots (e.g., "art.", "Mme.")
@@ -235,9 +240,10 @@ def merge_short_sentences(
 ) -> list[str]:
     """
     Merge adjacent segments until they reach a minimum size.
-    - Avoids merging across major headings (EN FAIT, EN DROIT, PAR CES MOTIFS, …).
-    - Uses both word and character thresholds.
-    - Caps merges to avoid producing extremely long outputs.
+
+    Uses both word and character thresholds.
+    Avoids merging across major headings (EN FAIT, EN DROIT, PAR CES MOTIFS, …).
+    Caps merges to avoid producing extremely long outputs.
     """
     out: list[str] = []
     buf = ""
