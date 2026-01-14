@@ -158,8 +158,8 @@ class Command(BaseCommand):
 
         try:
             documents_paths = list(
-                CACHE_STRUCTURED_DOCUMENTS.glob(
-                    f"*{index_name}_structured.json"
+                CACHE_CLASSIFIED_DOCUMENTS.glob(
+                    f"*{index_name}_classified.json"
                 )
             )
 
