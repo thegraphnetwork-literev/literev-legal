@@ -46,7 +46,7 @@ def prepare_structured_document_worker(document_path, index_name) -> None:
     new_document_filename = get_filename(record_key, decision_type, index_name)
     new_document_path = CACHE_STRUCTURED_DOCUMENTS / new_document_filename
 
-    if document_path.is_file():
+    if new_document_path.is_file():
         logging.info(
             f"skipping doc_id: {record_key} with decision type:{decision_type} because is already prepared."
         )
