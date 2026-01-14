@@ -1676,10 +1676,6 @@ class CustomRagAnswersGenerator:
                 answers_block = json.loads(rag.answer)
             except:
                 continue
-            print("condition")
-            print(self.get_mineures_faits_answers(answers_block))
-            print(self.get_mineure_subsommation_ans(answers_block))
-            print(self.get_conclusion_ans(answers_block))
             if (
                 self.get_mineures_faits_answers(answers_block)
                 or self.get_mineure_subsommation_ans(answers_block)
@@ -1769,8 +1765,6 @@ class CustomRagAnswersGenerator:
         prompt = self.get_prompt_summary(
             question, subsommation_dict, majeures_dict
         )
-        logging.info("prompt")
-        logging.info(prompt)
 
         try:
             resp = openai_client.chat.completions.create(
