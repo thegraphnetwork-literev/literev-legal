@@ -1563,18 +1563,23 @@ def get_answer_document_worker(
         _ = json.loads(answer)
     except Exception as e:
         logging.info(f"Error during generating answer: {e}")
-
-        answer = """{
+        logging.info(f"Answer : {answer}")
+        logging.info("block section")
+        logging.info(block_section)
+        answer = f"""{
             "Examen des faits": [],
             "Analyse juridique (subsomption)": [],
             "Décision finale": []
             }"""
-        block_section = {
+        block_section_fallback = {
             "Majeure": [],
             "Mineure-Faits": [],
             "Mineure-Subsommation": [],
             "Conclusion": [],
         }
+
+        if not block_section:
+            block_section = block_section_fallback
 
     return payload["id"], block_section, answer
 
@@ -1750,6 +1755,8 @@ class CustomRagAnswersGenerator:
         prompt = self.get_prompt_summary(
             question, subsommation_dict, majeures_dict
         )
+        logging.info("prompt")
+        logging.info(prompt)
 
         try:
             resp = openai_client.chat.completions.create(
