@@ -1566,7 +1566,7 @@ def get_answer_document_worker(
         logging.info(f"Answer : {answer}")
         logging.info("block section")
         logging.info(block_section)
-        answer = f"""{
+        answer = """{
             "Examen des faits": [],
             "Analyse juridique (subsomption)": [],
             "Décision finale": []
