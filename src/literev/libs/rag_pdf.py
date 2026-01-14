@@ -1666,6 +1666,10 @@ class CustomRagAnswersGenerator:
                 answers_block = json.loads(rag.answer)
             except:
                 continue
+            print("condition")
+            print(self.get_mineures_faits_answers(answers_block))
+            print(self.get_mineure_subsommation_ans(answers_block))
+            print(self.get_conclusion_ans(answers_block))
             if (
                 self.get_mineures_faits_answers(answers_block)
                 or self.get_mineure_subsommation_ans(answers_block)
@@ -1869,22 +1873,31 @@ class CustomRagAnswersGenerator:
                 doc_rag.citation_context.get("Majeure", [])
             )
 
-        # Résultats obtenus à partir des documents.
-        summary_dict_str = self.create_table_summary(
-            self.project_rag.query, subsommation_dict, majueres_dict
-        )
+        if not subsommation_dict and not majueres_dict:
+            # Assign and empty summary
+            summary_dict_str = {
+                "summary": "No relevant context was found.",
+                "key_elements": [],
+                "law_articles": [],
+            }
+
+        else:
+            # Résultats obtenus à partir des documents.
+            summary_dict_str = self.create_table_summary(
+                self.project_rag.query, subsommation_dict, majueres_dict
+            )
 
         try:
             _ = json.loads(summary_dict_str)
             self.project_rag.summary_answer = summary_dict_str
             self.project_rag.save()
         except:
-            empty_summary = {
+            error_summary = {
                 "summary": "Error getting answer from openai",
                 "key_elements": [],
                 "law_articles": [],
             }
-            self.project_rag.summary_answer = json.dumps(empty_summary)
+            self.project_rag.summary_answer = json.dumps(error_summary)
             self.project_rag.save()
 
         self.project_rag.status = "completed"
