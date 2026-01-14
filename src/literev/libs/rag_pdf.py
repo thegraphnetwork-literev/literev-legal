@@ -1885,11 +1885,13 @@ class CustomRagAnswersGenerator:
 
         if not subsommation_dict and not majueres_dict:
             # Assign and empty summary
-            summary_dict_str = {
-                "summary": "No relevant context was found.",
-                "key_elements": [],
-                "law_articles": [],
-            }
+            summary_dict_str = json.dumps(
+                {
+                    "summary": "No relevant context was found.",
+                    "key_elements": [],
+                    "law_articles": [],
+                }
+            )
 
         else:
             # Résultats obtenus à partir des documents.
@@ -1901,7 +1903,9 @@ class CustomRagAnswersGenerator:
             _ = json.loads(summary_dict_str)
             self.project_rag.summary_answer = summary_dict_str
             self.project_rag.save()
-        except:
+
+        except Exception as e:
+            logging.info(f"Error generating summary answer. {e}")
             error_summary = {
                 "summary": "Error getting answer from openai",
                 "key_elements": [],
