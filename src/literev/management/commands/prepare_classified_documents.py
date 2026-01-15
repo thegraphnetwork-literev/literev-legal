@@ -38,6 +38,9 @@ def custom_log(message):
 
 
 def prepare_structured_document_worker(document_path, index_name) -> None:
+    """
+    Rearrange the document content in order to prepare for embeddings.
+    """
     with open(document_path, "r") as f:
         result = json.load(f)
     record_key = result["record_key"]
