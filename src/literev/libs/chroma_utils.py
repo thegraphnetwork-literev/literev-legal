@@ -250,25 +250,15 @@ def get_best_section_chunks_new(
 
     documents = results.get("documents", [])
     metadatas = results.get("metadatas", [])
-    print(len(documents))
-    print(len(metadatas))
-    print("length documents")
-    print(documents[0])
-    print("length metadatas")
-    print(metadatas[0])
 
     # Group documents by section (using metadata["section"])
     for doc, meta in zip(documents[0], metadatas[0]):
         section = meta.get("section")
-        print(meta)
-        print(type(meta))
-        print(doc)
-        print(type(doc))
 
         if section in blocks:
             blocks[section].append(doc)
 
-    # Trim each section to N_TOP_CHUNKS and log if fewer
+    # Trim each section to N_TOP_CHUNKS
     for section in blocks:
         blocks[section] = blocks[section][:N_TOP_CHUNKS]
 
