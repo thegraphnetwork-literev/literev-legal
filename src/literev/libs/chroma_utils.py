@@ -14,10 +14,12 @@ N_TOP_CHUNKS = 8
 CACHE_DIR = settings.LITEREV_CACHE_DIR
 CHROMA_DIR = CACHE_DIR / "chroma_db"
 CHROMA_DIR_PENAL = CACHE_DIR / "chroma_db_penal"
+CHROMA_DIR_ADM = CACHE_DIR / "chroma_db_adm"
 
 openai_client = OpenAI(api_key=OPENAI_API_KEY)
 chroma_client = PersistentClient(CHROMA_DIR)
 chroma_client_penal = PersistentClient(CHROMA_DIR_PENAL)
+chroma_client_adm = PersistentClient(CHROMA_DIR_ADM)
 
 DOCUMENT_SECTIONS = [
     "Majeure",

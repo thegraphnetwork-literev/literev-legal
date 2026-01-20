@@ -54,6 +54,7 @@ from literev.legal.extract_minor_major import (
 )
 from literev.libs.chroma_utils import (
     chroma_client,
+    chroma_client_adm,
     chroma_client_penal,
     get_best_section_chunks_new,
     llm_answer,
@@ -1850,6 +1851,10 @@ class CustomRagAnswersGenerator:
 
         if self.chambre_name == "chambre_penale":
             collection = chroma_client_penal.get_collection(
+                name=self.chambre_name
+            )
+        elif self.chambre_name == "chambre_administrative":
+            collection = chroma_client_adm.get_collection(
                 name=self.chambre_name
             )
         else:

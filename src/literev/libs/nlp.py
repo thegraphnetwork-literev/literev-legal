@@ -18,6 +18,7 @@ from rago.retrieval import StringRet
 
 from literev.libs.chroma_utils import (
     chroma_client,
+    chroma_client_adm,
     chroma_client_penal,
     openai_client,
 )
@@ -529,6 +530,8 @@ def get_cluster_summary(
 
     if chamber_name == "chambre_penale":
         collection = chroma_client_penal.get_collection(chamber_name)
+    elif chamber_name == "chambre_administrative":
+        collection = chroma_client_adm.get_collection(chamber_name)
     else:
         collection = chroma_client.get_collection(chamber_name)
 
