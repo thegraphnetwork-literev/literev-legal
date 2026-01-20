@@ -13,9 +13,11 @@ OPENAI_API_KEY = settings.OPENAI_API_KEY
 N_TOP_CHUNKS = 8
 CACHE_DIR = settings.LITEREV_CACHE_DIR
 CHROMA_DIR = CACHE_DIR / "chroma_db"
+CHROMA_DIR_PENAL = CACHE_DIR / "chroma_db_penal"
 
 openai_client = OpenAI(api_key=OPENAI_API_KEY)
 chroma_client = PersistentClient(CHROMA_DIR)
+chroma_client_penal = PersistentClient(CHROMA_DIR_PENAL)
 
 DOCUMENT_SECTIONS = [
     "Majeure",
