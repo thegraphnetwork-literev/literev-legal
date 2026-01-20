@@ -239,7 +239,6 @@ def get_best_section_chunks_new(
         query_embeddings=embedded_question,
         where={
             "record_key": record_key,
-            "section": {"$in": DOCUMENT_SECTIONS},
         },
         include=["documents", "metadatas"],
     )
