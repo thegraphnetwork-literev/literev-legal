@@ -231,6 +231,40 @@ def get_best_section_chunks(
     return blocks
 
 
+def get_best_section_chunks_new(
+    record_key, question, embedded_question, collection
+):
+    # Perform one query for all sections for this record_key
+    results = collection.query(
+        query_embeddings=embedded_question,
+        where={
+            "record_key": record_key,
+            "section": {"$in": DOCUMENT_SECTIONS},
+        },
+        include=["documents", "metadatas"],
+    )
+
+    # Initialize a dict for chunks per section
+    blocks: dict[str, list[str]] = {
+        section: [] for section in DOCUMENT_SECTIONS
+    }
+
+    documents = results.get("documents", [])
+    metadatas = results.get("metadatas", [])
+
+    # Group documents by section (using metadata["section"])
+    for doc, meta in zip(documents, metadatas):
+        section = meta.get("section")
+        if section in blocks:
+            blocks[section].append(doc)
+
+    # Trim each section to N_TOP_CHUNKS and log if fewer
+    for section in blocks:
+        blocks[section] = blocks[section][:N_TOP_CHUNKS]
+
+    return blocks
+
+
 def get_majeures_summary(query, majeures):
     context = "\n\n".join(majeures)
 
