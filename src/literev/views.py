@@ -104,6 +104,7 @@ def search_search(
 
     selected_indices = request.POST.get("selected_indices", "").split(",")
     context["selected_indices"] = selected_indices
+    # Extract from an input the calue of elastic search query
 
     if search_form.is_valid():
         project_name = search_form.cleaned_data["project_name"]
@@ -116,6 +117,7 @@ def search_search(
         range_end_date = search_form.cleaned_data["range_end_date"]
 
         total_documents = sum(
+            # here in get document include elastic search query
             get_number_documents(
                 index_name, query, range_begin_date, range_end_date
             )
@@ -162,12 +164,15 @@ def search_continue(
 
     natural_language_query = request.session["natural_language_query"]
 
+    # add extraction of elastic search query
+
     project = Project.objects.create(
         user=user,
         name=project_name,
         creation_date=datetime.datetime.now(),
         query=query,
         natural_language_query=natural_language_query,
+        # include elastic search query
         range_begin_date=range_begin_date,
         range_end_date=range_end_date,
         total_documents=total_documents,
