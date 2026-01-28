@@ -38,6 +38,7 @@ class ConvertToBooleanQueryAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def extract_json(self, text: str) -> dict:
+        """Extract json text from the openai response."""
         text = text.strip()
         try:
             return json.loads(text)
@@ -48,6 +49,7 @@ class ConvertToBooleanQueryAPIView(APIView):
             return json.loads(text[start : end + 1])
 
     def concepts_to_es_query(self, concepts_json: dict) -> dict:
+        """Convert concept_json to a valid elastic search query dict."""
         must: list[dict[str, Any]] = []
         should: list[dict[str, Any]] = []
         for c in concepts_json["concepts"]:
@@ -70,6 +72,7 @@ class ConvertToBooleanQueryAPIView(APIView):
         return query
 
     def extract_legal_concepts(self, question: str) -> dict:
+        """Ask to openai extract dict concepts from a question."""
         SYSTEM_PROMPT = """
             You are a legal information retrieval expert.
 
@@ -109,9 +112,8 @@ class ConvertToBooleanQueryAPIView(APIView):
         return self.extract_json(concepts) if concepts else {}
 
     def render_es_clause(self, clause: dict) -> str:
-        """
-        Recursively render an Elasticsearch clause into a Boolean string.
-        """
+        """Render an Elasticsearch clause into a Boolean string."""
+
         if "match_phrase" in clause:
             term = next(iter(clause["match_phrase"].values()))
             return f'"{term}"'
@@ -137,6 +139,7 @@ class ConvertToBooleanQueryAPIView(APIView):
         raise ValueError(f"Unsupported ES clause structure: {clause}")
 
     def es_query_to_boolean_string(self, es_query: dict) -> str:
+        """Convert a valid Elastic Search query dict to a boolean query string."""
         bool_query = es_query["query"]["bool"]
 
         parts = []
@@ -164,8 +167,6 @@ class ConvertToBooleanQueryAPIView(APIView):
             The HTTP request object.
         natural_lenguage : str
             The natural language query string to convert.
-        api_key : str
-            OpenAI API key for the language model.
 
         Returns
         -------

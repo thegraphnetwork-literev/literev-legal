@@ -294,23 +294,14 @@ class ElasticSearchCollector:
         es_query: str,
     ) -> int:
         """Counts total number of articles for a given query."""
-        print(es_query)
         if es_query:
             created_es_query = json.loads(es_query)
-            print("es from the input")
-            print(created_es_query)
-            print(type(created_es_query))
-            print(json.dumps(created_es_query, ensure_ascii=False, indent=2))
         else:
-            print("creating es")
             created_es_query = process_search_query_elasticsearch(
                 search_query=search,
                 start_date=begin,
                 end_date=end,
             )
-            print(created_es_query)
-            print(type(created_es_query))
-            print(json.dumps(created_es_query, ensure_ascii=False, indent=2))
 
         response = self.es.count(index=self.index_name, body=created_es_query)
 
