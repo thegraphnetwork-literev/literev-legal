@@ -104,6 +104,9 @@ def search_search(
 
     selected_indices = request.POST.get("selected_indices", "").split(",")
     context["selected_indices"] = selected_indices
+
+    es_query = request.POST.get("es_query", "")
+    context["es_query"] = es_query
     # Extract from an input the calue of elastic search query
 
     if search_form.is_valid():
@@ -130,6 +133,7 @@ def search_search(
             "project_name": project_name,
             "selected_indices": selected_indices,
             "query": query,
+            "es_query": es_query,
             "natural_language_query": natural_language_query,
             "range_begin_date": range_begin_date.strftime("%Y/%m/%d"),
             "range_end_date": range_end_date.strftime("%Y/%m/%d"),
@@ -164,7 +168,7 @@ def search_continue(
 
     natural_language_query = request.session["natural_language_query"]
 
-    # add extraction of elastic search query
+    es_query = request.session["es_query"]
 
     project = Project.objects.create(
         user=user,
@@ -172,7 +176,7 @@ def search_continue(
         creation_date=datetime.datetime.now(),
         query=query,
         natural_language_query=natural_language_query,
-        # include elastic search query
+        elastic_search_quer=es_query,
         range_begin_date=range_begin_date,
         range_end_date=range_end_date,
         total_documents=total_documents,
