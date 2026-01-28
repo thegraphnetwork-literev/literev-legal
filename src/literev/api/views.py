@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 
+from typing import Any
+
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
@@ -46,14 +48,16 @@ class ConvertToBooleanQueryAPIView(APIView):
             return json.loads(text[start : end + 1])
 
     def concepts_to_es_query(self, concepts_json: dict) -> dict:
-        must, should = [], []
+        must: list[dict[str, Any]] = []
+        should: list[dict[str, Any]] = []
         for c in concepts_json["concepts"]:
             group = {
                 "bool": {
                     "should": [
-                        {"match": {"content": s}} for s in c["synonyms"]
+                        {"match_phrase": {"document_text": s}}
+                        for s in c["synonyms"]
                     ],
-                    "minimum_should_match": 1,
+                    # "minimum_should_match": 1, # commented because the criteria to search is match_phrase instead of match
                 }
             }
             (must if c["importance"] == "must" else should).append(group)
@@ -61,7 +65,8 @@ class ConvertToBooleanQueryAPIView(APIView):
         query = {"query": {"bool": {"must": must}}}
         if should:
             query["query"]["bool"]["should"] = should
-            query["query"]["bool"]["minimum_should_match"] = 1
+            query["query"]["bool"]["minimum_should_match"] = 1  # type: ignore
+
         return query
 
     def extract_legal_concepts(self, question: str) -> dict:
@@ -99,14 +104,16 @@ class ConvertToBooleanQueryAPIView(APIView):
                 {"role": "user", "content": question},
             ],
         )
-        return self.extract_json(response.choices[0].message.content)
+
+        concepts = response.choices[0].message.content
+        return self.extract_json(concepts) if concepts else {}
 
     def render_es_clause(self, clause: dict) -> str:
         """
         Recursively render an Elasticsearch clause into a Boolean string.
         """
-        if "match" in clause:
-            term = next(iter(clause["match"].values()))
+        if "match_phrase" in clause:
+            term = next(iter(clause["match_phrase"].values()))
             return f'"{term}"'
 
         if "bool" in clause:
@@ -175,7 +182,7 @@ class ConvertToBooleanQueryAPIView(APIView):
             return Response(
                 {
                     "query": boolean_query,
-                    "es_query": es_query,
+                    "es_query": json.dumps(es_query),
                 },
                 status=status.HTTP_200_OK,
             )
