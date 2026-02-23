@@ -82,7 +82,7 @@ DJANGO_APPS = [
     "django.contrib.sites",
 ]
 
-THIRD_PARTY_APPS: list[str] = []
+THIRD_PARTY_APPS: list[str] = ["allauth", "allauth.account", "allauth.socialaccount"]
 
 LOCAL_CONFIG_APP = ["literev.apps.LiterevConfig"]
 
@@ -100,6 +100,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -285,6 +286,7 @@ X_FRAME_OPTIONS = "DENY"
 AUTHENTICATION_BACKENDS = [
     # Needed to login by username in Django admin, regardless of `allauth`
     "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
 # To sent emails from the webapp in the terminal
@@ -294,6 +296,15 @@ SITE_ID = 1
 
 LOGIN_REDIRECT_URL = "/search/"
 LOGOUT_REDIRECT_URL = "/"
+
+# Allauth configuration
+SIGNUP_SECRET_CODE = os.environ.get("SIGNUP_SECRET_CODE","")
+
+ACCOUNT_AUTHENTICATION_METHOD = "email"
+ACCOUNT_EMAIL_REQUIRED = True
+ACCOUNT_USERNAME_REQUIRED = False
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_SIGNUP_FORM_CLASS = "literev.signup_forms.LegalSignupForm"
 
 DOWNLOAD_PDF_ARTICLE = False
 

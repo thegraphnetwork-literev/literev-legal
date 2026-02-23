@@ -31,7 +31,7 @@ static_url = static(
 
 urlpatterns = [
     path("", include("literev.urls")),
-    path("accounts/", include("django.contrib.auth.urls")),
+    # path("accounts/", include("django.contrib.auth.urls")),
     path("admin/", admin.site.urls),
     path("api/project/", include(project_api_urlpatterns)),
 ]
