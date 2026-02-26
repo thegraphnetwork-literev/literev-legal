@@ -1,9 +1,8 @@
 from django import forms
 from django.conf import settings
-from allauth.account.forms import SignupForm
 
 
-class LegalSignupForm(SignupForm):
+class LegalSignupForm(forms.Form):
     secret_code = forms.CharField(
         max_length=100,
         label="Secret Code",
@@ -16,5 +15,5 @@ class LegalSignupForm(SignupForm):
             raise forms.ValidationError("Invalid secret code.")
         return code
 
-    def save(self, request):
-        return super().save(request)
+    def signup(self, request, user):
+        pass

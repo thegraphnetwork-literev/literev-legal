@@ -82,7 +82,11 @@ DJANGO_APPS = [
     "django.contrib.sites",
 ]
 
-THIRD_PARTY_APPS: list[str] = ["allauth", "allauth.account", "allauth.socialaccount"]
+THIRD_PARTY_APPS: list[str] = [
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+]
 
 LOCAL_CONFIG_APP = ["literev.apps.LiterevConfig"]
 
@@ -90,7 +94,7 @@ LOCAL_APPS = [
     "literev",
 ]
 
-INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+INSTALLED_APPS = LOCAL_APPS + DJANGO_APPS + THIRD_PARTY_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -298,7 +302,7 @@ LOGIN_REDIRECT_URL = "/search/"
 LOGOUT_REDIRECT_URL = "/"
 
 # Allauth configuration
-SIGNUP_SECRET_CODE = os.environ.get("SIGNUP_SECRET_CODE","")
+SIGNUP_SECRET_CODE = os.environ.get("SIGNUP_SECRET_CODE", "")
 
 ACCOUNT_AUTHENTICATION_METHOD = "email"
 ACCOUNT_EMAIL_REQUIRED = True
