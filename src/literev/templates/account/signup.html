@@ -49,7 +49,7 @@
     <div class="d-grid col-8 mx-auto">
       <span class="p-2 mb-1 text-gray-400 text-center">Sign up in with a third party</span>
 
-      {% include "socialaccount/snippets/provider_list.html" with process="login" %}
+      {% include "socialaccount/snippets/provider_list.html" with process="signup" %}
 
     </div>
   {% endif %}
@@ -67,7 +67,7 @@
   const labels = document.querySelectorAll("label");
   labels.forEach(e => {
     if(e.getAttribute("for") !== "id_remember"){
-      e.classList.add("d-none");
+      e.classList.add("visually-hidden");
     }
   })
   </script>

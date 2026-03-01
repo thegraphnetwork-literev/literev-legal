@@ -10,8 +10,9 @@ class LegalSignupForm(forms.Form):
     )
 
     def clean_secret_code(self):
-        code = self.cleaned_data.get("secret_code")
-        if code != settings.SIGNUP_SECRET_CODE:
+        code = self.cleaned_data.get("secret_code", "")
+        signup_secret_required = getattr(settings, "SIGNUP_SECRET_CODE", "")
+        if code != signup_secret_required:
             raise forms.ValidationError("Invalid secret code.")
         return code
 

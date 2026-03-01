@@ -31,11 +31,12 @@ urlpatterns: list[URL] = [
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
     path("api/project/", include(project_api_urlpatterns)),
-    *static(
-        str(settings.STATIC_URL),
-        document_root=settings.STATIC_ROOT,  # NOQA
-    ),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.STATIC_URL, document_root=settings.STATIC_ROOT
+    )
 
 if "debug_toolbar" in settings.INSTALLED_APPS:
     import debug_toolbar
