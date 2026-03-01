@@ -94,7 +94,9 @@ LOCAL_CONFIG_APP = ["literev.apps.LiterevConfig"]
 LOCAL_APPS = [
     "literev",
 ]
-
+# LOCAL_APPS must come before THIRD_PARTY_APPS to ensure that our
+# custom templates override the default templates
+# provided by django-allauth.
 INSTALLED_APPS = LOCAL_APPS + DJANGO_APPS + THIRD_PARTY_APPS
 
 MIDDLEWARE = [
