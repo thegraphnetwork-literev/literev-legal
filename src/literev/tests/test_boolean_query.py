@@ -20,7 +20,7 @@ class TestPromptTemplate:
         assert "{context}" in PROMPT_TEMPLATE
 
     def test_prompt_mentions_french(self):
-        """The prompt must instruct the LLLM to work in French."""
+        """The prompt must instruct the LLM to work in French."""
         assert "French" in PROMPT_TEMPLATE
 
     def test_prompt_mentions_boolean_operators(self):
@@ -35,7 +35,7 @@ class TestConvertNlToBoolean:
 
     @patch("literev_core.boolean_query.OllamaOpenAIGen")
     def test_returns_stripped_string(self, MockOllamaOpenAIGen):
-        """The function should reutrn a stripped string from the generator."""
+        """The function should return a stripped string from the generator."""
 
         mock_gen_instance = MagicMock()
         mock_gen_instance.generate.return_value = " some boolean query "
@@ -105,7 +105,7 @@ class TestConvertNlToBoolean:
 
     @patch("literev_core.boolean_query.OllamaOpenAIGen")
     def test_passes_text_to_generate(self, MockOllamaOpenAIGen):
-        """The user's input text must be passed to gen.generate() as data."""
+        """The user's input text must be passed to gen.generate() as context."""
 
         mock_gen_instance = MagicMock()
         mock_gen_instance.generate.return_value = "result"

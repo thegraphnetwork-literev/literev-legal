@@ -54,7 +54,7 @@ def convert_nl_to_boolean(
     temperature: float = 0,
     use_openai: bool = False,
 ) -> str:
-    """Convert a french natural-language legal query into a boolena query."""
+    """Convert a French natural-language legal query into a boolena query."""
 
     gen_cls = OpenAIGen if use_openai else OllamaOpenAIGen
 
@@ -81,7 +81,7 @@ def convert_nl_to_boolean(
         return str(result).strip()
 
     except Exception as e:
-        logger.error("Error generating boolean query: %s", e)
+        logger.exception("Error generating boolean query")
         raise RuntimeError(
             "Failed to convert natural language to boolean query."
         ) from e

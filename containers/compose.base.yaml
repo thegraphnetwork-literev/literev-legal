@@ -134,13 +134,13 @@ services:
       retries: 20
 
   literev-ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.4.2
     hostname: literev-ollama
     restart: unless-stopped
     env_file:
       - ../.env
     ports:
-      - ${OLLAMA_HOST_PORT:-11434}:11434
+      - 127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434
     volumes:
       - ollama_models:/root/.ollama
     networks: [literev]
