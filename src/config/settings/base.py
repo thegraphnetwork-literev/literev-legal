@@ -67,7 +67,7 @@ HACTAR_VERIFY_SSL = env.bool("HACTAR_VERIFY_SSL", default=False)
 OLLAMA_BASE_URL = (
     os.environ.get("OLLAMA_BASE_URL") or "http://literev-ollama:11434"
 )
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL") or "mistral-small3.1:24b"
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL") or "mistral:7b"
 
 APP_NAME = "literev"
 ALLOWED_HOSTS = [

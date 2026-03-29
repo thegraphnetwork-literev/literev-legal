@@ -54,18 +54,10 @@ class ConvertToBooleanQueryAPIView(APIView):
         """
 
         try:
-            # Normalize OLLAMA_BASE_URL to avoid malformed URLs when appending /v1
-            raw_base_url = getattr(settings, "OLLAMA_BASE_URL", "").rstrip("/")
-            if raw_base_url.endswith("/v1"):
-                base_url = raw_base_url
-            else:
-                base_url = raw_base_url + "/v1"
-
             boolean_query = convert_nl_to_boolean(
                 natural_lenguage,
-                model_name=settings.OLLAMA_MODEL,
-                base_url=base_url,
-                api_key="ollama",
+                model_name="ollama/" + settings.OLLAMA_MODEL,
+                base_url=settings.OLLAMA_BASE_URL,
             )
 
             return Response(

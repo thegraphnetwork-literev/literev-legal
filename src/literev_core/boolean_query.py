@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from rago.generation import OllamaOpenAIGen, OpenAIGen
+import litellm
 
 logger = logging.getLogger(__name__)
 
@@ -39,47 +39,44 @@ Your task is to transform a natural-language legal question or sentence in Frenc
 
 **Return only the final Boolean query in French, with no extra commentary or translation.**
 
-Question:
-{context}
+**Examples:**
+
+Question: Quels sont les motifs de licenciement en cas de faute grave?
+Query: "motifs de licenciement" AND "faute grave"
+
+Question: Droits du locataire en cas d'expulsion ou de résiliation.
+Query: ("droits du locataire" AND "expulsion") OR ("droits du locataire" AND "résiliation")
+
+Question: Quelles sont les obligations de l'employeur lors d'un licenciement collectif?
+Query: "obligations de l'employeur" AND "licenciement collectif"
+
+Question: La violence psychologique justifie-t-elle le divorce?
+Query: "violence psychologique"~3 AND divorce
 """
 
 
 def convert_nl_to_boolean(
     text: str,
     *,
-    model_name: str = "mistral-small3.1:24b",
-    base_url: str = "http://literev-ollama:11434/v1",
-    api_key: str = "ollama",
-    output_max_length: int = 2048,
+    model_name: str = "ollama/mistral:7b",
+    base_url: str = "http://literev-ollama:11434",
+    max_tokens: int = 2048,
     temperature: float = 0,
-    use_openai: bool = False,
 ) -> str:
     """Convert a French natural-language legal query into a boolena query."""
 
-    gen_cls = OpenAIGen if use_openai else OllamaOpenAIGen
-
-    api_params: dict = {
-        "top_p": 0.0,
-        "frequency_penalty": 0.0,
-        "presence_penalty": 0.0,
-    }
-
-    if not use_openai:
-        api_params["base_url"] = base_url
-
     try:
-        gen = gen_cls(
-            prompt_template=PROMPT_TEMPLATE,
-            model_name=model_name,
-            api_key=api_key,
-            output_max_length=output_max_length,
+        response = litellm.completion(
+            model=model_name,
+            messages=[
+                {"role": "system", "content": PROMPT_TEMPLATE},
+                {"role": "user", "content": text},
+            ],
+            api_base=base_url,
             temperature=temperature,
-            api_params=api_params,
+            max_tokens=max_tokens,
         )
-
-        result = gen.generate(query="", context=[text])
-        return str(result).strip()
-
+        return response.choices[0].message.content.strip()
     except Exception as e:
         logger.exception("Error generating boolean query")
         raise RuntimeError(

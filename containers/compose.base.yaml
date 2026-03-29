@@ -160,7 +160,7 @@ services:
       [
         "/bin/sh",
         "-c",
-        "ollama serve & OLLAMA_PID=$! && sleep 5 && ollama pull ${OLLAMA_MODEL:-mistral-small3.1:24b} && wait $OLLAMA_PID",
+        "ollama serve & OLLAMA_PID=$! && sleep 5 && ollama pull ${OLLAMA_MODEL:-mistral:7b} && wait $OLLAMA_PID",
       ]
 
   literev-jupyter:
