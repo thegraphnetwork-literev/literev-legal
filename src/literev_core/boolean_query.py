@@ -38,20 +38,6 @@ Your task is to transform a natural-language legal question or sentence in Frenc
 - Ensure the query is broad enough to return relevant documents, but specific enough to filter noise.
 
 **Return only the final Boolean query in French, with no extra commentary or translation.**
-
-**Examples:**
-
-Question: Quels sont les motifs de licenciement en cas de faute grave?
-Query: "motifs de licenciement" AND "faute grave"
-
-Question: Droits du locataire en cas d'expulsion ou de résiliation.
-Query: ("droits du locataire" AND "expulsion") OR ("droits du locataire" AND "résiliation")
-
-Question: Quelles sont les obligations de l'employeur lors d'un licenciement collectif?
-Query: "obligations de l'employeur" AND "licenciement collectif"
-
-Question: La violence psychologique justifie-t-elle le divorce?
-Query: "violence psychologique"~3 AND divorce
 """
 
 
