@@ -131,6 +131,7 @@ def document_real(project: Project) -> Document:
     )
     doc = joblib.load(path_test)
     doc.pk = None
+    doc._state.adding = True
     doc.project = project
     doc.save()
     return doc
