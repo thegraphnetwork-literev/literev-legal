@@ -41,8 +41,11 @@ Technical documentation for literev-legal — a French legal document analysis p
 
 | Document | Description |
 |---|---|
-| [configuration.md](configuration.md) | Environment variables, settings modules, Docker env setup |
-| [celery.md](celery.md) | Async task queue, Redis, task chaining, worker configuration |
+| [services/containers.md](services/containers.md) | Docker Compose, sugar, makim tasks, build/start/stop/redis |
+| [services/configuration.md](services/configuration.md) | Environment variables, settings modules, Docker env setup |
+| [services/celery.md](services/celery.md) | Async task queue, Redis, task chaining, worker configuration |
+| [services/deployment.md](services/deployment.md) | Production deployment, DB backup/restore, SSL, hardening |
+| [services/elasticsearch.md](services/elasticsearch.md) | ES cluster config, data loading, snapshots, makim ES tasks |
 | [testing.md](testing.md) | Test suite, fixtures, conventions, CI pipeline |
 | [management_commands.md](management_commands.md) | All 15 Django CLI commands with usage examples |
 
