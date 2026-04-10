@@ -95,12 +95,12 @@ Issues = "https://github.com/your-org-or-user/literev/issues"
 
 # --- setuptools (src-layout) ---
 [tool.setuptools]
-package-dir = { "" = "src" }
+package-dir = { "" = "." }
 include-package-data = true
 
 # Prefer the inline 'find' form to prevent accidental extra keys
 [tool.setuptools.packages]
-find = { where = ["src"], include = ["literev*", "literev_core*"] }
+find = { where = ["src", "libs"], include = ["config*", "literev*", "literev_core*", "lt_*"] }
 
 # Ensure non-Python files land in the wheel
 [tool.setuptools.package-data]
@@ -117,12 +117,12 @@ literev_core = ["data/**"]
 [tool.pytest.ini_options]
 minversion = "6.0"
 DJANGO_SETTINGS_MODULE = "config.settings.test"
-addopts = "--ds=config.settings.test -v -ra --cov=src --reuse-db"
-pythonpath = "src"
+addopts = "--ds=config.settings.test -v -ra --cov=src --cov=libs --reuse-db"
+pythonpath = ["src", "libs"]
 python_files = ["tests.py", "test_*.py"]
 
 [tool.coverage.run]
-include = ["src/**"]
+include = ["src/**", "libs/**"]
 omit = [
   "*/migrations/*",
   "*/tests/*",
@@ -143,13 +143,13 @@ ignore_decorators = []
 ignore_names = []
 make_whitelist = true
 min_confidence = 80
-paths = ["src/"]
+paths = ["src/", "libs/"]
 verbose = false
 
 [tool.ruff]
 line-length = 79
 force-exclude = true
-src = ["./src"]
+src = ["./src", "./libs", "./tests"]
 exclude = ["docs", "migrations", "urls.py", "scripts"]
 fix = true
 
@@ -167,7 +167,7 @@ lines-between-types = 1
 quote-style = "double"
 
 [tool.mypy]
-mypy_path = "src/backend/"
+mypy_path = "src:libs"
 exclude = [
   'tests/*',
   'docs/*',
