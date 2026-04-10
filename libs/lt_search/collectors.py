@@ -45,7 +45,7 @@ class ElasticSearchCollector:
         date_begin: datetime.date,
         date_end: datetime.date,
     ) -> list[MetaData]:
-        es_query = process_search_query_elasticsearch(
+        es_query: dict[str, Any] = process_search_query_elasticsearch(
             search_query=search,
             start_date=date_begin,
             end_date=date_end,
@@ -175,7 +175,7 @@ class ElasticSearchCollector:
         begin: datetime.date,
         end: datetime.date,
     ) -> int:
-        es_query = process_search_query_elasticsearch(
+        es_query: dict[str, Any] = process_search_query_elasticsearch(
             search_query=search,
             start_date=begin,
             end_date=end,
@@ -184,7 +184,7 @@ class ElasticSearchCollector:
         return int(response["count"])
 
     def collect_all_documents(self) -> list[MetaData]:
-        es_query = {"query": {"match_all": {}}}
+        es_query: dict[str, Any] = {"query": {"match_all": {}}}
         documents = self.get_all_documents_from_es_response(es_query)
         return [
             metadata

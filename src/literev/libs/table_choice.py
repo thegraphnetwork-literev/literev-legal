@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 
 from threading import Thread
 from typing import Iterator
@@ -26,6 +25,15 @@ from literev.models import (
     User,
 )
 from literev.task_plotting import get_color_map
+from lt_refinement import (
+    divide_in_chunks as divide_in_chunks_contract,
+)
+from lt_refinement import (
+    highlight_words as highlight_words_contract,
+)
+from lt_refinement import (
+    highlight_words_topic as highlight_words_topic_contract,
+)
 
 filter_thread_dict = {}
 
@@ -35,77 +43,15 @@ UNCLASSIFIED_PAPERS_TOPIC = "unclassified papers"
 def highlight_words(
     text: str, words_to_highlight: list[str], style_class: str
 ) -> str:
-    """
-    Highlights word in words_to_highlight wrapping it with an html tag with style_class.
-
-    Parameters
-    ----------
-    text : str
-        Text where the words will be highlighted
-    words_to_highlight : list[str]
-        list of word to be highlighted.
-    style_class : str
-        style class to be assigned to the word,
-        this class should exist in the css file.
-
-    Returns
-    -------
-    test : str
-        A text containing highlighted words with html tags.
-    """
-    for word in words_to_highlight:
-        # Regular expression pattern to match the whole word in a case-insensitive manner
-        pattern = r'\b(?<!["\'<>])(' + re.escape(word) + r")(?![^<>]*>)\b"
-
-        # Use a lambda function to replace and retain the matched word's original case
-        # The `re.sub` will handle all matches of the pattern in the text
-        text = re.sub(
-            pattern,
-            lambda match: (
-                f'<span class="{style_class}">{match.group(1)}</span>'
-            ),
-            text,
-            flags=re.IGNORECASE,
-        )
-    return text
+    """Highlight query keywords using the shared refinement helper."""
+    return highlight_words_contract(text, words_to_highlight, style_class)
 
 
 def highlight_words_topic(
     text: str, words_to_highlight: list[str], color_code: str
 ) -> str:
-    """
-    Highlights word in words_to_highlight wrapping it with an html tag with color_code.
-
-    Parameters
-    ----------
-    text : str
-        Text where the words will be highlighted
-    words_to_highlight : list[str]
-        list of word to be highlighted.
-    style_class : str
-        style class to be assined to the word,
-        this class should exist in the css file.
-
-    Returns
-    -------
-    test : str
-        A text containing highlighted words with html tags.
-    """
-    for word in words_to_highlight:
-        # Regular expression pattern to match the whole word in a case-insensitive manner
-        pattern = r'\b(?<!["\'<>])(' + re.escape(word) + r")(?![^<>]*>)\b"
-
-        # Use a lambda function to replace and retain the matched word's original case
-        # The `re.sub` will handle all matches of the pattern in the text
-        text = re.sub(
-            pattern,
-            lambda match: (
-                f'<span style="background-color: {color_code}40">{match.group(1)}</span>'
-            ),
-            text,
-            flags=re.IGNORECASE,
-        )
-    return text
+    """Highlight topic keywords using the shared refinement helper."""
+    return highlight_words_topic_contract(text, words_to_highlight, color_code)
 
 
 def render_table_choice(
@@ -428,22 +374,8 @@ def get_iterations_render(
 def divide_in_chunks(
     id_list: list[int], batch_size: int
 ) -> Iterator[list[int]]:
-    """Divides a list into chuncks.
-
-    Parameters
-    ----------
-    id_list : list[int]
-        fill list of ids.
-    batch_size : int
-        size of chunks
-
-    Returns
-    -------
-    Iterator[list[int]]
-        A chunked id list.
-    """
-    for i in range(0, len(id_list), batch_size):
-        yield id_list[i : i + batch_size]
+    """Split document identifiers into deterministic chunks."""
+    return divide_in_chunks_contract(id_list, batch_size)
 
 
 def create_tablechoice_rag_iteration(user: User, project: Project) -> None:

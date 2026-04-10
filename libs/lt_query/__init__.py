@@ -1,4 +1,3 @@
-from .boolean_query import PROMPT_TEMPLATE, convert_nl_to_boolean
 from .parsing import (
     ElasticSearchQueryBuilder,
     Parser,
@@ -9,6 +8,29 @@ from .parsing import (
     tokenize_expression,
     validate_expression,
 )
+
+PROMPT_TEMPLATE = ""
+
+
+def convert_nl_to_boolean(*args, **kwargs):
+    raise ModuleNotFoundError(
+        "lt_query.convert_nl_to_boolean requires the optional 'litellm' dependency"
+    )
+
+
+try:
+    from .boolean_query import (
+        PROMPT_TEMPLATE as _PROMPT_TEMPLATE,
+    )
+    from .boolean_query import (
+        convert_nl_to_boolean as _convert_nl_to_boolean,
+    )
+except ModuleNotFoundError as exc:
+    if exc.name != "litellm":
+        raise
+else:
+    PROMPT_TEMPLATE = _PROMPT_TEMPLATE
+    convert_nl_to_boolean = _convert_nl_to_boolean
 
 __all__ = [
     "PROMPT_TEMPLATE",

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,22 +45,13 @@ class SearchDocumentMetadata:
     record_key: str
 
 
-@dataclass(slots=True)
-class ClusteringRunResult:
+class ClusteringRunResult(NamedTuple):
     embedding_2d_array: Any
     clusterer: Any
     tf_idf: Any
     columns_name: Any
     best_score: float
     number_neighbour: int
-
-    def __iter__(self):
-        yield self.embedding_2d_array
-        yield self.clusterer
-        yield self.tf_idf
-        yield self.columns_name
-        yield self.best_score
-        yield self.number_neighbour
 
 
 @dataclass(frozen=True, slots=True)

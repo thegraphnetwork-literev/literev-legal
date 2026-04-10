@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 from literev.models import Document
-from lt_preprocessing import prepare_document as prepare_document_text
+from lt_preprocessing import (
+    create_ngrams,
+    preprocess_documents,
+)
+from lt_preprocessing import (
+    prepare_document as prepare_document_text,
+)
 
 
 def prepare_document(document: Document) -> str | None:
@@ -17,3 +23,11 @@ def update_prepared_document(
 ) -> None:
     document.prepared_for_ngrams = prepared_document
     document.save()
+
+
+__all__ = [
+    "create_ngrams",
+    "prepare_document",
+    "preprocess_documents",
+    "update_prepared_document",
+]

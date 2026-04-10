@@ -11,6 +11,7 @@ requires-python = ">=3.11,<3.12"
 authors = [
   {name = "Aziza", email = "FatmaAziza.Merzouki@unige.ch"},
   {name = "Erol", email = "Erol.Orel@unige.ch"},
+  {name = "Ivan Ogasawara", email = "ivan.ogasawara@gmail.com"},
 ]
 
 dependencies = [
@@ -135,7 +136,7 @@ plugins = ["django_coverage_plugin"]
 
 [tool.bandit]
 exclude_dirs = ["tests", "migrations"]
-targets = "src/"
+targets = "src/, libs/"
 
 [tool.vulture]
 exclude = ["tests", "migrations", "scripts"]

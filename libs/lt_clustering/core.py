@@ -383,14 +383,7 @@ def cluster_corpuses(
     storage: str,
     number_trials: int = 30,
     number_jobs: int = 2,
-) -> tuple[
-    npt.NDArray[np.float64],
-    hdbscan.HDBSCAN,
-    scipy.sparse.csr_matrix,
-    npt.NDArray[np.str_],
-    float,
-    int,
-]:
+) -> ClusteringRunResult:
     """
     Cluster corpuses and and optimize them. return parameters
     to create a 2D plot.
