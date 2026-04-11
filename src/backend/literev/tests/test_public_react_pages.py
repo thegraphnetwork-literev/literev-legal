@@ -8,8 +8,7 @@ from pathlib import Path
 from django.test import SimpleTestCase, override_settings
 from django.urls import resolve, reverse
 
-from literev.libs.frontend_shell import reset_frontend_asset_bundle_cache
-from literev.views_public import public_frontend_app
+from literev.views_public import PublicFrontendView, public_frontend_app
 
 
 class PublicReactPageRouteTests(SimpleTestCase):
@@ -22,10 +21,10 @@ class PublicReactPageRouteTests(SimpleTestCase):
         cls.manifest_path.write_text(
             json.dumps(
                 {
-                    "entrypoints": [
-                        "static/css/main.test.css",
-                        "static/js/main.test.js",
-                    ]
+                    "files": {
+                        "main.css": "/static/css/main.test.css",
+                        "main.js": "/static/js/main.test.js",
+                    }
                 }
             )
         )
@@ -36,75 +35,41 @@ class PublicReactPageRouteTests(SimpleTestCase):
         cls._temp_dir.cleanup()
         super().tearDownClass()
 
-    def setUp(self) -> None:
-        """Reset the asset cache before each request."""
-        super().setUp()
-        reset_frontend_asset_bundle_cache()
-
     def test_public_routes_share_the_same_frontend_entry_view(self) -> None:
         """All migrated public routes should resolve to one React entry view."""
         for route_name in ["home", "team", "product", "company", "blog"]:
             match = resolve(reverse(route_name))
             self.assertIs(match.func, public_frontend_app)
+            self.assertIs(match.func.view_class, PublicFrontendView)
 
-    def test_home_route_renders_react_shell(self) -> None:
-        """The home route should render the shared React shell template."""
+    def test_home_route_renders_generic_frontend_template(self) -> None:
+        """The home route should render the generic React entry template."""
         with override_settings(
             FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
         ):
             response = self.client.get(reverse("home"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "react_shell.html")
-        self.assertEqual(
-            response.context["react_app_config"]["currentPath"], "/"
-        )
-        self.assertEqual(response.context["react_page_title"], "LiteRev Legal")
+        self.assertTemplateUsed(response, "generic.html")
+        self.assertEqual(response.context["context"]["urls"]["home"], "/")
         self.assertContains(response, 'id="root"')
-        self.assertContains(response, "css/main.test.css")
-        self.assertContains(response, "js/main.test.js")
+        self.assertContains(response, 'id="context-data"')
+        self.assertContains(response, "/static/css/main.test.css")
+        self.assertContains(response, "/static/js/main.test.js")
 
-    def test_team_route_renders_react_shell(self) -> None:
-        """The team route should render the shared React shell template."""
+    def test_team_route_renders_generic_frontend_template(self) -> None:
+        """The team route should render the generic React entry template."""
         with override_settings(
             FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
         ):
             response = self.client.get(reverse("team"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "react_shell.html")
-        self.assertEqual(
-            response.context["react_app_config"]["currentPath"], "/team/"
-        )
-        self.assertEqual(
-            response.context["react_page_title"], "LiteRev Legal | Team"
-        )
+        self.assertTemplateUsed(response, "generic.html")
+        self.assertEqual(response.context["context"]["urls"]["team"], "/team/")
 
-    def test_placeholder_routes_render_react_shell(self) -> None:
-        """Placeholder public routes should no longer depend on missing templates."""
-        route_titles = {
-            "product": "LiteRev Legal | Product",
-            "company": "LiteRev Legal | Company",
-            "blog": "LiteRev Legal | Blog",
-        }
-
-        with override_settings(
-            FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
-        ):
-            for route_name, expected_title in route_titles.items():
-                response = self.client.get(reverse(route_name))
-                self.assertEqual(response.status_code, 200)
-                self.assertTemplateUsed(response, "react_shell.html")
-                self.assertEqual(
-                    response.context["react_app_config"]["currentPath"],
-                    reverse(route_name),
-                )
-                self.assertEqual(
-                    response.context["react_page_title"], expected_title
-                )
-
-    def test_shell_exposes_missing_assets_state(self) -> None:
-        """The shell should expose when the React bundle is unavailable."""
+    def test_missing_bundle_shows_build_warning(self) -> None:
+        """The generic template should expose a missing bundle warning."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             missing_manifest_path = Path(tmp_dir) / "asset-manifest.json"
             with override_settings(
@@ -113,5 +78,6 @@ class PublicReactPageRouteTests(SimpleTestCase):
                 response = self.client.get(reverse("home"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["frontend_assets_missing"])
+        self.assertTemplateUsed(response, "generic.html")
+        self.assertFalse(response.context["frontend_bundle_available"])
         self.assertContains(response, "makim reactjs.build")

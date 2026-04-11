@@ -30,7 +30,7 @@ git checkout -b name-of-your-change
 The repository has split application roots plus per-library source roots:
 
 - `src/backend/` for Django configuration, ORM code, views, API endpoints, Celery wiring, app-local helpers under `literev/libs/`, templates, and static files.
-- `src/frontend/` for the React frontend application as the UI is migrated away from server-rendered pages.
+- `src/frontend/` for the React frontend application as the UI is migrated away from server-rendered pages, with routes/pages/components/browser-side libs owned by React.
 - `libs/<name>/src/` for each `lr_*` package that must remain free of Django imports and settings access.
 
 When moving logic around, use this split:

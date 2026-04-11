@@ -2,9 +2,8 @@ import { render, screen } from "@testing-library/react";
 
 import App from "../src/App";
 
-const baseShellContext = {
+const baseContext = {
   appName: "LiteRev Legal",
-  currentPath: "/",
   urls: {
     home: "/",
     search: "/search/",
@@ -21,29 +20,28 @@ const baseShellContext = {
   },
 };
 
+function renderAppAt(pathname, context = baseContext) {
+  window.history.pushState({}, "", pathname);
+  return render(<App initialContext={context} />);
+}
+
 describe("App", () => {
-  it("renders the migrated home page from the current path", () => {
-    render(<App shellContext={baseShellContext} />);
+  it("renders the migrated home page from router state", () => {
+    renderAppAt("/");
 
     expect(
       screen.getByRole("heading", {
         name: /smarter research\. better insights\./i,
       })
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /get started/i })
-    ).toHaveAttribute("href", "/search/");
+    expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute(
+      "href",
+      "/search/"
+    );
   });
 
-  it("renders the migrated team page from the current path", () => {
-    render(
-      <App
-        shellContext={{
-          ...baseShellContext,
-          currentPath: "/team/",
-        }}
-      />
-    );
+  it("renders the migrated team page from router state", () => {
+    renderAppAt("/team/");
 
     expect(
       screen.getByRole("heading", { name: /meet the team/i })
@@ -52,37 +50,25 @@ describe("App", () => {
   });
 
   it("renders placeholder pages for routes without migrated content", () => {
-    render(
-      <App
-        shellContext={{
-          ...baseShellContext,
-          currentPath: "/product/",
-        }}
-      />
-    );
+    renderAppAt("/product/");
 
-    expect(
-      screen.getByRole("heading", { name: /product/i })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /product/i })).toBeInTheDocument();
     expect(screen.getByText(/coming soon/i)).toBeInTheDocument();
   });
 
   it("renders authenticated navigation state", () => {
-    render(
-      <App
-        shellContext={{
-          ...baseShellContext,
-          user: {
-            email: "lawyer@example.com",
-            isAuthenticated: true,
-          },
-        }}
-      />
-    );
+    renderAppAt("/", {
+      ...baseContext,
+      user: {
+        email: "lawyer@example.com",
+        isAuthenticated: true,
+      },
+    });
 
     expect(screen.getByText(/lawyer@example\.com/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /logout/i })
-    ).toHaveAttribute("href", "/accounts/logout/");
+    expect(screen.getByRole("link", { name: /logout/i })).toHaveAttribute(
+      "href",
+      "/accounts/logout/"
+    );
   });
 });

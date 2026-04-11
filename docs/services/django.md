@@ -7,25 +7,26 @@ The Django service is the application-facing layer of `literev-legal`. It owns H
 Keep these concerns in `src/backend/`:
 
 - Django models, ORM queries, migrations, and admin integration.
-- Thin template views, the shared React-shell entry view, and Django REST Framework endpoints.
+- Thin template views, the generic frontend entry view, and Django REST Framework endpoints.
 - Celery tasks and workflow orchestration.
 - Settings access and environment-backed configuration.
 - App-only adapters that translate between Django models and framework-free contracts.
 
-The `src/frontend/` folder now powers the first React-owned public routes through a Django-served shell (`react_shell.html`). The authenticated workflow pages still live under `src/backend/` until later migration stages land.
+The `src/frontend/` folder now powers the first React-owned public routes through a minimal Django generic template (`generic.html`) plus React Router. The authenticated workflow pages still live under `src/backend/` until later migration stages land.
 
 ## App-Layer Structure
 
 ```text
 src/backend/literev/
   libs/          app-local Django-aware helper modules
-  api/            DRF endpoints and serializers
-  views.py        legacy/template-heavy workflow views
-  views_public.py single React-shell entry view for public pages
-  tasks.py        Celery tasks
+  api/           DRF endpoints and serializers
+  templatetags/  Django template tags for frontend asset resolution
+  views.py       legacy/template-heavy workflow views
+  views_public.py minimal generic frontend entry view
+  tasks.py       Celery tasks
 ```
 
-The reusable logic lives in standalone folders under repo-root `libs/`, while Django-specific helper modules stay under `src/backend/literev/libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. React shell asset resolution now lives in `literev.libs.frontend_shell`, so the entry view stays free of build-manifest logic.
+The reusable logic lives in standalone folders under repo-root `libs/`, while Django-specific helper modules stay under `src/backend/literev/libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. Frontend asset resolution now happens through `literev.templatetags.frontend`, and `views_public.py` only provides minimal bootstrap context for the React app.
 
 ## Management Commands
 
