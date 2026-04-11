@@ -1,1 +1,1 @@
-from lt_query import *  # noqa: F403
+from lt_query.parsing import *  # noqa: F403
