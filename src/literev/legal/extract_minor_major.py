@@ -3,8 +3,18 @@ from __future__ import annotations
 from django.conf import settings
 from openai import OpenAI
 
-from lt_legal.extract_minor_major import (
+# Private helpers are re-exported so tests can reach them via this shim.
+# They are not referenced directly in this module — the noqa comments keep
+# ruff from stripping them as "unused imports".
+from lt_legal.extract_minor_major import (  # noqa: F401
     Classification,
+    _fix_mojibake,
+    _ftfy,
+    _normalize_classif_payload,
+    _shield,
+    _tail_tokens,
+    _tlen,
+    _unshield,
     build_user_prompt,
     classify_chunks_llm,
     expected_ids,
