@@ -44,7 +44,9 @@ describe("App", () => {
     renderAppAt("/team/");
 
     expect(
-      screen.getByRole("heading", { name: /meet the team/i })
+      screen.getByRole("heading", {
+        name: /meet the team behind literev legal\./i,
+      })
     ).toBeInTheDocument();
     expect(screen.getByText(/aziza merzouki/i)).toBeInTheDocument();
   });

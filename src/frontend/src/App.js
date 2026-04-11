@@ -60,7 +60,12 @@ function App({ initialContext = null }) {
   const context = useMemo(() => getContext(initialContext), [initialContext]);
 
   return (
-    <Router>
+    <Router
+      future={{
+        v7_relativeSplatPath: true,
+        v7_startTransition: true,
+      }}
+    >
       <RouteDocumentTitle appName={context.appName} />
       <PublicLayout context={context}>
         <PublicRoutes context={context} />

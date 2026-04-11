@@ -12,7 +12,6 @@ function Home({ urls }) {
           <a
             className="fs-3 btn btn-primary btn-lg px-4 me-md-2 mt-4 mb-5"
             href={urls.search}
-            role="button"
           >
             Get Started
           </a>
