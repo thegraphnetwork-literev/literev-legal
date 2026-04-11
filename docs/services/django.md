@@ -18,16 +18,14 @@ The `src/frontend/` folder now powers the first React-owned public routes throug
 
 ```text
 src/backend/literev/
-  services/       orchestration and settings-backed adapters
-  repositories/   ORM and file persistence helpers
-  presenters/     template-facing and HTML-safe formatting helpers
+  libs/          app-local Django-aware helper modules
   api/            DRF endpoints and serializers
   views.py        legacy/template-heavy workflow views
   views_public.py single React-shell entry view for public pages
   tasks.py        Celery tasks
 ```
 
-The reusable logic lives in standalone folders under `libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. React shell asset resolution belongs in Django services/presenters so the entry view stays free of build-manifest logic.
+The reusable logic lives in standalone folders under repo-root `libs/`, while Django-specific helper modules stay under `src/backend/literev/libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. React shell asset resolution now lives in `literev.libs.frontend_shell`, so the entry view stays free of build-manifest logic.
 
 ## Management Commands
 
@@ -54,7 +52,7 @@ makim tests.import-boundaries
 
 Guidance:
 
-- Use `tests.app` when the change touches Django models, repositories, views, serializers, permissions, or Celery tasks.
+- Use `tests.app` when the change touches Django models, app-local helpers under `src/backend/literev/libs/`, views, serializers, permissions, or Celery tasks.
 - Use `tests.reactjs` when the change touches browser-side code under `src/frontend/`; it now pre-runs `reactjs.install` plus `reactjs.build`, then generates frontend coverage output under `src/frontend/coverage/` while executing the unit suite.
 - Use `tests.lib --lib <name>` with the kebab-case library directory name (for example `lr-query`) for framework-free package changes under `libs/lr-*/src` and `libs/lr-*/tests`; the task now records per-library coverage for the PR summary comment.
 - Run `tests.import-boundaries` whenever moving logic between `src/backend/` and `libs/`.

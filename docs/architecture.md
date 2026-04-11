@@ -12,9 +12,7 @@ src/
   backend/
     config/                  Django bootstrapping, settings, ASGI/WSGI/Celery
     literev/                 Django app: models, views, API, tasks
-      services/              Django orchestration and settings-backed adapters
-      repositories/          ORM/file persistence helpers
-      presenters/            HTML-safe and template-facing formatting helpers
+      libs/                  app-local Django-aware helper modules
     literev_core/            compatibility wrappers during the extraction cutover
     static/                  Django static assets plus shared styling/images for the React shell
   frontend/
@@ -79,10 +77,9 @@ src/backend/config + src/backend/literev
 Rules:
 
 - Code under `libs/` must not import Django, DRF, Celery, `django.conf.settings`, or modules from `src/backend/literev/`.
-- Django-specific orchestration belongs in `src/backend/literev/services/`.
-- ORM and file persistence belong in `src/backend/literev/repositories/`.
-- HTML rendering, `mark_safe`, and template-facing helpers belong in `src/backend/literev/presenters/`.
-- Compatibility wrappers may still exist in legacy modules during the cutover, but they should delegate into `libs/` rather than hosting new shared logic.
+- Django-aware, app-local helper logic belongs in `src/backend/literev/libs/`.
+- Reusable framework-free code belongs in repo-root `libs/lr-*`.
+- Compatibility wrappers may still exist in legacy modules during the cutover, but they should delegate into repo-root `libs/` rather than hosting new shared logic.
 
 The import-boundary check in `tests/import_boundaries/` enforces this rule in CI.
 
@@ -97,13 +94,13 @@ Browser / API client
 Django views + DRF endpoints
         |
         v
-Services / repositories / presenters
+App-local helpers under `literev/libs`
         |
         v
 Pure libraries under libs/lr-*
         |
         +--> Elasticsearch
-        +--> PostgreSQL via repositories
+        +--> PostgreSQL via Django ORM and app helpers
         +--> Redis / Celery workers
         +--> OpenAI / Hactar / Ollama backends
         +--> ChromaDB and other RAG storage
@@ -117,7 +114,7 @@ Pure libraries under libs/lr-*
 User query
   -> lr_query parses/validates Boolean syntax
   -> lr_search builds Elasticsearch requests and extracts metadata
-  -> repositories persist Document rows
+  -> Django app helpers persist Document rows
 ```
 
 ### 2. Preprocessing
@@ -125,7 +122,7 @@ User query
 ```text
 Document.raw_document_text
   -> lr_preprocessing language detection and cleanup
-  -> repositories update prepared/preprocessed fields
+  -> Django app helpers update prepared/preprocessed fields
 ```
 
 ### 3. Clustering

@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 
-from literev.presenters.frontend import build_frontend_shell_context
+from literev.libs.frontend_shell import build_frontend_shell_context
 
 
 def public_frontend_app(request: HttpRequest) -> HttpResponse:

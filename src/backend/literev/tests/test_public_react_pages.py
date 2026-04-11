@@ -8,7 +8,7 @@ from pathlib import Path
 from django.test import SimpleTestCase, override_settings
 from django.urls import resolve, reverse
 
-from literev.services.frontend import reset_frontend_asset_bundle_cache
+from literev.libs.frontend_shell import reset_frontend_asset_bundle_cache
 from literev.views_public import public_frontend_app
 
 

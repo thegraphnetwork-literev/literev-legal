@@ -644,9 +644,13 @@ def contentdocumenthl(
     raw_document_text = cast(str, document_rag.document.raw_document_text)
     html_text = cast(str, document_rag.document.document_html_text)
 
+    document_text: str
     if highlight_sents:
-        document_text = highlight_sentences_fuzzy(
-            raw_document_text.replace("\n", "<br>"), highlight_sents
+        document_text = cast(
+            str,
+            highlight_sentences_fuzzy(
+                raw_document_text.replace("\n", "<br>"), highlight_sents
+            ),
         )
     else:
         document_text = raw_document_text

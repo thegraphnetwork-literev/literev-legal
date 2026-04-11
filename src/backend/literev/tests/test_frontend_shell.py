@@ -7,7 +7,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase, override_settings
 
-from literev.services.frontend import (
+from literev.libs.frontend_shell import (
     FrontendAssetBundle,
     get_frontend_asset_bundle,
     reset_frontend_asset_bundle_cache,
