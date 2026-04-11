@@ -62,5 +62,6 @@ The main GitHub Actions workflow now mirrors the architecture:
 - `import_boundaries`: ensures `libs/` stays free of Django imports.
 - `lib_tests`: matrix job over changed `lt_*` packages on pull requests.
 - `app_tests`: Django regression suite when app-side code or shared tooling changes.
+- `coverage_report`: sticky pull-request comment that aggregates the app and per-library coverage summaries, even when one of the test jobs fails.
 
 On pushes to `main`, the workflow runs the full regression set across all libraries plus the app suite.

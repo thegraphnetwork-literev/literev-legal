@@ -305,7 +305,7 @@ jobs:
         run: makim tests.lib --lib ${{ matrix.lib }}
 
       - name: Build coverage summary
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() }}
         run: |
           mkdir -p coverage-reports
           OUT="coverage-reports/coverage-lib-${{ matrix.lib }}.md"
@@ -323,7 +323,7 @@ jobs:
           } > "$OUT"
 
       - name: Upload coverage summary
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-lib-${{ matrix.lib }}
@@ -436,7 +436,7 @@ jobs:
         run: makim tests.app
 
       - name: Build coverage summary
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() }}
         run: |
           mkdir -p coverage-reports
           OUT="coverage-reports/coverage-app.md"
@@ -454,7 +454,7 @@ jobs:
           } > "$OUT"
 
       - name: Upload coverage summary
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-app
@@ -476,7 +476,7 @@ jobs:
   coverage_report:
     name: Coverage PR Comment
     needs: [lib_tests, app_tests]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ always() && !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
