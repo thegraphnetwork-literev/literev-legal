@@ -7,7 +7,7 @@ The Django service is the application-facing layer of `literev-legal`. It owns H
 Keep these concerns in `src/backend/`:
 
 - Django models, ORM queries, migrations, and admin integration.
-- Thin template views, React-shell route adapters, and Django REST Framework endpoints.
+- Thin template views, the shared React-shell entry view, and Django REST Framework endpoints.
 - Celery tasks and workflow orchestration.
 - Settings access and environment-backed configuration.
 - App-only adapters that translate between Django models and framework-free contracts.
@@ -23,11 +23,11 @@ src/backend/literev/
   presenters/     template-facing and HTML-safe formatting helpers
   api/            DRF endpoints and serializers
   views.py        legacy/template-heavy workflow views
-  views_public.py thin React-shell route adapters for public pages
+  views_public.py single React-shell entry view for public pages
   tasks.py        Celery tasks
 ```
 
-The reusable logic lives in standalone folders under `libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. React shell asset resolution belongs in Django services/presenters so the route adapters stay free of build-manifest logic.
+The reusable logic lives in standalone folders under `libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. React shell asset resolution belongs in Django services/presenters so the entry view stays free of build-manifest logic.
 
 ## Management Commands
 

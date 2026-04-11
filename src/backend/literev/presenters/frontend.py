@@ -7,37 +7,22 @@ from django.urls import reverse
 
 from literev.services.frontend import get_frontend_asset_bundle
 
-PUBLIC_PAGE_TITLES: dict[str, str] = {
-    "home": "LiteRev Legal",
-    "team": "LiteRev Legal | Team",
-    "product": "LiteRev Legal | Product",
-    "company": "LiteRev Legal | Company",
-    "blog": "LiteRev Legal | Blog",
-}
 
-
-def build_public_page_props(
-    request: HttpRequest, page_name: str
-) -> dict[str, Any]:
-    """Build the React props for a public page shell.
+def build_frontend_app_config(request: HttpRequest) -> dict[str, Any]:
+    """Build the generic React app config for the Django shell.
 
     Parameters
     ----------
     request : HttpRequest
         Active Django request.
-    page_name : str
-        Public frontend page key.
 
     Returns
     -------
     dict[str, Any]
-        Serialized props consumed by the React app.
+        Serialized app config consumed by the React frontend.
     """
-    page_title = PUBLIC_PAGE_TITLES[page_name]
-
     return {
-        "page": page_name,
-        "pageTitle": page_title,
+        "appName": "LiteRev Legal",
         "currentPath": request.path,
         "user": {
             "isAuthenticated": bool(request.user.is_authenticated),
@@ -56,17 +41,13 @@ def build_public_page_props(
     }
 
 
-def build_public_page_context(
-    request: HttpRequest, page_name: str
-) -> dict[str, Any]:
-    """Build the Django template context for a React-served public page.
+def build_frontend_shell_context(request: HttpRequest) -> dict[str, Any]:
+    """Build the Django template context for the shared React shell.
 
     Parameters
     ----------
     request : HttpRequest
         Active Django request.
-    page_name : str
-        Public frontend page key.
 
     Returns
     -------
@@ -74,12 +55,11 @@ def build_public_page_context(
         Template context for ``react_shell.html``.
     """
     asset_bundle = get_frontend_asset_bundle()
-    page_props = build_public_page_props(request, page_name)
 
     return {
         "frontend_assets_missing": not asset_bundle.is_available,
-        "react_page_props": page_props,
-        "react_page_title": PUBLIC_PAGE_TITLES[page_name],
+        "react_app_config": build_frontend_app_config(request),
+        "react_page_title": "LiteRev Legal",
         "react_scripts": asset_bundle.scripts,
         "react_stylesheets": asset_bundle.stylesheets,
     }

@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import App from "../src/App";
 
 const baseShellContext = {
+  appName: "LiteRev Legal",
   currentPath: "/",
-  page: "home",
   urls: {
     home: "/",
     search: "/search/",
@@ -22,7 +22,7 @@ const baseShellContext = {
 };
 
 describe("App", () => {
-  it("renders the migrated home page", () => {
+  it("renders the migrated home page from the current path", () => {
     render(<App shellContext={baseShellContext} />);
 
     expect(
@@ -35,13 +35,12 @@ describe("App", () => {
     ).toHaveAttribute("href", "/search/");
   });
 
-  it("renders the migrated team page", () => {
+  it("renders the migrated team page from the current path", () => {
     render(
       <App
         shellContext={{
           ...baseShellContext,
           currentPath: "/team/",
-          page: "team",
         }}
       />
     );
@@ -58,7 +57,6 @@ describe("App", () => {
         shellContext={{
           ...baseShellContext,
           currentPath: "/product/",
-          page: "product",
         }}
       />
     );

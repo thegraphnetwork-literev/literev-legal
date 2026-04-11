@@ -25,7 +25,7 @@
     {% endfor %}
   </head>
   <body>
-    {{ react_page_props|json_script:"literev-react-props" }}
+    {{ react_app_config|json_script:"literev-react-config" }}
 
     <div id="root">
       {% if frontend_assets_missing %}

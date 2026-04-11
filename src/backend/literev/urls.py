@@ -11,7 +11,7 @@ from literev.views import (
     historicalpage,
     rag,
 )
-from literev.views_public import blog, company, home, product, team
+from literev.views_public import public_frontend_app
 
 from rest_framework.routers import DefaultRouter
 from literev.api import views as views_api
@@ -39,7 +39,7 @@ urlpatterns = [
         lambda request: HttpResponse("OK", status=200),
         name="status-view",
     ),
-    path("", home, name="home"),
+    path("", public_frontend_app, name="home"),
     path("search/", search, name="search"),
     path("running/", running, name="running"),
     path("historicalpage/", historicalpage, name="historicalpage"),
@@ -93,8 +93,8 @@ urlpatterns = [
         views_api.UpdateTableChoiceAPIView.as_view(),
         name="update-table-choice",
     ),
-    path("product/", product, name="product"),
-    path("company/", company, name="company"),
-    path("blog/", blog, name="blog"),
-    path("team/", team, name="team"),
+    path("product/", public_frontend_app, name="product"),
+    path("company/", public_frontend_app, name="company"),
+    path("blog/", public_frontend_app, name="blog"),
+    path("team/", public_frontend_app, name="team"),
 ]

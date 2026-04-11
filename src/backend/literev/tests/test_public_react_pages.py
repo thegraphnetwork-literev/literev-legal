@@ -6,9 +6,10 @@ import tempfile
 from pathlib import Path
 
 from django.test import SimpleTestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from literev.services.frontend import reset_frontend_asset_bundle_cache
+from literev.views_public import public_frontend_app
 
 
 class PublicReactPageRouteTests(SimpleTestCase):
@@ -40,8 +41,14 @@ class PublicReactPageRouteTests(SimpleTestCase):
         super().setUp()
         reset_frontend_asset_bundle_cache()
 
+    def test_public_routes_share_the_same_frontend_entry_view(self) -> None:
+        """All migrated public routes should resolve to one React entry view."""
+        for route_name in ["home", "team", "product", "company", "blog"]:
+            match = resolve(reverse(route_name))
+            self.assertIs(match.func, public_frontend_app)
+
     def test_home_route_renders_react_shell(self) -> None:
-        """The home route should render the React shell template."""
+        """The home route should render the shared React shell template."""
         with override_settings(
             FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
         ):
@@ -49,13 +56,15 @@ class PublicReactPageRouteTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "react_shell.html")
-        self.assertEqual(response.context["react_page_props"]["page"], "home")
+        self.assertEqual(
+            response.context["react_app_config"]["currentPath"], "/"
+        )
         self.assertContains(response, 'id="root"')
         self.assertContains(response, "css/main.test.css")
         self.assertContains(response, "js/main.test.js")
 
     def test_team_route_renders_react_shell(self) -> None:
-        """The team route should render the React shell template."""
+        """The team route should render the shared React shell template."""
         with override_settings(
             FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
         ):
@@ -63,7 +72,9 @@ class PublicReactPageRouteTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "react_shell.html")
-        self.assertEqual(response.context["react_page_props"]["page"], "team")
+        self.assertEqual(
+            response.context["react_app_config"]["currentPath"], "/team/"
+        )
 
     def test_placeholder_routes_render_react_shell(self) -> None:
         """Placeholder public routes should no longer depend on missing templates."""
@@ -77,7 +88,8 @@ class PublicReactPageRouteTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, "react_shell.html")
                 self.assertEqual(
-                    response.context["react_page_props"]["page"], route_name
+                    response.context["react_app_config"]["currentPath"],
+                    reverse(route_name),
                 )
 
     def test_shell_exposes_missing_assets_state(self) -> None:

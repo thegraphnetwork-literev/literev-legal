@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import "./App.css";
 
@@ -81,23 +81,47 @@ const PLACEHOLDER_COPY = {
   },
 };
 
-const DEFAULT_URLS = {
-  home: "/",
-  search: "/search/",
-  team: "/team/",
-  product: "/product/",
-  company: "/company/",
-  blog: "/blog/",
-  login: "/accounts/login/",
-  logout: "/accounts/logout/",
+const PAGE_TITLES = {
+  home: "LiteRev Legal",
+  team: "LiteRev Legal | Team",
+  product: "LiteRev Legal | Product",
+  company: "LiteRev Legal | Company",
+  blog: "LiteRev Legal | Blog",
+};
+
+const DEFAULT_APP_CONFIG = {
+  appName: "LiteRev Legal",
+  currentPath: "/",
+  urls: {
+    home: "/",
+    search: "/search/",
+    team: "/team/",
+    product: "/product/",
+    company: "/company/",
+    blog: "/blog/",
+    login: "/accounts/login/",
+    logout: "/accounts/logout/",
+  },
+  user: {
+    email: "",
+    isAuthenticated: false,
+  },
 };
 
 function staticAsset(path) {
   return `/static/${path}`;
 }
 
+function normalizePath(pathname) {
+  if (!pathname) {
+    return "/";
+  }
+
+  return pathname.endsWith("/") ? pathname : `${pathname}/`;
+}
+
 function resolvePageFromPath(pathname) {
-  const normalizedPath = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  const normalizedPath = normalizePath(pathname);
   const routeMap = {
     "/": "home",
     "/team/": "team",
@@ -109,53 +133,53 @@ function resolvePageFromPath(pathname) {
   return routeMap[normalizedPath] ?? "home";
 }
 
-function readShellContext() {
-  const propsElement = document.getElementById("literev-react-props");
-  if (!propsElement?.textContent) {
+function readShellConfig() {
+  const configElement = document.getElementById("literev-react-config");
+  if (!configElement?.textContent) {
     return null;
   }
 
   try {
-    return JSON.parse(propsElement.textContent);
+    return JSON.parse(configElement.textContent);
   } catch {
     return null;
   }
 }
 
-function getDefaultShellContext() {
-  const page = resolvePageFromPath(window.location.pathname);
+function getDefaultAppConfig() {
+  return {
+    ...DEFAULT_APP_CONFIG,
+    currentPath: window.location.pathname,
+  };
+}
+
+function normalizeShellConfig(shellConfig) {
+  const fallbackConfig = getDefaultAppConfig();
 
   return {
-    currentPath: window.location.pathname,
-    page,
-    pageTitle: "LiteRev Legal",
-    urls: DEFAULT_URLS,
+    ...fallbackConfig,
+    ...shellConfig,
+    currentPath: shellConfig?.currentPath ?? fallbackConfig.currentPath,
+    urls: {
+      ...DEFAULT_APP_CONFIG.urls,
+      ...(shellConfig?.urls ?? {}),
+    },
     user: {
-      email: "",
-      isAuthenticated: false,
+      ...DEFAULT_APP_CONFIG.user,
+      ...(shellConfig?.user ?? {}),
     },
   };
 }
 
-function normalizeShellContext(shellContext) {
-  const fallbackContext = getDefaultShellContext();
-  const mergedContext = {
-    ...fallbackContext,
-    ...shellContext,
-    urls: {
-      ...DEFAULT_URLS,
-      ...(shellContext?.urls ?? {}),
-    },
-    user: {
-      ...fallbackContext.user,
-      ...(shellContext?.user ?? {}),
-    },
-  };
+function useResolvedPage(shellConfig) {
+  const currentPath = shellConfig.currentPath || window.location.pathname;
+  const page = resolvePageFromPath(currentPath);
 
-  return {
-    ...mergedContext,
-    page: resolvePageFromPath(mergedContext.currentPath || window.location.pathname),
-  };
+  useEffect(() => {
+    document.title = PAGE_TITLES[page] ?? shellConfig.appName;
+  }, [page, shellConfig.appName]);
+
+  return page;
 }
 
 function Navigation({ currentPage, urls, user }) {
@@ -177,7 +201,7 @@ function Navigation({ currentPage, urls, user }) {
               alt="LiteRev logo"
               className="img-fluid"
               src={staticAsset("images/logo_sans_fond.png")}
-              style={{ maxHeight: '40px' }}
+              style={{ maxHeight: "40px" }}
             />
             <span className="fs-4 ms-2">
               Lite<span className="text-primary">Rev</span>
@@ -248,7 +272,7 @@ function Footer() {
       <div className="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top">
         <div className="col-md-8 d-flex align-items-center">
           <span className="fs-6 mb-3 mb-md-0 text-muted">
-            © 2026 LiteRev Legal · public routes served through the React shell.
+            © 2026 LiteRev Legal · public routes served through a single React shell.
           </span>
         </div>
       </div>
@@ -308,7 +332,7 @@ function HomePage({ urls }) {
       <div style={{ backgroundColor: "#f8f9fa" }}>
         <div className="container col-xxl-8 px-4 py-5">
           <div className="container-fluid py-5 text-center">
-            <h1 className="display-5 fw-bold text-center">About</h1>
+            <h2 className="display-5 fw-bold text-center">About</h2>
             <p className="col-md-10 text-start fs-4 mx-auto react-shell__lead">
               LiteRev Legal reduces legal research time by surfacing relationships
               between topics, decisions, and document clusters. The platform helps
@@ -351,15 +375,15 @@ function TeamPage() {
             Lite<span className="text-primary">Rev</span>
           </span>
           <div className="text-center text-light fs-2 fs-sm-3 fs-md-1 mt-5">
-            <span className="mb-4 d-block display-4 lh-1">
+            <h1 className="mb-4 d-block display-4 lh-1">
               Meet the team behind LiteRev Legal.
-            </span>
+            </h1>
           </div>
         </div>
       </div>
 
       <div className="container py-5 react-shell__team-section">
-        <h1 className="display-5 fw-bold text-center">Meet the Team</h1>
+        <h2 className="display-5 fw-bold text-center">Meet the Team</h2>
 
         <div className="row justify-content-center align-items-center g-4 mb-5 pt-5">
           <div className="col-md-8 d-flex flex-column align-items-center">
@@ -391,7 +415,7 @@ function TeamPage() {
           ))}
         </div>
 
-        <h2 className="text-center mb-4 pt-5">With the participation of</h2>
+        <h3 className="text-center mb-4 pt-5">With the participation of</h3>
       </div>
 
       <PartnersSection />
@@ -429,13 +453,13 @@ function PlaceholderPage({ pageKey, urls }) {
   );
 }
 
-function PublicLayout({ shellContext, children }) {
+function PublicLayout({ children, currentPage, shellConfig }) {
   return (
     <div className="react-shell bg-light min-vh-100">
       <Navigation
-        currentPage={shellContext.page}
-        urls={shellContext.urls}
-        user={shellContext.user}
+        currentPage={currentPage}
+        urls={shellConfig.urls}
+        user={shellConfig.user}
       />
       <main className="react-shell__content">{children}</main>
       <Footer />
@@ -443,29 +467,32 @@ function PublicLayout({ shellContext, children }) {
   );
 }
 
-function renderPage(shellContext) {
-  switch (shellContext.page) {
+function renderPage(currentPage, shellConfig) {
+  switch (currentPage) {
     case "team":
       return <TeamPage />;
     case "product":
     case "company":
     case "blog":
-      return <PlaceholderPage pageKey={shellContext.page} urls={shellContext.urls} />;
+      return (
+        <PlaceholderPage pageKey={currentPage} urls={shellConfig.urls} />
+      );
     case "home":
     default:
-      return <HomePage urls={shellContext.urls} />;
+      return <HomePage urls={shellConfig.urls} />;
   }
 }
 
 function App({ shellContext = null }) {
-  const resolvedShellContext = useMemo(
-    () => normalizeShellContext(shellContext ?? readShellContext()),
+  const shellConfig = useMemo(
+    () => normalizeShellConfig(shellContext ?? readShellConfig()),
     [shellContext]
   );
+  const currentPage = useResolvedPage(shellConfig);
 
   return (
-    <PublicLayout shellContext={resolvedShellContext}>
-      {renderPage(resolvedShellContext)}
+    <PublicLayout currentPage={currentPage} shellConfig={shellConfig}>
+      {renderPage(currentPage, shellConfig)}
     </PublicLayout>
   );
 }

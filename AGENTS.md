@@ -68,7 +68,7 @@ src/
     literev/               Main Django application
       models.py            All 10 Django models
       views.py             Legacy/template-heavy workflow views
-      views_public.py      Thin React-shell route adapters for public pages
+      views_public.py      Single React-shell entry view for public pages
       api/
         views.py           DRF API endpoints (viewsets + APIView)
         serializers.py     DRF serializers
@@ -493,29 +493,29 @@ component. **When you change code, update the corresponding doc file.**
 
 ## 10. Key File Reference
 
-| File                                                                                                 | Purpose                                          |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| [src/backend/literev/models.py](src/backend/literev/models.py)                                       | All Django models                                |
-| [src/backend/literev/api/views.py](src/backend/literev/api/views.py)                                 | DRF API endpoints                                |
-| [src/backend/literev/views_public.py](src/backend/literev/views_public.py)                           | Thin React-shell route adapters for public pages |
-| [src/backend/literev/templates/react_shell.html](src/backend/literev/templates/react_shell.html)     | Django template shell for React-owned routes     |
-| [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)                     | DRF serializers                                  |
-| [src/backend/literev/api/permissions.py](src/backend/literev/api/permissions.py)                     | Custom permission classes                        |
-| [src/backend/literev/libs/collectors.py](src/backend/literev/libs/collectors.py)                     | Elasticsearch query and document collection      |
-| [src/backend/literev/libs/nlp.py](src/backend/literev/libs/nlp.py)                                   | NLP processing, topic label generation           |
-| [src/backend/literev/libs/clustering.py](src/backend/literev/libs/clustering.py)                     | Clustering orchestration                         |
-| [src/backend/literev/libs/rag_pdf.py](src/backend/literev/libs/rag_pdf.py)                           | RAG answer generation (core, ~1,945 lines)       |
-| [src/backend/literev/libs/rag_classes.py](src/backend/literev/libs/rag_classes.py)                   | RAG wrapper and config classes                   |
-| [src/backend/literev/libs/parsing.py](src/backend/literev/libs/parsing.py)                           | Document parsing (~1,331 lines)                  |
-| [src/backend/literev/libs/pipeline.py](src/backend/literev/libs/pipeline.py)                         | End-to-end pipeline orchestration                |
-| [src/backend/literev/libs/table_choice.py](src/backend/literev/libs/table_choice.py)                 | Interactive selection/refinement logic           |
-| [src/backend/literev/libs/scoring.py](src/backend/literev/libs/scoring.py)                           | Document ranking and scoring                     |
-| [src/backend/literev/legal/extract_minor_major.py](src/backend/literev/legal/extract_minor_major.py) | French legal text section classification         |
-| [src/backend/literev_core/preprocessing.py](src/backend/literev_core/preprocessing.py)               | Shared text normalization pipeline               |
-| [src/backend/literev_core/clustering.py](src/backend/literev_core/clustering.py)                     | PaCMAP + HDBSCAN implementation                  |
-| [src/backend/config/settings/](src/backend/config/settings/)                                         | All Django settings modules                      |
-| [src/backend/config/celery.py](src/backend/config/celery.py)                                         | Celery app and task configuration                |
-| [.makim.yaml](.makim.yaml)                                                                           | All development and ops tasks                    |
-| [scripts/render_frontend_coverage_summary.py](scripts/render_frontend_coverage_summary.py)           | Formats frontend Jest coverage for CI            |
-| [pyproject.toml](pyproject.toml)                                                                     | Dependencies and tool configuration              |
-| [docs/contributing.md](docs/contributing.md)                                                         | Full developer setup guide                       |
+| File                                                                                                 | Purpose                                        |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [src/backend/literev/models.py](src/backend/literev/models.py)                                       | All Django models                              |
+| [src/backend/literev/api/views.py](src/backend/literev/api/views.py)                                 | DRF API endpoints                              |
+| [src/backend/literev/views_public.py](src/backend/literev/views_public.py)                           | Single React-shell entry view for public pages |
+| [src/backend/literev/templates/react_shell.html](src/backend/literev/templates/react_shell.html)     | Django template shell for React-owned routes   |
+| [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)                     | DRF serializers                                |
+| [src/backend/literev/api/permissions.py](src/backend/literev/api/permissions.py)                     | Custom permission classes                      |
+| [src/backend/literev/libs/collectors.py](src/backend/literev/libs/collectors.py)                     | Elasticsearch query and document collection    |
+| [src/backend/literev/libs/nlp.py](src/backend/literev/libs/nlp.py)                                   | NLP processing, topic label generation         |
+| [src/backend/literev/libs/clustering.py](src/backend/literev/libs/clustering.py)                     | Clustering orchestration                       |
+| [src/backend/literev/libs/rag_pdf.py](src/backend/literev/libs/rag_pdf.py)                           | RAG answer generation (core, ~1,945 lines)     |
+| [src/backend/literev/libs/rag_classes.py](src/backend/literev/libs/rag_classes.py)                   | RAG wrapper and config classes                 |
+| [src/backend/literev/libs/parsing.py](src/backend/literev/libs/parsing.py)                           | Document parsing (~1,331 lines)                |
+| [src/backend/literev/libs/pipeline.py](src/backend/literev/libs/pipeline.py)                         | End-to-end pipeline orchestration              |
+| [src/backend/literev/libs/table_choice.py](src/backend/literev/libs/table_choice.py)                 | Interactive selection/refinement logic         |
+| [src/backend/literev/libs/scoring.py](src/backend/literev/libs/scoring.py)                           | Document ranking and scoring                   |
+| [src/backend/literev/legal/extract_minor_major.py](src/backend/literev/legal/extract_minor_major.py) | French legal text section classification       |
+| [src/backend/literev_core/preprocessing.py](src/backend/literev_core/preprocessing.py)               | Shared text normalization pipeline             |
+| [src/backend/literev_core/clustering.py](src/backend/literev_core/clustering.py)                     | PaCMAP + HDBSCAN implementation                |
+| [src/backend/config/settings/](src/backend/config/settings/)                                         | All Django settings modules                    |
+| [src/backend/config/celery.py](src/backend/config/celery.py)                                         | Celery app and task configuration              |
+| [.makim.yaml](.makim.yaml)                                                                           | All development and ops tasks                  |
+| [scripts/render_frontend_coverage_summary.py](scripts/render_frontend_coverage_summary.py)           | Formats frontend Jest coverage for CI          |
+| [pyproject.toml](pyproject.toml)                                                                     | Dependencies and tool configuration            |
+| [docs/contributing.md](docs/contributing.md)                                                         | Full developer setup guide                     |
