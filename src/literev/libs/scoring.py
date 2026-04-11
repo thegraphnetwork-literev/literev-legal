@@ -1,5 +1,7 @@
 import logging
 
+from collections.abc import Iterable
+
 import joblib
 import numpy as np
 import spacy
@@ -278,35 +280,37 @@ def extract_keywords(expression: str) -> list[str]:
 
 
 def sort_documents_by_es_score(
-    project: Project, documents: list[Document]
+    project: Project, documents: Iterable[Document]
 ) -> list[Document]:
     """Sort documents using persisted Elasticsearch scores when available."""
+    document_list = list(documents)
     scores = get_es_scores(project)
 
     if scores:
         return sort_items_by_score(
-            documents, scores, lambda document: document.id
+            document_list, scores, lambda document: document.id
         )
 
     logging.warning(f"There is no es scores for project : {project.id}")
-    return list(documents)
+    return document_list
 
 
 def sort_by_es_score(
-    project: Project, tablechoice: QuerySet[TableChoice]
+    project: Project, tablechoice: Iterable[TableChoice]
 ) -> list[TableChoice]:
     """Sort table-choice rows using persisted Elasticsearch scores."""
+    tablechoice_list = list(tablechoice)
     scores = get_es_scores(project)
 
     if scores:
         return sort_items_by_score(
-            list(tablechoice),
+            tablechoice_list,
             scores,
             lambda row: row.document.id,
         )
 
     logging.warning(f"There is no es scores for project : {project.id}")
-    return list(tablechoice)
+    return tablechoice_list
 
 
 def sort_by_keyword_score(
@@ -349,7 +353,7 @@ def sort_by_keyword_score(
 def get_topic_and_hdbscan_score(
     hdbscan_scores: list[float],
     project: Project,
-    tablechoice: QuerySet[TableChoice],
+    tablechoice: Iterable[TableChoice],
 ) -> dict[int, dict[str, str | float]]:
     """Return topic labels and HDBSCAN scores for the selected documents."""
     list_id_docs = joblib.load(

@@ -3,7 +3,21 @@ from __future__ import annotations
 from django.conf import settings
 from openai import OpenAI
 
-from lt_legal import openai_llm_call as base_openai_llm_call
+from lt_legal.extract_minor_major import (
+    Classification,
+    build_user_prompt,
+    classify_chunks_llm,
+    expected_ids,
+    get_sentences,
+    materialize_classification,
+    normalize_text,
+    pack_chunks,
+    split_sentences_fr_legal,
+    validate_classification,
+)
+from lt_legal.extract_minor_major import (
+    openai_llm_call as base_openai_llm_call,
+)
 
 _openai_client = OpenAI(api_key=getattr(settings, "OPENAI_API_KEY", ""))
 
@@ -30,3 +44,18 @@ def openai_llm_call(
         retries=retries,
         base_backoff=base_backoff,
     )
+
+
+__all__ = [
+    "Classification",
+    "build_user_prompt",
+    "classify_chunks_llm",
+    "expected_ids",
+    "get_sentences",
+    "materialize_classification",
+    "normalize_text",
+    "openai_llm_call",
+    "pack_chunks",
+    "split_sentences_fr_legal",
+    "validate_classification",
+]

@@ -33,16 +33,7 @@ from rago.extensions.cache import CacheFile
 from rago.generation import OpenAIGen
 from rago.retrieval import StringRet
 
-from literev.legal.extract_minor_major import (
-    Classification,
-    classify_chunks_llm,
-    get_sentences,
-    materialize_classification,
-    normalize_text,
-    openai_llm_call,
-    pack_chunks,
-    split_sentences_fr_legal,
-)
+from literev.legal.extract_minor_major import openai_llm_call
 from literev.libs.chroma_utils import (
     chroma_client,
     # chroma_client_adm,
@@ -61,6 +52,15 @@ from literev.models import (
     ProjectDocumentRAG,
     ProjectRAG,
     ProjectRAGStats,
+)
+from lt_legal import (
+    Classification,
+    classify_chunks_llm,
+    get_sentences,
+    materialize_classification,
+    normalize_text,
+    pack_chunks,
+    split_sentences_fr_legal,
 )
 from lt_rag import (
     ClosedAnswerClassification as LtClosedAnswerClassification,
@@ -217,7 +217,9 @@ class OpenAIAnswerClient:
         )
 
     def get_answer(self, query, chunks):
-        answer_dict = {}
+        answer_dict: dict[str, Any] = {}
+        augmented: HactarAug | OpenAIAug
+        generation: HactarGen | OpenAIGen
 
         if settings.USE_HACTAR_LLM:
             augmented = HactarAug(
@@ -466,7 +468,7 @@ class StatsGenerator:
             output_max_length=256,
         )
 
-        categories = []
+        categories: list[str] = []
 
         for answer in answers:
             try:
@@ -768,7 +770,7 @@ class StatsGenerator:
     def tag_answers_considerations(
         self,
         considerations: list[str],
-        valid_rags: QuerySet[ProjectRAGStats],
+        valid_rags: QuerySet[ProjectDocumentRAG],
         classification_stats: dict[str, Any],
     ) -> list[Any]:
         """
@@ -881,21 +883,26 @@ class RagAnswersManager:
         self,
         cache_key: str,
         document: Document,
-        answer_dict: dict[str, str],
+        answer_dict: dict[str, Any],
         reason: str = "Réponse non disponible",
     ) -> None:
+        citation = str(answer_dict.get("citation", reason) or reason)
+        answer = str(answer_dict.get("answer", reason) or reason)
+        citation_context = answer_dict.get("citation_context", [])
+
         ProjectDocumentRAG.objects.create(
             project_rag=self.project_rag,
             document=document,
-            citation=answer_dict["citation_context"],
-            answer=answer_dict["answer"],
+            citation=citation,
+            answer=answer,
+            citation_context=citation_context,
         )
         DOCUMENT_CACHE.save(
             cache_key,
             {
-                "citation": reason,
-                "answer": answer_dict["answer"],
-                "citation_context": answer_dict["citation_context"],
+                "citation": citation,
+                "answer": answer,
+                "citation_context": citation_context,
             },
         )
         logger.debug(f"[RAG] Saved result to cache for article #{document.id}")
@@ -1066,20 +1073,18 @@ class RagAnswersManager:
         logger.debug("Starting RAG processing for documents.")
 
         # Getting documents queryset
-        queryset = Document.objects.filter(id__in=self.documents_ids).order_by(
-            "id"
+        documents = list(
+            Document.objects.filter(id__in=self.documents_ids).order_by("id")
         )
         if max_doc_ans:
-            queryset = sort_documents_by_es_score(
-                self.project_rag.project, queryset
+            documents = sort_documents_by_es_score(
+                self.project_rag.project, documents
             )
-        else:
-            queryset = list(queryset)
 
         self.project_rag.status = "questioning_documents"
         self.project_rag.save()
 
-        self.get_and_save_answers_from_documents(queryset, max_doc_ans)
+        self.get_and_save_answers_from_documents(documents, max_doc_ans)
 
         # Generating confidence score for answers
         self.project_rag.status = "generating_scores"
@@ -1439,6 +1444,8 @@ def get_answer_document_worker(
     payload, question, embedded_question, collection
 ):
     record_key = payload["record_key"]
+    block_section: dict[str, Any] = {}
+    answer = ""
     try:
         logging.info(
             f"Getting best chunks from chroma db, record key:{record_key}"
@@ -1468,7 +1475,7 @@ def get_answer_document_worker(
             }
             """
 
-        block_section_fallback = {
+        block_section_fallback: dict[str, list[str]] = {
             "Majeure": [],
             "Mineure-Faits": [],
             "Mineure-Subsommation": [],
@@ -1682,7 +1689,7 @@ class CustomRagAnswersGenerator:
                 response_format={"type": "json_object"},
                 temperature=0.1,
             )
-            summary = resp.choices[0].message.content.strip()
+            summary = (resp.choices[0].message.content or "").strip()
             logging.info("[OK] Summary generated")
 
         except Exception as e:
@@ -1703,9 +1710,9 @@ class CustomRagAnswersGenerator:
         self.project_rag.save()
         question = self.project_rag.query
         logging.info("Getting answers from documents")
-        documents = Document.objects.filter(
-            id__in=self.documents_ids
-        ).order_by("id")
+        documents = list(
+            Document.objects.filter(id__in=self.documents_ids).order_by("id")
+        )
         if max_doc_ans:
             documents = sort_documents_by_es_score(
                 self.project_rag.project, documents
@@ -1752,6 +1759,7 @@ class CustomRagAnswersGenerator:
             ProjectDocumentRAG.objects.create(
                 project_rag=self.project_rag,
                 document_id=doc_id,  # or document=Document.objects.get(id=doc_id)
+                citation="",
                 citation_context=sanitize_replace(block_section),
                 answer=flatten_and_sanitize(answer),
             )
