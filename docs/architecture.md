@@ -3,7 +3,7 @@
 ## What The System Does
 
 `literev-legal` helps users search, normalize, cluster, refine, and question French legal decisions.
-The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` is the React frontend scaffold for the future SPA. The user-facing flow is still Django-first for now, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
+The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes already render through a Django-served React shell, the authenticated workflow is still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
 
 ## Source Roots
 
@@ -16,11 +16,11 @@ src/
       repositories/          ORM/file persistence helpers
       presenters/            HTML-safe and template-facing formatting helpers
     literev_core/            compatibility wrappers during the extraction cutover
-    static/                  current static assets still served by Django
+    static/                  Django static assets plus shared styling/images for the React shell
   frontend/
     package.json             React application metadata and scripts
-    public/                  React public assets
-    src/                     React application source scaffold
+    public/                  React build-time public assets
+    src/                     React routes, layout, and page components
 
 libs/
   lr-contracts/
@@ -64,7 +64,7 @@ The repository relies on the installed Python environment to expose both the Dja
 The intended dependency graph is one-way:
 
 ```text
-src/frontend (future SPA)
+src/frontend (hybrid React routes)
         |
         v
    REST / browser calls
@@ -90,6 +90,8 @@ The import-boundary check in `tests/import_boundaries/` enforces this rule in CI
 
 ```text
 Browser / API client
+        |
+        +--> React shell routes served by Django
         |
         v
 Django views + DRF endpoints

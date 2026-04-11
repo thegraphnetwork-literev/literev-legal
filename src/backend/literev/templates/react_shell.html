@@ -1,0 +1,47 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible"
+          content="IE=edge" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
+    <title>{{ react_page_title }}</title>
+    <link rel="stylesheet"
+          href="{% static 'css/bootstrap.min.css' %}" />
+    <link href="{% static 'css/main.css' %}"
+          rel="stylesheet" />
+    <link href="{% static 'css/fontawesome.min.css' %}"
+          rel="stylesheet" />
+    <link href="{% static 'css/brands.min.css' %}"
+          rel="stylesheet" />
+    <link href="{% static 'css/solid.min.css' %}"
+          rel="stylesheet" />
+    {% for stylesheet in react_stylesheets %}
+      <link href="{% static stylesheet %}"
+            rel="stylesheet" />
+    {% endfor %}
+  </head>
+  <body>
+    {{ react_page_props|json_script:"literev-react-props" }}
+
+    <div id="root">
+      {% if frontend_assets_missing %}
+        <main class="container py-5 mt-5">
+          <div class="alert alert-warning mt-5"
+               role="alert">
+            Frontend assets are not available. Run <code>makim reactjs.build</code>
+            to build the React shell.
+          </div>
+        </main>
+      {% endif %}
+    </div>
+
+    {% for script in react_scripts %}
+      <script defer="defer"
+              src="{% static script %}"></script>
+    {% endfor %}
+  </body>
+</html>

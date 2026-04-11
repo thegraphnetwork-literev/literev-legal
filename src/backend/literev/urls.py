@@ -1,7 +1,6 @@
 from django.urls import path, include
 from django.http import HttpResponse
 from literev.views import (
-    HomePageView,
     search,
     running,
     projectpage,
@@ -11,11 +10,8 @@ from literev.views import (
     contentdocumenthl,
     historicalpage,
     rag,
-    product,
-    company,
-    blog,
-    team,
 )
+from literev.views_public import blog, company, home, product, team
 
 from rest_framework.routers import DefaultRouter
 from literev.api import views as views_api
@@ -43,7 +39,7 @@ urlpatterns = [
         lambda request: HttpResponse("OK", status=200),
         name="status-view",
     ),
-    path("", HomePageView.as_view(), name="home"),
+    path("", home, name="home"),
     path("search/", search, name="search"),
     path("running/", running, name="running"),
     path("historicalpage/", historicalpage, name="historicalpage"),
