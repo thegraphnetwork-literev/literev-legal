@@ -24,7 +24,7 @@ src/literev/
   tasks.py        Celery tasks
 ```
 
-The reusable logic lives in standalone folders under `libs/`. Django entrypoints load every `libs/*/src` root through `src/config/path_setup.py` before importing the application.
+The reusable logic lives in standalone folders under `libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup.
 
 ## Management Commands
 

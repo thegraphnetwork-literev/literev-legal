@@ -38,7 +38,7 @@ When moving logic around, use this split:
 - Put settings-backed wiring and ORM/file persistence in `src/literev/services/` and `src/literev/repositories/`.
 - Put HTML-safe formatting and template-facing helpers in `src/literev/presenters/`.
 
-`src/config/path_setup.py` bootstraps every `libs/*/src` directory for Django entrypoints.
+Install the project in editable mode before running Django entrypoints; the root package now resolves every `lt-*` library from `libs/` as a production dependency, and each library keeps its own `src/` layout.
 
 ## Development Workflow
 
@@ -87,7 +87,7 @@ docs: document the src and per-lib source-root split
 The most commonly updated documents are:
 
 - `docs/architecture.md` for high-level structure and dependency direction.
-- `docs/services/configuration.md` for settings and source-root bootstrapping.
+- `docs/services/configuration.md` for settings and dependency-based library installation.
 - `docs/services/django.md` for Django-side workflow and test commands.
 - `docs/index.md` for navigation and quick-start commands.
 

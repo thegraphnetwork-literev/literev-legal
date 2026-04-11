@@ -17,7 +17,7 @@ Use the `src/` layer for anything that touches Django, settings, persistence, or
 |---|---|
 | [architecture.md](architecture.md) | Current system layout, dependency boundaries, and end-to-end data flow |
 | [contributing.md](contributing.md) | Local setup, coding workflow, source-root conventions, and contribution checklist |
-| [services/configuration.md](services/configuration.md) | Environment variables, settings modules, and source-root bootstrapping |
+| [services/configuration.md](services/configuration.md) | Environment variables, settings modules, and dependency-based library installation |
 | [services/django.md](services/django.md) | Django service responsibilities, app-layer conventions, and test commands |
 
 ## Services & Operations

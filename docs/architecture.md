@@ -51,7 +51,7 @@ libs/
     tests/                package-local unit tests
 ```
 
-`src/config/path_setup.py` is responsible for adding each `libs/*/src` directory to `sys.path` before Django imports start in `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py`.
+The repository relies on the installed Python environment to expose both the Django app package and the extracted `lt_*` libraries; the entrypoints do not mutate `sys.path` at runtime.
 
 ## Dependency Direction
 

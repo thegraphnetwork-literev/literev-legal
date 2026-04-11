@@ -6,10 +6,7 @@ import redis
 
 from celery import Celery
 
-from config.path_setup import configure_source_roots
-
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
-configure_source_roots()
 
 app = Celery("literev-celery", include=["literev.tasks"])
 app.config_from_object("django.conf:settings", namespace="CELERY")

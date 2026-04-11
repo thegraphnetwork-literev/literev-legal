@@ -15,6 +15,14 @@ authors = [
 ]
 
 dependencies = [
+  "lt-contracts @ file:./libs/lt_contracts",
+  "lt-query @ file:./libs/lt_query",
+  "lt-search @ file:./libs/lt_search",
+  "lt-preprocessing @ file:./libs/lt_preprocessing",
+  "lt-clustering @ file:./libs/lt_clustering",
+  "lt-rag @ file:./libs/lt_rag",
+  "lt-refinement @ file:./libs/lt_refinement",
+  "lt-legal @ file:./libs/lt_legal",
   "elasticsearch >=8.12.1,<9.0.0",
   "django >=5.0.3",
   "django-allauth >=0.61.0",
@@ -99,9 +107,10 @@ Issues = "https://github.com/your-org-or-user/literev/issues"
 package-dir = { "" = "." }
 include-package-data = true
 
-# Prefer the inline 'find' form to prevent accidental extra keys
+# The Django application ships from src/; lt_* libraries are installed as
+# production dependencies from libs/<name>/.
 [tool.setuptools.packages]
-find = { where = ["src", "libs/lt_contracts/src", "libs/lt_query/src", "libs/lt_search/src", "libs/lt_preprocessing/src", "libs/lt_clustering/src", "libs/lt_rag/src", "libs/lt_refinement/src", "libs/lt_legal/src"], include = ["config*", "literev*", "literev_core*", "lt_*"] }
+find = { where = ["src"], include = ["config*", "literev*", "literev_core*"] }
 
 # Ensure non-Python files land in the wheel
 [tool.setuptools.package-data]
@@ -113,14 +122,6 @@ literev = [
   "static/**",
 ]
 literev_core = ["data/**"]
-lt_contracts = ["py.typed"]
-lt_query = ["py.typed"]
-lt_search = ["py.typed"]
-lt_preprocessing = ["py.typed", "data/**"]
-lt_clustering = ["py.typed"]
-lt_rag = ["py.typed"]
-lt_refinement = ["py.typed"]
-lt_legal = ["py.typed"]
 
 # ---------------- Tool configs (copied over) ----------------
 [tool.pytest.ini_options]

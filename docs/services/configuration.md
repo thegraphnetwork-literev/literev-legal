@@ -1,14 +1,15 @@
 # Configuration & Environment
 
-All runtime configuration is driven through environment variables and Django settings modules. The repository now also has a hybrid Python layout, so part of the configuration story is making `src/` plus every library-local `libs/*/src` importable everywhere.
+All runtime configuration is driven through environment variables and Django settings modules. The repository also uses standalone libraries under `libs/`, so part of the configuration story is making sure the Django app and each `lt-*` package are installed together in the active environment.
 
-## Source-Root Bootstrapping
+## Installed Packages
 
-The project uses standalone library folders under `libs/` in addition to the traditional `src/` layout.
+The project uses standalone library folders under `libs/` in addition to the Django app under `src/`.
 
-- `src/config/path_setup.py` adds each `libs/*/src` directory to `sys.path`.
-- `src/manage.py`, `src/config/asgi.py`, `src/config/wsgi.py`, and `src/config/celery.py` call that helper before importing Django components.
-- Tooling is configured to understand the app root and every library root through `pyproject.toml`.
+- `./scripts/install-prod.sh` and `./scripts/install-dev.sh` install the root package in editable mode.
+- The root `pyproject.toml` lists every `libs/lt_*` package as a production dependency using a local path reference.
+- Each library keeps its own `pyproject.toml` and `src/<package>/` layout, so the app environment installs them as real packages instead of bundling them into the root wheel.
+- Tooling is still configured to understand the app root and every library root through `pyproject.toml`.
 
 That means the following imports are all valid in the configured environment:
 
@@ -82,9 +83,10 @@ DJANGO_SETTINGS_MODULE=config.settings.dev
 
 ## Tooling Configuration
 
-`pyproject.toml` is configured so the dev tools understand both source roots:
+`pyproject.toml` is configured so the dev tools understand both the Django app and the standalone libraries:
 
-- `setuptools` package discovery searches `src` plus every `libs/*/src` root.
+- `setuptools` packages only the Django application from `src`.
+- The root project depends on every `libs/lt_*` package through local path production dependencies.
 - `pytest` sets `pythonpath` to `src` plus every `libs/*/src` root.
 - `ruff`, `mypy`, `coverage`, and `vulture` include both trees.
 - The import-boundary suite validates that packages under `libs/` stay Django-free.
