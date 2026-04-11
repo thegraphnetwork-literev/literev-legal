@@ -89,7 +89,7 @@ groups:
           REDIS_HOST: localhost
           SUGAR_ENV: test
         run: |
-          pytest --ds=config.settings.test -vvv tests/libs/${{ args.lib }}
+          pytest --ds=config.settings.test -vvv libs/${{ args.lib }}/tests
 
       libs-all:
         help: Run all extracted lib suites
@@ -99,7 +99,7 @@ groups:
           REDIS_HOST: localhost
           SUGAR_ENV: test
         run: |
-          pytest --ds=config.settings.test -vvv tests/libs
+          pytest --ds=config.settings.test -vvv libs
 
       app:
         help: Run Django app tests

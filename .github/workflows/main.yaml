@@ -120,28 +120,20 @@ jobs:
               - 'tests/import_boundaries/**'
             lt_contracts:
               - 'libs/lt_contracts/**'
-              - 'tests/libs/lt_contracts/**'
             lt_query:
               - 'libs/lt_query/**'
-              - 'tests/libs/lt_query/**'
             lt_search:
               - 'libs/lt_search/**'
-              - 'tests/libs/lt_search/**'
             lt_preprocessing:
               - 'libs/lt_preprocessing/**'
-              - 'tests/libs/lt_preprocessing/**'
             lt_clustering:
               - 'libs/lt_clustering/**'
-              - 'tests/libs/lt_clustering/**'
             lt_rag:
               - 'libs/lt_rag/**'
-              - 'tests/libs/lt_rag/**'
             lt_refinement:
               - 'libs/lt_refinement/**'
-              - 'tests/libs/lt_refinement/**'
             lt_legal:
               - 'libs/lt_legal/**'
-              - 'tests/libs/lt_legal/**'
 
       - id: matrix
         shell: bash

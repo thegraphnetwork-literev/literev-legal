@@ -1,14 +1,14 @@
 # Configuration & Environment
 
-All runtime configuration is driven through environment variables and Django settings modules. The repository now also has a two-root Python layout, so part of the configuration story is making both `src/` and `libs/` importable everywhere.
+All runtime configuration is driven through environment variables and Django settings modules. The repository now also has a hybrid Python layout, so part of the configuration story is making `src/` plus every library-local `libs/*/src` importable everywhere.
 
 ## Source-Root Bootstrapping
 
-The project uses repo-root `libs/` packages in addition to the traditional `src/` layout.
+The project uses standalone library folders under `libs/` in addition to the traditional `src/` layout.
 
-- `src/config/path_setup.py` adds the repo-root `libs/` directory to `sys.path`.
+- `src/config/path_setup.py` adds each `libs/*/src` directory to `sys.path`.
 - `src/manage.py`, `src/config/asgi.py`, `src/config/wsgi.py`, and `src/config/celery.py` call that helper before importing Django components.
-- Tooling is configured to understand both roots through `pyproject.toml`.
+- Tooling is configured to understand the app root and every library root through `pyproject.toml`.
 
 That means the following imports are all valid in the configured environment:
 
@@ -84,8 +84,8 @@ DJANGO_SETTINGS_MODULE=config.settings.dev
 
 `pyproject.toml` is configured so the dev tools understand both source roots:
 
-- `setuptools` package discovery searches `src` and `libs`.
-- `pytest` sets `pythonpath = ["src", "libs"]`.
+- `setuptools` package discovery searches `src` plus every `libs/*/src` root.
+- `pytest` sets `pythonpath` to `src` plus every `libs/*/src` root.
 - `ruff`, `mypy`, `coverage`, and `vulture` include both trees.
 - The import-boundary suite validates that packages under `libs/` stay Django-free.
 

@@ -3,7 +3,7 @@
 ## What The System Does
 
 `literev-legal` helps users search, normalize, cluster, refine, and question French legal decisions.
-The user-facing flow is still Django-first, but the core reusable algorithms now live in repo-root `libs/` packages so they can be tested without importing Django.
+The user-facing flow is still Django-first, but the core reusable algorithms now live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
 
 ## Source Roots
 
@@ -17,17 +17,41 @@ src/
   literev_core/           compatibility wrappers during the extraction cutover
 
 libs/
-  lt_contracts/           shared dataclasses and protocols
-  lt_query/               Boolean query parsing and Elasticsearch DSL generation
-  lt_search/              Elasticsearch collection and metadata extraction
-  lt_preprocessing/       language detection and text cleanup
-  lt_clustering/          TF-IDF, PaCMAP, HDBSCAN, Optuna orchestration
-  lt_refinement/          sorting, highlighting, topic-score shaping, chunking helpers
-  lt_rag/                 framework-free RAG payload, chunking, and cache helpers
-  lt_legal/               French legal sentence splitting and major/minor extraction
+  lt_contracts/
+    pyproject.toml        standalone library metadata
+    src/lt_contracts/     shared dataclasses and protocols
+    tests/                package-local unit tests
+  lt_query/
+    pyproject.toml        standalone library metadata
+    src/lt_query/         Boolean query parsing and Elasticsearch DSL generation
+    tests/                package-local unit tests
+  lt_search/
+    pyproject.toml        standalone library metadata
+    src/lt_search/        Elasticsearch collection and metadata extraction
+    tests/                package-local unit tests
+  lt_preprocessing/
+    pyproject.toml        standalone library metadata
+    src/lt_preprocessing/ preprocessing helpers and package data
+    tests/                package-local unit tests
+  lt_clustering/
+    pyproject.toml        standalone library metadata
+    src/lt_clustering/    TF-IDF, PaCMAP, HDBSCAN, and Optuna helpers
+    tests/                package-local unit tests
+  lt_refinement/
+    pyproject.toml        standalone library metadata
+    src/lt_refinement/    sorting, highlighting, and topic shaping helpers
+    tests/                package-local unit tests
+  lt_rag/
+    pyproject.toml        standalone library metadata
+    src/lt_rag/           framework-free RAG payload and chunking helpers
+    tests/                package-local unit tests
+  lt_legal/
+    pyproject.toml        standalone library metadata
+    src/lt_legal/         French legal sentence splitting and extraction
+    tests/                package-local unit tests
 ```
 
-`src/config/path_setup.py` is responsible for adding the repo-root `libs/` directory to `sys.path` before Django imports start in `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py`.
+`src/config/path_setup.py` is responsible for adding each `libs/*/src` directory to `sys.path` before Django imports start in `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py`.
 
 ## Dependency Direction
 
@@ -120,7 +144,7 @@ Question + selected corpus
 
 The test split now mirrors the architecture:
 
-- `tests/libs/lt_*/`: framework-free unit suites for each extracted library.
+- `libs/lt_*/tests/`: framework-free unit suites colocated with each extracted library.
 - `src/literev/tests/`: Django integration tests for views, tasks, models, and adapters.
 - `tests/import_boundaries/`: enforcement that `libs/` stays Django-free.
 

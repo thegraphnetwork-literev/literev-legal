@@ -4,10 +4,10 @@ Technical documentation for `literev-legal`, a French legal document analysis pl
 
 ## Source Layout
 
-The codebase now has two first-class Python source roots:
+The codebase now has one application source root plus standalone per-library source roots:
 
 - `src/`: Django application code, ORM models, views, Celery tasks, repositories, services, presenters, and configuration.
-- `libs/`: framework-free `lt_*` packages for reusable query, search, preprocessing, clustering, refinement, RAG, and legal logic.
+- `libs/<name>/src/`: framework-free `lt_*` packages for reusable query, search, preprocessing, clustering, refinement, RAG, and legal logic.
 
 Use the `src/` layer for anything that touches Django, settings, persistence, or HTTP. Keep the shared algorithms in `libs/` free of Django imports.
 

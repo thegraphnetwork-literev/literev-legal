@@ -27,10 +27,10 @@ git checkout -b name-of-your-change
 
 ## Source-Root Rules
 
-The repository has two import roots:
+The repository has one application root plus per-library source roots:
 
 - `src/` for Django configuration, ORM code, views, API endpoints, Celery wiring, repositories, services, and presenters.
-- `libs/` for `lt_*` packages that must remain free of Django imports and settings access.
+- `libs/<name>/src/` for each `lt_*` package that must remain free of Django imports and settings access.
 
 When moving logic around, use this split:
 
@@ -38,7 +38,7 @@ When moving logic around, use this split:
 - Put settings-backed wiring and ORM/file persistence in `src/literev/services/` and `src/literev/repositories/`.
 - Put HTML-safe formatting and template-facing helpers in `src/literev/presenters/`.
 
-`src/config/path_setup.py` bootstraps the repo-root `libs/` directory for Django entrypoints.
+`src/config/path_setup.py` bootstraps every `libs/*/src` directory for Django entrypoints.
 
 ## Development Workflow
 
@@ -72,12 +72,14 @@ Before opening or merging a pull request:
 
 ## Commit Messages
 
+Each standalone library now follows `libs/<name>/{pyproject.toml,README.md,src/<package>,tests}` so it can be moved into its own repository with minimal reshaping.
+
 Examples:
 
 ```text
 feat: extract refinement helpers into root libs
 fix: avoid eager lt_query boolean-query dependency during lib imports
-docs: document the src and libs source-root split
+docs: document the src and per-lib source-root split
 ```
 
 ## Documentation

@@ -14,10 +14,14 @@ FORBIDDEN_ROOTS = {
 }
 
 
+def iter_library_source_files(repo_root: Path) -> list[Path]:
+    return sorted((repo_root / "libs").glob("*/src/**/*.py"))
+
+
 def test_root_libs_do_not_import_django_or_app_modules() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     offending_imports: list[str] = []
-    for path in (repo_root / "libs").rglob("*.py"):
+    for path in iter_library_source_files(repo_root):
         tree = ast.parse(path.read_text(), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

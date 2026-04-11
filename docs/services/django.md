@@ -24,7 +24,7 @@ src/literev/
   tasks.py        Celery tasks
 ```
 
-The reusable logic lives in repo-root `libs/`. Django entrypoints load that source root through `src/config/path_setup.py` before importing the application.
+The reusable logic lives in standalone folders under `libs/`. Django entrypoints load every `libs/*/src` root through `src/config/path_setup.py` before importing the application.
 
 ## Management Commands
 
@@ -51,7 +51,7 @@ makim tests.import-boundaries
 Guidance:
 
 - Use `tests.app` when the change touches Django models, repositories, views, serializers, permissions, or Celery tasks.
-- Use `tests.lib --lib <name>` for framework-free package changes under `libs/lt_*`.
+- Use `tests.lib --lib <name>` for framework-free package changes under `libs/lt_*/src` and `libs/lt_*/tests`.
 - Run `tests.import-boundaries` whenever moving logic between `src/` and `libs/`.
 
 ## CI Layout
