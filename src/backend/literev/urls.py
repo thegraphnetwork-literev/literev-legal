@@ -1,20 +1,20 @@
-from django.urls import path, include
 from django.http import HttpResponse
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from literev.api import views as views_api
 from literev.views import (
-    search,
-    running,
-    projectpage,
-    generate_summary,
-    tableselect,
     contentdocument,
     contentdocumenthl,
+    generate_summary,
     historicalpage,
+    projectpage,
     rag,
+    running,
+    search,
+    tableselect,
 )
 from literev.views_public import public_frontend_app
-
-from rest_framework.routers import DefaultRouter
-from literev.api import views as views_api
 
 router = DefaultRouter()
 router.register(

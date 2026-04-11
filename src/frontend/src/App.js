@@ -66,18 +66,15 @@ const PARTNERS = [
 const PLACEHOLDER_COPY = {
   product: {
     heading: "Product",
-    description:
-      "The product page is being migrated into the React frontend. More details will land in a later stage.",
+    description: "Product details will be available here soon.",
   },
   company: {
     heading: "Company",
-    description:
-      "The company page is now routed through the React shell while the detailed content is prepared.",
+    description: "Company information will be available here soon.",
   },
   blog: {
     heading: "Blog",
-    description:
-      "The blog route is reserved in the React frontend and will receive migrated content in a later stage.",
+    description: "Articles and updates will be published here soon.",
   },
 };
 
@@ -272,7 +269,7 @@ function Footer() {
       <div className="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top">
         <div className="col-md-8 d-flex align-items-center">
           <span className="fs-6 mb-3 mb-md-0 text-muted">
-            © 2026 LiteRev Legal · public routes served through a single React shell.
+            © 2026 LiteRev Legal.
           </span>
         </div>
       </div>
@@ -433,7 +430,7 @@ function PlaceholderPage({ pageKey, urls }) {
           <div className="card shadow-sm border-0 react-shell__placeholder-card mt-5">
             <div className="card-body p-5 text-center">
               <span className="badge bg-light text-primary border mb-3">
-                Stage 1 migration
+                Coming soon
               </span>
               <h1 className="display-5 fw-bold">{copy.heading}</h1>
               <p className="fs-4 text-muted mb-4">{copy.description}</p>

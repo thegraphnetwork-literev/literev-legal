@@ -64,7 +64,7 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: /product/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/stage 1 migration/i)).toBeInTheDocument();
+    expect(screen.getByText(/coming soon/i)).toBeInTheDocument();
   });
 
   it("renders authenticated navigation state", () => {

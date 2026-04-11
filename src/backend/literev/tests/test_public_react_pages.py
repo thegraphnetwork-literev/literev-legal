@@ -59,6 +59,7 @@ class PublicReactPageRouteTests(SimpleTestCase):
         self.assertEqual(
             response.context["react_app_config"]["currentPath"], "/"
         )
+        self.assertEqual(response.context["react_page_title"], "LiteRev Legal")
         self.assertContains(response, 'id="root"')
         self.assertContains(response, "css/main.test.css")
         self.assertContains(response, "js/main.test.js")
@@ -75,21 +76,31 @@ class PublicReactPageRouteTests(SimpleTestCase):
         self.assertEqual(
             response.context["react_app_config"]["currentPath"], "/team/"
         )
+        self.assertEqual(
+            response.context["react_page_title"], "LiteRev Legal | Team"
+        )
 
     def test_placeholder_routes_render_react_shell(self) -> None:
         """Placeholder public routes should no longer depend on missing templates."""
-        route_names = ["product", "company", "blog"]
+        route_titles = {
+            "product": "LiteRev Legal | Product",
+            "company": "LiteRev Legal | Company",
+            "blog": "LiteRev Legal | Blog",
+        }
 
         with override_settings(
             FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
         ):
-            for route_name in route_names:
+            for route_name, expected_title in route_titles.items():
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, "react_shell.html")
                 self.assertEqual(
                     response.context["react_app_config"]["currentPath"],
                     reverse(route_name),
+                )
+                self.assertEqual(
+                    response.context["react_page_title"], expected_title
                 )
 
     def test_shell_exposes_missing_assets_state(self) -> None:
