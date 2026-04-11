@@ -104,24 +104,24 @@ class TableSelectHandler:
             refinement_id=self.refinement_id
         ).count()
 
-        user = cast(User, self.user)
-
         if current_iterations >= iteration_limit:
             self.context["iterations_limit_exceeded"] = True
             logger.warning(f"Iteration limit reached: {current_iterations}")
         else:
             update_checked_document_page(
-                user,
+                self.user,
                 self.project,
                 check_list_yes,
                 check_list_no,
                 check_list_maybe,
             )
 
-            update_check_list_iteration(user, self.project, self.iteration_id)
+            update_check_list_iteration(
+                self.user, self.project, self.iteration_id
+            )
 
             iterate_check_list(
-                user,
+                self.user,
                 self.project,
                 self.refinement_id,
                 self.iteration_id,
