@@ -51,7 +51,7 @@ makim tests.import-boundaries
 Guidance:
 
 - Use `tests.app` when the change touches Django models, repositories, views, serializers, permissions, or Celery tasks.
-- Use `tests.lib --lib <name>` for framework-free package changes under `libs/lt_*/src` and `libs/lt_*/tests`.
+- Use `tests.lib --lib <name>` for framework-free package changes under `libs/lt_*/src` and `libs/lt_*/tests`; the task now records per-library coverage for the PR summary comment.
 - Run `tests.import-boundaries` whenever moving logic between `src/` and `libs/`.
 
 ## CI Layout

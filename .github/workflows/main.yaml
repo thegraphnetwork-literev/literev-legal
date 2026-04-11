@@ -315,7 +315,7 @@ jobs:
             if [[ -f .coverage ]]; then
               echo '```'
               coverage report -m --skip-empty \
-                --include="libs/${{ matrix.lib }}/**" 2>&1 || true
+                --include="libs/${{ matrix.lib }}/src/**" 2>&1 || true
               echo '```'
             else
               echo "_No coverage data produced._"
