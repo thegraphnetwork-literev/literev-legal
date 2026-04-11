@@ -88,6 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       lib_matrix: ${{ steps.matrix.outputs.lib_matrix }}
+      all_libs: ${{ steps.matrix.outputs.all_libs }}
       run_libs: ${{ steps.matrix.outputs.run_libs }}
       run_app: ${{ steps.matrix.outputs.run_app }}
       run_import_boundaries: ${{ steps.matrix.outputs.run_import_boundaries }}
@@ -180,6 +181,7 @@ jobs:
           fi
 
           echo "lib_matrix=${lib_matrix}" >> "$GITHUB_OUTPUT"
+          echo "all_libs=${all_libs}" >> "$GITHUB_OUTPUT"
           echo "run_libs=${run_libs}" >> "$GITHUB_OUTPUT"
           echo "run_app=${run_app}" >> "$GITHUB_OUTPUT"
           echo "run_import_boundaries=${run_import_boundaries}" >> "$GITHUB_OUTPUT"
@@ -375,6 +377,33 @@ jobs:
       - name: Run lib suite
         run: makim tests.lib --lib ${{ matrix.lib }}
 
+      - name: Build coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p coverage-reports
+          OUT="coverage-reports/coverage-lib-${{ matrix.lib }}.md"
+          {
+            echo "### Lib \`${{ matrix.lib }}\`"
+            echo ""
+            if [[ -f .coverage ]]; then
+              echo '```'
+              coverage report -m --skip-empty \
+                --include="libs/${{ matrix.lib }}/**" 2>&1 || true
+              echo '```'
+            else
+              echo "_No coverage data produced._"
+            fi
+          } > "$OUT"
+
+      - name: Upload coverage summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lib-${{ matrix.lib }}
+          path: coverage-reports/coverage-lib-${{ matrix.lib }}.md
+          if-no-files-found: warn
+          retention-days: 7
+
   app_tests:
     name: App Tests
     needs: [check_branch, detect_changes]
@@ -480,6 +509,33 @@ jobs:
       - name: Run app suite
         run: makim tests.app
 
+      - name: Build coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p coverage-reports
+          OUT="coverage-reports/coverage-app.md"
+          {
+            echo "### App tests"
+            echo ""
+            if [[ -f .coverage ]]; then
+              echo '```'
+              coverage report -m --skip-empty \
+                --include="src/**" 2>&1 || true
+              echo '```'
+            else
+              echo "_No coverage data produced._"
+            fi
+          } > "$OUT"
+
+      - name: Upload coverage summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-app
+          path: coverage-reports/coverage-app.md
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Show Logs
         if: ${{ failure() }}
         run: sugar compose logs -- -n 100
@@ -490,6 +546,61 @@ jobs:
           docker rm -f test-redis 2>/dev/null || true
           sugar compose stop
           sugar compose down -- --volumes
+
+  coverage_report:
+    name: Coverage PR Comment
+    needs: [detect_changes, lib_tests, app_tests]
+    if: ${{ !cancelled() && needs.detect_changes.result == 'success' && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download coverage artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: coverage-reports
+          merge-multiple: true
+
+      - name: Build comment body
+        shell: bash
+        run: |
+          set -euo pipefail
+          BODY=/tmp/coverage-comment.md
+          {
+            echo "## Coverage summary"
+            echo ""
+            echo "_Per-job coverage report for this pull request._"
+            echo ""
+
+            if [[ -f coverage-reports/coverage-app.md ]]; then
+              cat coverage-reports/coverage-app.md
+            else
+              echo "### App tests"
+              echo ""
+              echo "_Not run in this PR._"
+            fi
+            echo ""
+
+            all_libs='${{ needs.detect_changes.outputs.all_libs }}'
+            echo "$all_libs" | jq -r '.[]' | while read -r lib; do
+              f="coverage-reports/coverage-lib-${lib}.md"
+              if [[ -f "$f" ]]; then
+                cat "$f"
+              else
+                echo "### Lib \`${lib}\`"
+                echo ""
+                echo "_Not run in this PR._"
+              fi
+              echo ""
+            done
+          } > "$BODY"
+
+      - name: Post sticky comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: coverage-report
+          path: /tmp/coverage-comment.md
 
   semantic_release_pr_title_check:
     name: Semantic Release PR Title Check
