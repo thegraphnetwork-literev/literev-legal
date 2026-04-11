@@ -479,6 +479,7 @@ jobs:
     if: ${{ always() && !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
+      issues: write
       pull-requests: write
     steps:
       - name: Download coverage artifacts
@@ -507,6 +508,9 @@ jobs:
             echo "## Coverage summary"
             echo ""
             echo "_Per-job coverage report for this pull request._"
+            echo ""
+            echo "- Run: [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            echo "- Commit: \`${GITHUB_SHA}\`"
             echo ""
 
             if [[ -f coverage-reports/coverage-app.md ]]; then
