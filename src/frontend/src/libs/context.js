@@ -5,6 +5,7 @@ const DEFAULT_CONTEXT = {
     search: "/search/",
     running: "/running/",
     historicalpage: "/historicalpage/",
+    projectBase: "/project/",
     team: "/team/",
     product: "/product/",
     company: "/company/",
@@ -20,6 +21,7 @@ const DEFAULT_CONTEXT = {
     runningProjects: "/api/project/running/",
     historicalProjects: "/api/project/historical/",
     historicalDeleteAll: "/api/project/historical/delete-all/",
+    projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
   },
   search: {

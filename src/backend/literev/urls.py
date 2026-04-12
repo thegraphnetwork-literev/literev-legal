@@ -3,13 +3,12 @@ from django.urls import URLPattern, URLResolver, include, path
 from rest_framework.routers import DefaultRouter
 
 from literev.api import project_lists as project_lists_api
+from literev.api import project_overview as project_overview_api
 from literev.api import search as search_api
 from literev.api import views as views_api
 from literev.views import (
     contentdocument,
     contentdocumenthl,
-    generate_summary,
-    projectpage,
     rag,
     tableselect,
 )
@@ -69,6 +68,36 @@ api_urlpatterns: list[URL] = [
         name="api-project-delete",
     ),
     path(
+        "projects/<int:project_id>/overview/",
+        project_overview_api.ProjectOverviewAPIView.as_view(),
+        name="api-project-overview",
+    ),
+    path(
+        "projects/<int:project_id>/filters/preview/",
+        project_overview_api.ProjectFilterPreviewAPIView.as_view(),
+        name="api-project-filter-preview",
+    ),
+    path(
+        "projects/<int:project_id>/refinements/",
+        project_overview_api.ProjectRefinementsAPIView.as_view(),
+        name="api-project-refinements",
+    ),
+    path(
+        "projects/<int:project_id>/refinements/<int:refinement_id>/",
+        project_overview_api.ProjectRefinementDetailAPIView.as_view(),
+        name="api-project-refinement-detail",
+    ),
+    path(
+        "projects/<int:project_id>/clusters/<int:cluster_id>/summary/",
+        project_overview_api.ProjectClusterSummaryAPIView.as_view(),
+        name="api-project-cluster-summary",
+    ),
+    path(
+        "projects/<int:project_id>/ask-top-docs/",
+        project_overview_api.ProjectAskTopDocumentsAPIView.as_view(),
+        name="api-project-ask-top-docs",
+    ),
+    path(
         "historical/",
         project_lists_api.HistoricalProjectsAPIView.as_view(),
         name="api-historical-projects",
@@ -96,7 +125,11 @@ urlpatterns: list[URL] = [
         authenticated_frontend_app,
         name="historicalpage",
     ),
-    path("project/<int:project_id>/", projectpage, name="projectpage"),
+    path(
+        "project/<int:project_id>/",
+        authenticated_frontend_app,
+        name="projectpage",
+    ),
     path(
         (
             "tableselect/<int:project_id>/<int:refinement_id>/"
@@ -119,11 +152,6 @@ urlpatterns: list[URL] = [
         "contentdocument_highlighted/<int:document_rag_id>/",
         contentdocumenthl,
         name="contentdocument_highlighted",
-    ),
-    path(
-        "generatesummary/<int:cluster_id>/",
-        generate_summary,
-        name="generate-summary",
     ),
     path("rag/<int:project_id>/", rag, name="project-rag-page"),
     path("rag/<int:project_id>/<int:rag_id>", rag, name="project-rag-id-page"),

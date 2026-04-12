@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 
-from http import HTTPStatus
 from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
@@ -11,35 +10,16 @@ from django.db.models import Q
 from django.http import (
     HttpRequest,
     HttpResponse,
-    JsonResponse,
 )
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from literev.libs.data_files import get_es_scores
 from literev.libs.document_content import highlight_sentences_fuzzy
-from literev.libs.nlp import nlp_topic_description
-from literev.libs.project_workflows import (
-    handle_filters_submission,
-    prepare_update_context,
-    projectpage_load_final_results,
-    remove_rag_history,
-    validate_project_access,
-)
-from literev.libs.select_functions import (
-    create_refinement,
-    get_filters,
-    get_rendered_filters,
-    remove_refinement,
-)
-from literev.libs.table_choice import (
-    create_iteration,
-    create_tablechoice_rag_iteration,
-    update_new_table_choice,
-)
+from literev.libs.project_workflows import remove_rag_history
+from literev.libs.select_functions import get_rendered_filters
 from literev.libs.tableselect_workflows import TableSelectHandler
 from literev.models import (
-    Cluster,
     Document,
     Project,
     ProjectDocumentRAG,
@@ -49,206 +29,9 @@ from literev.models import (
     TableChoice,
     User,
 )
-from literev.tasks import (
-    get_shared_projects_ids,
-    running_delete,
-)
+from literev.tasks import get_shared_projects_ids
 
 logging.basicConfig(level=logging.INFO)
-
-
-@login_required(login_url="/accounts/login/")
-def projectpage(
-    request: HttpRequest, project_id: int | None = None
-) -> HttpResponse:
-    """
-    Display the Refine project page.
-
-    This view handles project refinement operations, including filtering,
-    updates, and deletion.
-
-    Parameters
-    ----------
-    request : HttpRequest
-        The HTTP request object.
-    project_id : int | None
-        The ID of the project.
-
-    Returns
-    -------
-    HttpResponse
-        Rendered response for the project page.
-    """
-    user = cast(User, request.user)
-    actual_user = cast(User, request.user)
-    errors: list[str] = []
-    context: dict[str, list[str] | bool | int] = {"errors": errors}
-
-    project = validate_project_access(user, project_id) if project_id else None
-    if not project:
-        errors.append("Project not found or access denied.")
-        return redirect(reverse("search"))
-
-    if project.step == "getting_documents":
-        return redirect(reverse("search"))
-
-    context["is_finish"] = project.is_finish
-
-    if request.method == "POST":
-        if request.POST.get("get-refinement"):
-            refinement_id = request.POST.get("get-refinement")
-
-            if refinement_id:
-                # get refinement and go the table select
-                return redirect(
-                    reverse(
-                        "tableselect-default",
-                        kwargs={
-                            "project_id": project.id,
-                            "refinement_id": int(refinement_id),
-                        },
-                    )
-                )
-
-        if request.POST.get("remove-refinement"):
-            refinement_id = request.POST.get("remove-refinement")
-
-            if refinement_id:
-                remove_refinement(actual_user, project, int(refinement_id))
-
-        submit = request.POST.get("submit")
-
-        if submit == "filters":
-            filters = get_filters(request.POST)
-            context.update(handle_filters_submission(user, project, filters))
-
-        elif submit == "ask-top-docs":
-            create_tablechoice_rag_iteration(user, project)
-
-            return redirect(
-                reverse(
-                    "project-rag-page",
-                    kwargs={
-                        "project_id": project.id,
-                    },
-                )
-            )
-
-        elif submit == "update":
-            context.update(prepare_update_context(project))
-
-        elif submit == "remove-refinement":
-            refinement_id = request.POST.get("remove-refinement")
-            if refinement_id:
-                remove_refinement(user, project, int(refinement_id))
-
-        elif submit == "delete":
-            context["project_id"] = project.id
-            context["confirm_delete_project"] = True
-
-        elif submit == "confirm_delete_project":
-            running_delete(int(request.POST["project_id"]))
-            return redirect(reverse("search"))
-
-        elif submit == "continue":
-            document_pk_list_str = request.POST.get("document_pk_list", "")
-            document_pk_list = [int(pk) for pk in document_pk_list_str.split()]
-
-            filters_json = json.loads(request.POST.get("filters", ""))
-
-            update_new_table_choice(
-                user=actual_user,
-                project=project,
-                document_ids_list=document_pk_list,
-            )
-
-            refinement_name = request.POST.get("refinement-name", "No name")
-
-            number_documents = len(document_pk_list)
-
-            new_refinement_id = create_refinement(
-                actual_user,
-                project,
-                refinement_name,
-                number_documents,
-                filters_json,
-            )
-
-            create_iteration(actual_user, project, new_refinement_id)
-
-            return redirect(
-                reverse(
-                    "tableselect-default",
-                    kwargs={
-                        "project_id": project_id,
-                        "refinement_id": new_refinement_id,
-                    },
-                )
-            )
-
-    context.update(projectpage_load_final_results(user, project))
-
-    return render(request, "projectpage.html", context)
-
-
-def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
-    """Generate a cluster topic summary text by calling openAI API"""
-
-    # check if the request is ajax
-    is_ajax = request.headers.get("X-Requested-With", None) == "XMLHttpRequest"
-
-    # fails if request is not ajax
-    if not is_ajax:
-        return JsonResponse(
-            {
-                "message": (
-                    "Invalid Request. X-Requested-With header "
-                    "not found or not equal to XMLHttpRequest"
-                )
-            },
-            status=HTTPStatus.BAD_REQUEST,
-        )
-
-    # resolves POST requests only
-    if request.method == "POST":
-        # try to get cluster object
-        try:
-            cluster = Cluster.objects.get(pk=cluster_id)
-        except Cluster.DoesNotExist:
-            return JsonResponse(
-                {"message": f"Cluster with id={cluster_id} does not exist"},
-                status=HTTPStatus.NOT_FOUND,
-            )
-
-        summary_text = nlp_topic_description(cluster)
-
-        if not summary_text:
-            # in case the openai service is still not
-            # working and returning an empty string
-            return JsonResponse(
-                {
-                    "message": "Service Unavailable",
-                    "content": (
-                        "It seems the service is still not available. "
-                        "Please, try again later."
-                    ),
-                },
-                status=HTTPStatus.SERVICE_UNAVAILABLE,
-            )
-        else:
-            # update cluster summary text
-            cluster.summary = summary_text
-            cluster.save()
-            return JsonResponse(
-                {"message": "Success. Created.", "content": summary_text},
-                status=HTTPStatus.CREATED,
-            )
-    else:
-        # fails if request http method is not POST
-        return JsonResponse(
-            {"message": "Invalid Request. Http method should be POST"},
-            status=HTTPStatus.BAD_REQUEST,
-        )
 
 
 @login_required(login_url="/accounts/login/")

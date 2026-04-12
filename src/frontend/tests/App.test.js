@@ -6,6 +6,7 @@ const baseContext = {
   api: {
     historicalDeleteAll: "/api/project/historical/delete-all/",
     historicalProjects: "/api/project/historical/",
+    projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
     runningProjects: "/api/project/running/",
     searchConvertQuery: "/api/project/search/convert-query/",
@@ -36,6 +37,7 @@ const baseContext = {
     company: "/company/",
     historicalpage: "/historicalpage/",
     home: "/",
+    projectBase: "/project/",
     login: "/accounts/login/",
     logout: "/accounts/logout/",
     product: "/product/",
@@ -257,6 +259,155 @@ describe("App", () => {
         expect.objectContaining({ credentials: "same-origin" })
       );
     });
+  });
+
+
+  it("renders the project overview page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
+        cluster_summaries: [
+          {
+            cluster_id: 3,
+            cluster_order: 1,
+            representative_document: {
+              decision_type: "Decision",
+              document_id: "DOC-001",
+              procedure_type: "Appeal",
+              result: "ADMIS",
+            },
+            summary_text: "",
+            topic: "housing, rights, tenancy",
+            topic_color: "#ff00ff",
+            topic_label: "housing, rights, tenancy",
+            total_documents: 5,
+          },
+        ],
+        filters: {
+          refinement_count: 1,
+          refinement_limit: 15,
+          types: [
+            {
+              input_kind: "text",
+              label: "Keyword Search",
+              options: [],
+              placeholder: "Criteria",
+              value: "Keyword",
+            },
+          ],
+        },
+        no_clusters: false,
+        plot: null,
+        project: {
+          best_dbcv: 0.42,
+          can_ask_top_docs: true,
+          can_delete: true,
+          creation_date: "2026-04-12",
+          id: 5,
+          is_finish: true,
+          is_running: false,
+          is_shared: false,
+          name: "Overview Project",
+          natural_language_query: "",
+          processed_documents: 5,
+          progress: { kind: "status", label: "Plotting", message: "Plotting" },
+          query: '"housing"',
+          range_begin_date: "2020-01-01",
+          range_end_date: "2020-12-31",
+          selected_indices: ["chambre_administrative"],
+          step: "plotting",
+          step_label: "Plotting",
+          total_documents: 5,
+        },
+        refinements: [
+          {
+            can_delete: true,
+            filters: {},
+            id: 9,
+            name: "Initial refinement",
+            open_url: "/tableselect/5/9/",
+            owner_name: "lawyer@example.com",
+          },
+        ],
+      })
+    );
+
+    renderAppAt("/project/5/", authenticatedContext);
+
+    expect(
+      await screen.findByRole("heading", { name: /project: overview project/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/cluster summary table/i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/project/projects/5/overview/",
+      expect.objectContaining({ method: "GET" })
+    );
+  });
+
+  it("previews refinements from the project overview page", async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          cluster_summaries: [],
+          filters: {
+            refinement_count: 0,
+            refinement_limit: 15,
+            types: [
+              {
+                input_kind: "text",
+                label: "Keyword Search",
+                options: [],
+                placeholder: "Criteria",
+                value: "Keyword",
+              },
+            ],
+          },
+          no_clusters: true,
+          plot: null,
+          project: {
+            best_dbcv: 0.42,
+            can_ask_top_docs: true,
+            can_delete: true,
+            creation_date: "2026-04-12",
+            id: 5,
+            is_finish: true,
+            is_running: false,
+            is_shared: false,
+            name: "Overview Project",
+            natural_language_query: "",
+            processed_documents: 5,
+            progress: { kind: "status", label: "Plotting", message: "Plotting" },
+            query: '"housing"',
+            range_begin_date: "2020-01-01",
+            range_end_date: "2020-12-31",
+            selected_indices: ["chambre_administrative"],
+            step: "plotting",
+            step_label: "Plotting",
+            total_documents: 5,
+          },
+          refinements: [],
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          can_continue: true,
+          filters: {},
+          number_documents: 5,
+        })
+      );
+
+    renderAppAt("/project/5/", authenticatedContext);
+
+    await screen.findByRole("heading", { name: /project: overview project/i });
+    fireEvent.click(screen.getByRole("button", { name: /see all documents/i }));
+
+    expect(
+      await screen.findByText(/the refinement contains 5 documents\./i)
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      "/api/project/projects/5/filters/preview/",
+      expect.objectContaining({ method: "POST" })
+    );
   });
 
   it("renders the migrated team page from router state", () => {

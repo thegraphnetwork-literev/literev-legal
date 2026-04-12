@@ -74,6 +74,7 @@ src/
         views.py           DRF API endpoints for RAG/table-selection domains
         search.py          DRF endpoints for search validation, preview, and project creation
         project_lists.py   DRF endpoints for running/historical project lists and lifecycle actions
+        project_overview.py DRF endpoints for project overview, refinements, and cluster summary actions
         serializers.py     DRF serializers
         permissions.py     Custom permission classes
       libs/                App-local helper modules and core business logic
@@ -83,6 +84,7 @@ src/
         document_content.py  Text highlighting helpers
         search.py          Search validation, preview, and project-launch helpers
         project_listing.py Project list serialization, progress, sorting, and lifecycle helpers
+        project_overview.py Project overview, refinements, filters, and cluster summary helpers
         nlp.py             NLP processing, topic descriptions
         rag_pdf.py         RAG answer generation (~1,945 lines)
         rag_classes.py     RAG wrapper classes
@@ -210,6 +212,9 @@ All models live in
   preview, NL→boolean conversion, and project creation
 - Running/historical workflow endpoints live under `/api/project/running/`,
   `/api/project/historical/`, and `/api/project/projects/<id>/`
+- Project overview/refinement endpoints live under
+  `/api/project/projects/<id>/overview/`, `/filters/preview/`, `/refinements/`,
+  `/clusters/<cluster_id>/summary/`, and `/ask-top-docs/`
 - Serializers: `ProjectRAGSerializer`, `ProjectDocumentRAGSerializer` — see
   [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)
 
@@ -509,6 +514,7 @@ component. **When you change code, update the corresponding doc file.**
 | [src/backend/literev/api/views.py](src/backend/literev/api/views.py)                               | DRF API endpoints for non-search domains                          |
 | [src/backend/literev/api/search.py](src/backend/literev/api/search.py)                             | Search validation, preview, conversion, and project-creation APIs |
 | [src/backend/literev/api/project_lists.py](src/backend/literev/api/project_lists.py)               | Running/historical project list and lifecycle APIs                |
+| [src/backend/literev/api/project_overview.py](src/backend/literev/api/project_overview.py)         | Project overview, refinements, and cluster summary APIs           |
 | [src/backend/literev/views_public.py](src/backend/literev/views_public.py)                         | Generic frontend entry views and bootstrap context                |
 | [src/backend/literev/templatetags/frontend.py](src/backend/literev/templatetags/frontend.py)       | Frontend asset lookup template tags                               |
 | [src/backend/literev/templates/generic.html](src/backend/literev/templates/generic.html)           | Generic Django template that mounts React                         |
@@ -518,6 +524,7 @@ component. **When you change code, update the corresponding doc file.**
 | [src/backend/literev/libs/document_content.py](src/backend/literev/libs/document_content.py)       | Text highlighting helpers                                         |
 | [src/backend/literev/libs/search.py](src/backend/literev/libs/search.py)                           | Search validation, preview, and project-launch helpers            |
 | [src/backend/literev/libs/project_listing.py](src/backend/literev/libs/project_listing.py)         | Running/historical project list and lifecycle helpers             |
+| [src/backend/literev/libs/project_overview.py](src/backend/literev/libs/project_overview.py)       | Project overview, refinements, filters, and cluster summaries     |
 | [src/backend/literev/libs/nlp.py](src/backend/literev/libs/nlp.py)                                 | NLP processing, topic label generation                            |
 | [src/backend/literev/libs/rag_pdf.py](src/backend/literev/libs/rag_pdf.py)                         | RAG answer generation (core, ~1,945 lines)                        |
 | [src/backend/literev/libs/rag_classes.py](src/backend/literev/libs/rag_classes.py)                 | RAG wrapper and config classes                                    |

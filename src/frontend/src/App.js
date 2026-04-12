@@ -15,6 +15,7 @@ import Company from "./pages/company/company";
 import HistoricalPage from "./pages/historicalpage/historicalpage";
 import Home from "./pages/home/home";
 import Product from "./pages/product/product";
+import Project from "./pages/project/project";
 import Running from "./pages/running/running";
 import Search from "./pages/search/search";
 import Team from "./pages/team/team";
@@ -24,6 +25,7 @@ const PAGE_TITLES = {
   "/search/": "LiteRev Legal | Search",
   "/running/": "LiteRev Legal | Running Projects",
   "/historicalpage/": "LiteRev Legal | Historical Search",
+  "/project/": "LiteRev Legal | Project",
   "/team/": "LiteRev Legal | Team",
   "/product/": "LiteRev Legal | Product",
   "/company/": "LiteRev Legal | Company",
@@ -43,6 +45,10 @@ function RouteDocumentTitle({ appName }) {
 
   useEffect(() => {
     const normalizedPath = normalizePath(location.pathname);
+    if (normalizedPath.startsWith("/project/")) {
+      document.title = PAGE_TITLES["/project/"];
+      return;
+    }
     document.title = PAGE_TITLES[normalizedPath] ?? appName;
   }, [appName, location.pathname]);
 
@@ -55,6 +61,7 @@ function PublicRoutes({ context }) {
       <Route path="/" element={<Home urls={context.urls} />} />
       <Route path="/search/*" element={<Search context={context} />} />
       <Route path="/running/*" element={<Running context={context} />} />
+      <Route path="/project/:projectId/*" element={<Project context={context} />} />
       <Route
         path="/historicalpage/*"
         element={<HistoricalPage context={context} />}

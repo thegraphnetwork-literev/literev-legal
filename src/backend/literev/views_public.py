@@ -25,6 +25,7 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "search": reverse("search"),
             "running": reverse("running"),
             "historicalpage": reverse("historicalpage"),
+            "projectBase": reverse("projectpage", args=[0]).removesuffix("0/"),
             "team": reverse("team"),
             "product": reverse("product"),
             "company": reverse("company"),
@@ -40,6 +41,9 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "runningProjects": reverse("api-running-projects"),
             "historicalProjects": reverse("api-historical-projects"),
             "historicalDeleteAll": reverse("api-historical-delete-all"),
+            "projectApiBase": reverse(
+                "api-project-delete", args=[0]
+            ).removesuffix("0/"),
             "projectDeleteBase": reverse(
                 "api-project-delete", args=[0]
             ).removesuffix("0/"),

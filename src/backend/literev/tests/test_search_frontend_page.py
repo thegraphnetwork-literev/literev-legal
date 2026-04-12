@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 
+from literev.models import Project
 from literev.views_public import (
     AuthenticatedFrontendView,
     authenticated_frontend_app,
@@ -43,22 +44,44 @@ class AuthenticatedFrontendRouteTests(TestCase):
             email="search-view@example.com",
             password="secure-password",
         )
+        self.project = Project.objects.create(
+            user=self.user,
+            name="Frontend Project",
+            query='"housing"',
+            range_begin_date="2020-01-01",
+            range_end_date="2020-12-31",
+            total_documents=3,
+            selected_indices=["chambre_administrative"],
+            step="plotting",
+            is_finish=True,
+        )
 
     def test_authenticated_routes_share_the_same_frontend_entry_view(
         self,
     ) -> None:
-        for route_name in ["search", "running", "historicalpage"]:
-            match = resolve(reverse(route_name))
+        routes = [
+            reverse("search"),
+            reverse("running"),
+            reverse("historicalpage"),
+            reverse("projectpage", args=[self.project.id]),
+        ]
+        for route in routes:
+            match = resolve(route)
             self.assertIs(match.func, authenticated_frontend_app)
             self.assertIs(match.func.view_class, AuthenticatedFrontendView)
 
     def test_authenticated_routes_redirect_guests_to_login(self) -> None:
-        for route_name, next_path in [
-            ("search", "/search/"),
-            ("running", "/running/"),
-            ("historicalpage", "/historicalpage/"),
-        ]:
-            response = self.client.get(reverse(route_name))
+        routes = [
+            (reverse("search"), "/search/"),
+            (reverse("running"), "/running/"),
+            (reverse("historicalpage"), "/historicalpage/"),
+            (
+                reverse("projectpage", args=[self.project.id]),
+                f"/project/{self.project.id}/",
+            ),
+        ]
+        for route, next_path in routes:
+            response = self.client.get(route)
             self.assertEqual(response.status_code, 302)
             self.assertIn("/accounts/login/", response["Location"])
             self.assertIn(f"next={next_path}", response["Location"])
@@ -104,6 +127,10 @@ class AuthenticatedFrontendRouteTests(TestCase):
             response.context["context"]["api"]["projectDeleteBase"],
             "/api/project/projects/",
         )
+        self.assertEqual(
+            response.context["context"]["api"]["projectApiBase"],
+            "/api/project/projects/",
+        )
 
     def test_historical_route_exposes_historical_apis(self) -> None:
         self.client.force_login(self.user)
@@ -121,4 +148,24 @@ class AuthenticatedFrontendRouteTests(TestCase):
         self.assertEqual(
             response.context["context"]["api"]["historicalDeleteAll"],
             "/api/project/historical/delete-all/",
+        )
+
+    def test_project_route_exposes_project_base_urls(self) -> None:
+        self.client.force_login(self.user)
+
+        with override_settings(
+            FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
+        ):
+            response = self.client.get(
+                reverse("projectpage", args=[self.project.id])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["context"]["urls"]["projectBase"],
+            "/project/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["projectApiBase"],
+            "/api/project/projects/",
         )
