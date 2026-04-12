@@ -12,14 +12,18 @@ import PublicLayout from "./components/public/layout";
 import getContext from "./libs/context";
 import Blog from "./pages/blog/blog";
 import Company from "./pages/company/company";
+import HistoricalPage from "./pages/historicalpage/historicalpage";
 import Home from "./pages/home/home";
 import Product from "./pages/product/product";
+import Running from "./pages/running/running";
 import Search from "./pages/search/search";
 import Team from "./pages/team/team";
 
 const PAGE_TITLES = {
   "/": "LiteRev Legal",
   "/search/": "LiteRev Legal | Search",
+  "/running/": "LiteRev Legal | Running Projects",
+  "/historicalpage/": "LiteRev Legal | Historical Search",
   "/team/": "LiteRev Legal | Team",
   "/product/": "LiteRev Legal | Product",
   "/company/": "LiteRev Legal | Company",
@@ -50,6 +54,11 @@ function PublicRoutes({ context }) {
     <Routes>
       <Route path="/" element={<Home urls={context.urls} />} />
       <Route path="/search/*" element={<Search context={context} />} />
+      <Route path="/running/*" element={<Running context={context} />} />
+      <Route
+        path="/historicalpage/*"
+        element={<HistoricalPage context={context} />}
+      />
       <Route path="/team/*" element={<Team />} />
       <Route path="/product/*" element={<Product urls={context.urls} />} />
       <Route path="/company/*" element={<Company urls={context.urls} />} />

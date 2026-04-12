@@ -4,6 +4,7 @@ const DEFAULT_CONTEXT = {
     home: "/",
     search: "/search/",
     running: "/running/",
+    historicalpage: "/historicalpage/",
     team: "/team/",
     product: "/product/",
     company: "/company/",
@@ -16,6 +17,10 @@ const DEFAULT_CONTEXT = {
     searchValidate: "/api/project/search/validate/",
     searchPreview: "/api/project/search/preview/",
     searchProjects: "/api/project/search/projects/",
+    runningProjects: "/api/project/running/",
+    historicalProjects: "/api/project/historical/",
+    historicalDeleteAll: "/api/project/historical/delete-all/",
+    projectDeleteBase: "/api/project/projects/",
   },
   search: {
     clusteringMinDocuments: 0,

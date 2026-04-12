@@ -1,9 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import App from "../src/App";
 
 const baseContext = {
   api: {
+    historicalDeleteAll: "/api/project/historical/delete-all/",
+    historicalProjects: "/api/project/historical/",
+    projectDeleteBase: "/api/project/projects/",
+    runningProjects: "/api/project/running/",
     searchConvertQuery: "/api/project/search/convert-query/",
     searchPreview: "/api/project/search/preview/",
     searchProjects: "/api/project/search/projects/",
@@ -28,15 +32,16 @@ const baseContext = {
     ],
   },
   urls: {
-    home: "/",
-    search: "/search/",
-    running: "/running/",
-    team: "/team/",
-    product: "/product/",
-    company: "/company/",
     blog: "/blog/",
+    company: "/company/",
+    historicalpage: "/historicalpage/",
+    home: "/",
     login: "/accounts/login/",
     logout: "/accounts/logout/",
+    product: "/product/",
+    running: "/running/",
+    search: "/search/",
+    team: "/team/",
   },
   user: {
     email: "",
@@ -51,6 +56,13 @@ const authenticatedContext = {
     isAuthenticated: true,
   },
 };
+
+function jsonResponse(payload) {
+  return {
+    json: async () => payload,
+    ok: true,
+  };
+}
 
 function renderAppAt(pathname, context = baseContext) {
   window.history.pushState({}, "", pathname);
@@ -90,8 +102,8 @@ describe("App", () => {
   });
 
   it("evaluates searches from the React search page", async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      json: async () => ({
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
         can_cluster: true,
         can_continue: true,
         clustering_min_documents: 12,
@@ -102,9 +114,8 @@ describe("App", () => {
         range_end_date: "2020-12-31",
         selected_indices: ["chambre_administrative"],
         total_documents: 42,
-      }),
-      ok: true,
-    });
+      })
+    );
 
     renderAppAt("/search/", authenticatedContext);
 
@@ -138,6 +149,116 @@ describe("App", () => {
     );
   });
 
+  it("renders the running projects page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
+        projects: [
+          {
+            best_dbcv: 0,
+            can_delete: true,
+            can_open_project: true,
+            can_restart: true,
+            creation_date: "2026-04-12",
+            id: 5,
+            is_finish: false,
+            is_shared: false,
+            name: "Running Alpha",
+            processed_documents: 2,
+            progress: {
+              kind: "progress",
+              label: "2/10",
+              message: "Collecting documents",
+              percentage: 20,
+            },
+            project_url: "/project/5/",
+            query: '"alpha"',
+            range_begin_date: "2020-01-01",
+            range_end_date: "2020-12-31",
+            selected_indices: ["chambre_administrative"],
+            step: "getting_documents",
+            step_label: "Getting_Documents",
+            total_documents: 10,
+          },
+        ],
+      })
+    );
+
+    renderAppAt("/running/", authenticatedContext);
+
+    expect(
+      await screen.findByRole("heading", { name: /project status/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/running alpha/i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/project/running/",
+      expect.objectContaining({ credentials: "same-origin" })
+    );
+  });
+
+  it("filters historical projects from the React page", async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          projects: [],
+          query_filter: "",
+          sort_type: "more_documents_first",
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          projects: [
+            {
+              best_dbcv: 0.321,
+              can_delete: true,
+              can_open_project: true,
+              can_restart: false,
+              creation_date: "2026-04-12",
+              id: 9,
+              is_finish: true,
+              is_shared: false,
+              name: "Historical Water",
+              processed_documents: 3,
+              progress: { kind: "status", label: "Completed", message: "Completed" },
+              project_url: "/project/9/",
+              query: "water rights",
+              range_begin_date: "2020-01-01",
+              range_end_date: "2020-12-31",
+              selected_indices: ["chambre_administrative"],
+              step: "plotting",
+              step_label: "Plotting",
+              total_documents: 3,
+            },
+          ],
+          query_filter: "water",
+          sort_type: "less_documents_first",
+        })
+      );
+
+    renderAppAt("/historicalpage/", authenticatedContext);
+
+    expect(
+      await screen.findByRole("heading", { name: /historical search/i })
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^search$/i), {
+      target: { value: "water" },
+    });
+    fireEvent.change(screen.getByLabelText(/sorting type/i), {
+      target: { value: "less_documents_first" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+
+    expect(await screen.findByText(/historical water/i)).toBeInTheDocument();
+    expect(await screen.findByText(/filter by keywords: water/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenLastCalledWith(
+        "/api/project/historical/?search=water&sort_type=less_documents_first",
+        expect.objectContaining({ credentials: "same-origin" })
+      );
+    });
+  });
+
   it("renders the migrated team page from router state", () => {
     renderAppAt("/team/");
 
@@ -160,6 +281,14 @@ describe("App", () => {
     renderAppAt("/", authenticatedContext);
 
     expect(screen.getByText(/lawyer@example\.com/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /running/i })).toHaveAttribute(
+      "href",
+      "/running/"
+    );
+    expect(screen.getByRole("link", { name: /history/i })).toHaveAttribute(
+      "href",
+      "/historicalpage/"
+    );
     expect(screen.getByRole("link", { name: /logout/i })).toHaveAttribute(
       "href",
       "/accounts/logout/"

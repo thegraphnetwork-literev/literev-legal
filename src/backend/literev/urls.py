@@ -2,19 +2,21 @@ from django.http import HttpResponse
 from django.urls import URLPattern, URLResolver, include, path
 from rest_framework.routers import DefaultRouter
 
+from literev.api import project_lists as project_lists_api
 from literev.api import search as search_api
 from literev.api import views as views_api
 from literev.views import (
     contentdocument,
     contentdocumenthl,
     generate_summary,
-    historicalpage,
     projectpage,
     rag,
-    running,
     tableselect,
 )
-from literev.views_public import public_frontend_app, search_frontend_app
+from literev.views_public import (
+    authenticated_frontend_app,
+    public_frontend_app,
+)
 
 URL = URLPattern | URLResolver
 
@@ -51,6 +53,31 @@ api_urlpatterns: list[URL] = [
         search_api.SearchProjectAPIView.as_view(),
         name="api-search-projects",
     ),
+    path(
+        "running/",
+        project_lists_api.RunningProjectsAPIView.as_view(),
+        name="api-running-projects",
+    ),
+    path(
+        "running/<int:project_id>/restart/",
+        project_lists_api.RunningProjectRestartAPIView.as_view(),
+        name="api-running-project-restart",
+    ),
+    path(
+        "projects/<int:project_id>/",
+        project_lists_api.ProjectDeleteAPIView.as_view(),
+        name="api-project-delete",
+    ),
+    path(
+        "historical/",
+        project_lists_api.HistoricalProjectsAPIView.as_view(),
+        name="api-historical-projects",
+    ),
+    path(
+        "historical/delete-all/",
+        project_lists_api.HistoricalProjectsDeleteAllAPIView.as_view(),
+        name="api-historical-delete-all",
+    ),
 ]
 
 
@@ -62,12 +89,19 @@ urlpatterns: list[URL] = [
         name="status-view",
     ),
     path("", public_frontend_app, name="home"),
-    path("search/", search_frontend_app, name="search"),
-    path("running/", running, name="running"),
-    path("historicalpage/", historicalpage, name="historicalpage"),
+    path("search/", authenticated_frontend_app, name="search"),
+    path("running/", authenticated_frontend_app, name="running"),
+    path(
+        "historicalpage/",
+        authenticated_frontend_app,
+        name="historicalpage",
+    ),
     path("project/<int:project_id>/", projectpage, name="projectpage"),
     path(
-        "tableselect/<int:project_id>/<int:refinement_id>/<int:iteration_id>/page=<int:num>/order_by=<str:order_by>/",
+        (
+            "tableselect/<int:project_id>/<int:refinement_id>/"
+            "<int:iteration_id>/page=<int:num>/order_by=<str:order_by>/"
+        ),
         tableselect,
         name="tableselect",
     ),
@@ -105,7 +139,8 @@ urlpatterns: list[URL] = [
     ),
     path(
         (
-            "project/<int:project_id>/tablechoice/iteration/<int:iteration_id>/page/<int:page>/"
+            "project/<int:project_id>/tablechoice/iteration/"
+            "<int:iteration_id>/page/<int:page>/"
         ),
         views_api.UpdateTableChoiceAPIView.as_view(),
         name="update-table-choice",

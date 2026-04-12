@@ -3,7 +3,7 @@
 ## What The System Does
 
 `literev-legal` helps users search, normalize, cluster, refine, and question French legal decisions.
-The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes plus the authenticated `/search/` workflow already render through a minimal Django generic template and are routed inside React, the remaining authenticated workflow pages are still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
+The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes plus the authenticated `/search/`, `/running/`, and `/historicalpage/` workflows already render through a minimal Django generic template and are routed inside React, the remaining authenticated workflow pages are still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
 
 ## Source Roots
 
@@ -88,7 +88,7 @@ The import-boundary check in `tests/import_boundaries/` enforces this rule in CI
 ```text
 Browser / API client
         |
-        +--> generic Django template mounting React for `/`, `/team/`, `/product/`, `/company/`, `/blog/`, and `/search/`
+        +--> generic Django template mounting React for `/`, `/team/`, `/product/`, `/company/`, `/blog/`, `/search/`, `/running/`, and `/historicalpage/`
         |
         v
 Django views + DRF endpoints
@@ -116,6 +116,10 @@ User query
   -> `literev.libs.search` parses/validates Boolean syntax and counts Elasticsearch hits
   -> lr_search builds Elasticsearch requests and extracts metadata
   -> Django app helpers persist Document rows
+
+Project monitoring
+  -> React `/running/` and `/historicalpage/` pages call `/api/project/running/`, `/api/project/historical/`, and project lifecycle action endpoints
+  -> `literev.libs.project_listing` shapes progress, filtering, sorting, and lifecycle actions for project lists
 ```
 
 ### 2. Preprocessing

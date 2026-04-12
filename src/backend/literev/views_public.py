@@ -24,6 +24,7 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "home": reverse("home"),
             "search": reverse("search"),
             "running": reverse("running"),
+            "historicalpage": reverse("historicalpage"),
             "team": reverse("team"),
             "product": reverse("product"),
             "company": reverse("company"),
@@ -36,6 +37,12 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "searchValidate": reverse("api-search-validate"),
             "searchPreview": reverse("api-search-preview"),
             "searchProjects": reverse("api-search-projects"),
+            "runningProjects": reverse("api-running-projects"),
+            "historicalProjects": reverse("api-historical-projects"),
+            "historicalDeleteAll": reverse("api-historical-delete-all"),
+            "projectDeleteBase": reverse(
+                "api-project-delete", args=[0]
+            ).removesuffix("0/"),
         },
         "search": {
             "clusteringMinDocuments": settings.CLUSTERING_MIN_DOCUMENTS,
@@ -67,4 +74,4 @@ class AuthenticatedFrontendView(LoginRequiredMixin, FrontendView):
 
 
 public_frontend_app = PublicFrontendView.as_view()
-search_frontend_app = AuthenticatedFrontendView.as_view()
+authenticated_frontend_app = AuthenticatedFrontendView.as_view()

@@ -9,10 +9,13 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 
-from literev.views_public import AuthenticatedFrontendView, search_frontend_app
+from literev.views_public import (
+    AuthenticatedFrontendView,
+    authenticated_frontend_app,
+)
 
 
-class SearchFrontendRouteTests(TestCase):
+class AuthenticatedFrontendRouteTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
@@ -41,17 +44,24 @@ class SearchFrontendRouteTests(TestCase):
             password="secure-password",
         )
 
-    def test_search_route_uses_authenticated_frontend_entry_view(self) -> None:
-        match = resolve(reverse("search"))
-        self.assertIs(match.func, search_frontend_app)
-        self.assertIs(match.func.view_class, AuthenticatedFrontendView)
+    def test_authenticated_routes_share_the_same_frontend_entry_view(
+        self,
+    ) -> None:
+        for route_name in ["search", "running", "historicalpage"]:
+            match = resolve(reverse(route_name))
+            self.assertIs(match.func, authenticated_frontend_app)
+            self.assertIs(match.func.view_class, AuthenticatedFrontendView)
 
-    def test_search_route_redirects_guests_to_login(self) -> None:
-        response = self.client.get(reverse("search"))
-
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/accounts/login/", response["Location"])
-        self.assertIn("next=/search/", response["Location"])
+    def test_authenticated_routes_redirect_guests_to_login(self) -> None:
+        for route_name, next_path in [
+            ("search", "/search/"),
+            ("running", "/running/"),
+            ("historicalpage", "/historicalpage/"),
+        ]:
+            response = self.client.get(reverse(route_name))
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/accounts/login/", response["Location"])
+            self.assertIn(f"next={next_path}", response["Location"])
 
     def test_authenticated_search_route_renders_generic_frontend_template(
         self,
@@ -75,4 +85,40 @@ class SearchFrontendRouteTests(TestCase):
         self.assertEqual(
             response.context["context"]["search"]["sources"][0]["value"],
             "chambre_administrative",
+        )
+
+    def test_running_route_exposes_running_and_delete_apis(self) -> None:
+        self.client.force_login(self.user)
+
+        with override_settings(
+            FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
+        ):
+            response = self.client.get(reverse("running"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["context"]["api"]["runningProjects"],
+            "/api/project/running/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["projectDeleteBase"],
+            "/api/project/projects/",
+        )
+
+    def test_historical_route_exposes_historical_apis(self) -> None:
+        self.client.force_login(self.user)
+
+        with override_settings(
+            FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
+        ):
+            response = self.client.get(reverse("historicalpage"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["context"]["api"]["historicalProjects"],
+            "/api/project/historical/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["historicalDeleteAll"],
+            "/api/project/historical/delete-all/",
         )

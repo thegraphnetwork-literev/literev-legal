@@ -16,17 +16,9 @@ from django.http import (
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from literev.forms import HistoricalForm
 from literev.libs.data_files import get_es_scores
 from literev.libs.document_content import highlight_sentences_fuzzy
-from literev.libs.historical_functions import (
-    filter_and_sort_projects,
-    sort_all_projects,
-)
 from literev.libs.nlp import nlp_topic_description
-from literev.libs.pipeline import (
-    running_restart,
-)
 from literev.libs.project_workflows import (
     handle_filters_submission,
     prepare_update_context,
@@ -59,54 +51,10 @@ from literev.models import (
 )
 from literev.tasks import (
     get_shared_projects_ids,
-    remove_all_finished_projects,
     running_delete,
 )
 
 logging.basicConfig(level=logging.INFO)
-
-
-@login_required(login_url="/accounts/login/")
-def running(request: HttpRequest) -> HttpResponse:
-    context: dict[str, Any] = {}
-    context["delete_message"] = False
-    user = request.user
-
-    if request.method == "POST":
-        submit = request.POST["submit"]
-
-        if submit in ["reload", "cancel"]:
-            pass
-
-        if submit == "restart":
-            logging.info("Restarting project")
-            logging.info(request.POST)
-            project_id = request.POST["project_id"]
-            running_restart(project_id)
-
-        if submit == "delete":
-            project_id = request.POST["project_id"]
-            project = Project.objects.filter(pk=project_id).first()
-            context["project"] = project
-            context["delete_message"] = True
-
-        if submit == "confirm_delete":
-            project_id = request.POST["project_id"]
-            logging.info(f"Removing project: {project_id}")
-            running_delete(project_id)
-
-    # Include always the first project
-    projects = (
-        Project.objects.filter(
-            Q(user=user) | Q(id__in=get_shared_projects_ids())
-        )
-        .exclude(is_finish=True)
-        .order_by("-id")
-    )
-
-    context["projects"] = projects
-
-    return render(request, "running.html", context)
 
 
 @login_required(login_url="/accounts/login/")
@@ -280,7 +228,10 @@ def generate_summary(request: HttpRequest, cluster_id: int) -> HttpResponse:
             return JsonResponse(
                 {
                     "message": "Service Unavailable",
-                    "content": "It seems the service is still not available. Please, try again later.",
+                    "content": (
+                        "It seems the service is still not available. "
+                        "Please, try again later."
+                    ),
                 },
                 status=HTTPStatus.SERVICE_UNAVAILABLE,
             )
@@ -461,74 +412,6 @@ def contentdocumenthl(
     }
 
     return render(request, "hldocument.html", context)
-
-
-def historicalpage(request: HttpRequest) -> HttpResponse:
-    context: dict[str, Any] = {}
-
-    historical_form = HistoricalForm()
-    context["historical_form"] = historical_form
-    context["filter_by_query"] = False
-
-    user = cast(User, request.user)
-
-    if request.method == "POST":
-        submit = request.POST["submit"]
-
-        if submit == "historical":
-            historical_form = HistoricalForm(request.POST)
-            context["historical_form"] = historical_form
-            context["filter_by_query"] = True
-            context["query_filter"] = ""
-
-            if historical_form.is_valid():
-                search = historical_form.cleaned_data["search"]
-
-                keywords = search.split()
-                sort_type = request.POST.get("sort_type", "")
-
-                # filter according to keyword otherwise return
-                # all project projects
-                if keywords:
-                    context["query_filter"] = search
-
-                    context["projects_list"] = filter_and_sort_projects(
-                        user, keywords, sort_type
-                    )
-                else:
-                    context["projects_list"] = sort_all_projects(
-                        user, sort_type
-                    )
-
-                return render(request, "historicalpage.html", context)
-
-        if submit == "delete":
-            project_id = int(request.POST["project_id"])
-            project_name = request.POST["project_name"]
-            project_query = request.POST["project_query"]
-            context["delete_message"] = True
-            context["project_id"] = project_id
-            context["project_name"] = project_name
-            context["project_query"] = project_query
-
-        if submit == "confirm_delete":
-            project_id = int(request.POST["project_id"])
-            running_delete(project_id)
-
-        if submit == "delete_all_finished":
-            remove_all_finished_projects(user)
-
-    if not context["filter_by_query"]:
-        # get all finished project
-        project_list = Project.objects.filter(
-            (Q(user=user) & Q(is_finish=True))
-            | Q(id__in=get_shared_projects_ids())
-        ).order_by("-id")
-
-        if project_list.exists():
-            context["projects_list"] = project_list
-
-    return render(request, "historicalpage.html", context)
 
 
 def rag(
