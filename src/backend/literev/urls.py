@@ -5,13 +5,9 @@ from rest_framework.routers import DefaultRouter
 from literev.api import project_lists as project_lists_api
 from literev.api import project_overview as project_overview_api
 from literev.api import search as search_api
+from literev.api import table_selection as table_selection_api
 from literev.api import views as views_api
-from literev.views import (
-    contentdocument,
-    contentdocumenthl,
-    rag,
-    tableselect,
-)
+from literev.views import contentdocument, contentdocumenthl, rag
 from literev.views_public import (
     authenticated_frontend_app,
     public_frontend_app,
@@ -28,7 +24,6 @@ router.register(
     views_api.ProjectDocumentRAGViewSet,
     basename="projectdocumentsrag",
 )
-# router.register(r'project', views_api.ProjectViewSet, basename='project')
 
 api_urlpatterns: list[URL] = [
     path(r"", include(router.urls)),
@@ -98,6 +93,51 @@ api_urlpatterns: list[URL] = [
         name="api-project-ask-top-docs",
     ),
     path(
+        "tableselect/<int:project_id>/<int:refinement_id>/state/",
+        table_selection_api.TableSelectionStateAPIView.as_view(),
+        name="api-tableselect-state",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/selection/",
+        table_selection_api.TableSelectionUpdateAPIView.as_view(),
+        name="api-tableselect-selection",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/iterations/<int:iteration_id>/activate/",
+        table_selection_api.TableSelectionIterationActivateAPIView.as_view(),
+        name="api-tableselect-iteration-activate",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/iterations/<int:iteration_id>/",
+        table_selection_api.TableSelectionIterationDetailAPIView.as_view(),
+        name="api-tableselect-iteration-detail",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/iterate/",
+        table_selection_api.TableSelectionIterateAPIView.as_view(),
+        name="api-tableselect-iterate",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/reset/",
+        table_selection_api.TableSelectionResetAPIView.as_view(),
+        name="api-tableselect-reset",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/check-all/",
+        table_selection_api.TableSelectionCheckAllAPIView.as_view(),
+        name="api-tableselect-check-all",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/export/",
+        table_selection_api.TableSelectionExportAPIView.as_view(),
+        name="api-tableselect-export",
+    ),
+    path(
+        "tableselect/<int:project_id>/<int:refinement_id>/ask-selected/",
+        table_selection_api.TableSelectionAskSelectedAPIView.as_view(),
+        name="api-tableselect-ask-selected",
+    ),
+    path(
         "historical/",
         project_lists_api.HistoricalProjectsAPIView.as_view(),
         name="api-historical-projects",
@@ -111,7 +151,6 @@ api_urlpatterns: list[URL] = [
 
 
 urlpatterns: list[URL] = [
-    # enable these for celery
     path(
         "status/",
         lambda request: HttpResponse("OK", status=200),
@@ -120,11 +159,7 @@ urlpatterns: list[URL] = [
     path("", public_frontend_app, name="home"),
     path("search/", authenticated_frontend_app, name="search"),
     path("running/", authenticated_frontend_app, name="running"),
-    path(
-        "historicalpage/",
-        authenticated_frontend_app,
-        name="historicalpage",
-    ),
+    path("historicalpage/", authenticated_frontend_app, name="historicalpage"),
     path(
         "project/<int:project_id>/",
         authenticated_frontend_app,
@@ -135,12 +170,12 @@ urlpatterns: list[URL] = [
             "tableselect/<int:project_id>/<int:refinement_id>/"
             "<int:iteration_id>/page=<int:num>/order_by=<str:order_by>/"
         ),
-        tableselect,
+        authenticated_frontend_app,
         name="tableselect",
     ),
     path(
         "tableselect/<int:project_id>/<int:refinement_id>/",
-        tableselect,
+        authenticated_frontend_app,
         name="tableselect-default",
     ),
     path(
@@ -164,14 +199,6 @@ urlpatterns: list[URL] = [
         "api/project-rags-by-project/<int:project_id>/",
         views_api.ProjectRAGbyProjectIdAPIView.as_view(),
         name="projectrag-by-project",
-    ),
-    path(
-        (
-            "project/<int:project_id>/tablechoice/iteration/"
-            "<int:iteration_id>/page/<int:page>/"
-        ),
-        views_api.UpdateTableChoiceAPIView.as_view(),
-        name="update-table-choice",
     ),
     path("product/", public_frontend_app, name="product"),
     path("company/", public_frontend_app, name="company"),

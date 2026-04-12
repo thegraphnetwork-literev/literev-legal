@@ -8,6 +8,7 @@ const baseContext = {
     historicalProjects: "/api/project/historical/",
     projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
+    tableSelectionBase: "/api/project/tableselect/",
     runningProjects: "/api/project/running/",
     searchConvertQuery: "/api/project/search/convert-query/",
     searchPreview: "/api/project/search/preview/",
@@ -38,6 +39,7 @@ const baseContext = {
     historicalpage: "/historicalpage/",
     home: "/",
     projectBase: "/project/",
+    tableselectBase: "/tableselect/",
     login: "/accounts/login/",
     logout: "/accounts/logout/",
     product: "/product/",
@@ -406,6 +408,225 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenLastCalledWith(
       "/api/project/projects/5/filters/preview/",
+      expect.objectContaining({ method: "POST" })
+    );
+  });
+
+
+  it("renders the table-selection page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
+        canonical_url: `/tableselect/5/9/11/page=1/order_by=decision_date/`,
+        counts: {
+          chosen: 1,
+          initial: 2,
+          neighbour: 0,
+          total_display: 2,
+        },
+        current_iteration_id: 11,
+        filters: {
+          excluded_set_html: "",
+          union_sets_html: "(Keyword: housing)",
+        },
+        iterations: [
+          {
+            id: 11,
+            is_active: true,
+            is_parent: false,
+            is_root: true,
+            name: "Iteration 1: (2 documents)",
+            owner_id: 1,
+          },
+        ],
+        processing_filters: false,
+        project: {
+          can_iterate: true,
+          creation_date: "2026-04-12",
+          id: 5,
+          name: "Overview Project",
+          processed_documents: 2,
+          query: '"housing"',
+          range_begin_date: "2020-01-01",
+          range_end_date: "2020-12-31",
+          step: "plotting",
+          step_number: 0,
+        },
+        refinement: {
+          id: 9,
+          iterations_limit: 10,
+          name: "Housing refinement",
+        },
+        table: {
+          current_page: 1,
+          has_es_scores: false,
+          has_hdbscan_scores: false,
+          rows: [
+            {
+              content_url: "/contentdocument/1",
+              decision_date: "2020-01-01",
+              decision_type: "Decision 1",
+              document_pk: 1,
+              id: 101,
+              is_check: true,
+              is_initial: true,
+              procedure_type: "Appeal",
+              result: "ADMIS",
+              sample_document: "Housing contract excerpt",
+              standards: "CEDH.6",
+            },
+          ],
+          sort_by: "decision_date",
+          sort_options: [
+            { label: "Decision Date (Ascending)", value: "decision_date" },
+          ],
+          total_pages: 1,
+        },
+        urls: {
+          back_to_filter: "/project/5/",
+          default: "/tableselect/5/9/",
+          project_rag: "/rag/5/",
+        },
+        warnings: [],
+      })
+    );
+
+    renderAppAt(
+      "/tableselect/5/9/11/page=1/order_by=decision_date/",
+      authenticatedContext
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: /results table/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/keyword: housing/i)).toBeInTheDocument();
+    expect(await screen.findByText(/housing contract excerpt/i)).toBeInTheDocument();
+  });
+
+  it("updates bulk selection from the table-selection page", async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          canonical_url: `/tableselect/5/9/11/page=1/order_by=decision_date/`,
+          counts: { chosen: 1, initial: 2, neighbour: 0, total_display: 2 },
+          current_iteration_id: 11,
+          filters: { excluded_set_html: "", union_sets_html: "" },
+          iterations: [],
+          processing_filters: false,
+          project: {
+            can_iterate: true,
+            creation_date: "2026-04-12",
+            id: 5,
+            name: "Overview Project",
+            processed_documents: 2,
+            query: '"housing"',
+            range_begin_date: "2020-01-01",
+            range_end_date: "2020-12-31",
+            step: "plotting",
+            step_number: 0,
+          },
+          refinement: { id: 9, iterations_limit: 10, name: "Housing refinement" },
+          table: {
+            current_page: 1,
+            has_es_scores: false,
+            has_hdbscan_scores: false,
+            rows: [
+              {
+                content_url: "/contentdocument/1",
+                decision_date: "2020-01-01",
+                decision_type: "Decision 1",
+                document_pk: 1,
+                id: 101,
+                is_check: true,
+                is_initial: true,
+                procedure_type: "Appeal",
+                result: "ADMIS",
+                sample_document: "Housing contract excerpt",
+                standards: "CEDH.6",
+              },
+            ],
+            sort_by: "decision_date",
+            sort_options: [
+              { label: "Decision Date (Ascending)", value: "decision_date" },
+            ],
+            total_pages: 1,
+          },
+          urls: {
+            back_to_filter: "/project/5/",
+            default: "/tableselect/5/9/",
+            project_rag: "/rag/5/",
+          },
+          warnings: [],
+        })
+      )
+      .mockResolvedValueOnce(jsonResponse({ detail: "Selection updated." }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          canonical_url: `/tableselect/5/9/11/page=1/order_by=decision_date/`,
+          counts: { chosen: 2, initial: 2, neighbour: 0, total_display: 2 },
+          current_iteration_id: 11,
+          filters: { excluded_set_html: "", union_sets_html: "" },
+          iterations: [],
+          processing_filters: false,
+          project: {
+            can_iterate: true,
+            creation_date: "2026-04-12",
+            id: 5,
+            name: "Overview Project",
+            processed_documents: 2,
+            query: '"housing"',
+            range_begin_date: "2020-01-01",
+            range_end_date: "2020-12-31",
+            step: "plotting",
+            step_number: 0,
+          },
+          refinement: { id: 9, iterations_limit: 10, name: "Housing refinement" },
+          table: {
+            current_page: 1,
+            has_es_scores: false,
+            has_hdbscan_scores: false,
+            rows: [
+              {
+                content_url: "/contentdocument/1",
+                decision_date: "2020-01-01",
+                decision_type: "Decision 1",
+                document_pk: 1,
+                id: 101,
+                is_check: null,
+                is_initial: true,
+                procedure_type: "Appeal",
+                result: "ADMIS",
+                sample_document: "Housing contract excerpt",
+                standards: "CEDH.6",
+              },
+            ],
+            sort_by: "decision_date",
+            sort_options: [
+              { label: "Decision Date (Ascending)", value: "decision_date" },
+            ],
+            total_pages: 1,
+          },
+          urls: {
+            back_to_filter: "/project/5/",
+            default: "/tableselect/5/9/",
+            project_rag: "/rag/5/",
+          },
+          warnings: [],
+        })
+      );
+
+    renderAppAt(
+      "/tableselect/5/9/11/page=1/order_by=decision_date/",
+      authenticatedContext
+    );
+
+    await screen.findByRole("heading", { name: /results table/i });
+    fireEvent.click(screen.getByRole("button", { name: /check all to maybe/i }));
+
+    expect(await screen.findByText(/selection updated\./i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/project/tableselect/5/9/check-all/",
       expect.objectContaining({ method: "POST" })
     );
   });

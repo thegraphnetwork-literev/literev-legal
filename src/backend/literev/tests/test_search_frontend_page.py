@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 
-from literev.models import Project
+from literev.models import Project, ProjectRefinement
 from literev.views_public import (
     AuthenticatedFrontendView,
     authenticated_frontend_app,
@@ -55,6 +55,11 @@ class AuthenticatedFrontendRouteTests(TestCase):
             step="plotting",
             is_finish=True,
         )
+        self.refinement = ProjectRefinement.objects.create(
+            project=self.project,
+            owner=self.user,
+            name="Frontend Refinement",
+        )
 
     def test_authenticated_routes_share_the_same_frontend_entry_view(
         self,
@@ -64,6 +69,20 @@ class AuthenticatedFrontendRouteTests(TestCase):
             reverse("running"),
             reverse("historicalpage"),
             reverse("projectpage", args=[self.project.id]),
+            reverse(
+                "tableselect-default",
+                args=[self.project.id, self.refinement.id],
+            ),
+            reverse(
+                "tableselect",
+                args=[
+                    self.project.id,
+                    self.refinement.id,
+                    1,
+                    1,
+                    "decision_date",
+                ],
+            ),
         ]
         for route in routes:
             match = resolve(route)
@@ -78,6 +97,29 @@ class AuthenticatedFrontendRouteTests(TestCase):
             (
                 reverse("projectpage", args=[self.project.id]),
                 f"/project/{self.project.id}/",
+            ),
+            (
+                reverse(
+                    "tableselect-default",
+                    args=[self.project.id, self.refinement.id],
+                ),
+                f"/tableselect/{self.project.id}/{self.refinement.id}/",
+            ),
+            (
+                reverse(
+                    "tableselect",
+                    args=[
+                        self.project.id,
+                        self.refinement.id,
+                        1,
+                        1,
+                        "decision_date",
+                    ],
+                ),
+                (
+                    f"/tableselect/{self.project.id}/{self.refinement.id}/"
+                    "1/page=1/order_by=decision_date/"
+                ),
             ),
         ]
         for route, next_path in routes:
@@ -162,10 +204,32 @@ class AuthenticatedFrontendRouteTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.context["context"]["urls"]["projectBase"],
-            "/project/",
+            response.context["context"]["urls"]["projectBase"], "/project/"
         )
         self.assertEqual(
             response.context["context"]["api"]["projectApiBase"],
             "/api/project/projects/",
+        )
+
+    def test_tableselect_route_exposes_tableselect_base_urls(self) -> None:
+        self.client.force_login(self.user)
+
+        with override_settings(
+            FRONTEND_ASSET_MANIFEST_PATH=self.manifest_path
+        ):
+            response = self.client.get(
+                reverse(
+                    "tableselect-default",
+                    args=[self.project.id, self.refinement.id],
+                )
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["context"]["urls"]["tableselectBase"],
+            "/tableselect/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["tableSelectionBase"],
+            "/api/project/tableselect/",
         )

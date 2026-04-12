@@ -6,6 +6,7 @@ const DEFAULT_CONTEXT = {
     running: "/running/",
     historicalpage: "/historicalpage/",
     projectBase: "/project/",
+    tableselectBase: "/tableselect/",
     team: "/team/",
     product: "/product/",
     company: "/company/",
@@ -23,6 +24,7 @@ const DEFAULT_CONTEXT = {
     historicalDeleteAll: "/api/project/historical/delete-all/",
     projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
+    tableSelectionBase: "/api/project/tableselect/",
   },
   search: {
     clusteringMinDocuments: 0,

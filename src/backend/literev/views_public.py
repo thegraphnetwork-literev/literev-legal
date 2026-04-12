@@ -26,6 +26,9 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "running": reverse("running"),
             "historicalpage": reverse("historicalpage"),
             "projectBase": reverse("projectpage", args=[0]).removesuffix("0/"),
+            "tableselectBase": reverse(
+                "tableselect-default", args=[0, 0]
+            ).removesuffix("0/0/"),
             "team": reverse("team"),
             "product": reverse("product"),
             "company": reverse("company"),
@@ -47,6 +50,9 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "projectDeleteBase": reverse(
                 "api-project-delete", args=[0]
             ).removesuffix("0/"),
+            "tableSelectionBase": reverse(
+                "api-tableselect-state", args=[0, 0]
+            ).removesuffix("0/0/state/"),
         },
         "search": {
             "clusteringMinDocuments": settings.CLUSTERING_MIN_DOCUMENTS,

@@ -19,6 +19,7 @@ import Project from "./pages/project/project";
 import Running from "./pages/running/running";
 import Search from "./pages/search/search";
 import Team from "./pages/team/team";
+import TableSelection from "./pages/tableselect/tableselect";
 
 const PAGE_TITLES = {
   "/": "LiteRev Legal",
@@ -26,6 +27,7 @@ const PAGE_TITLES = {
   "/running/": "LiteRev Legal | Running Projects",
   "/historicalpage/": "LiteRev Legal | Historical Search",
   "/project/": "LiteRev Legal | Project",
+  "/tableselect/": "LiteRev Legal | Results Table",
   "/team/": "LiteRev Legal | Team",
   "/product/": "LiteRev Legal | Product",
   "/company/": "LiteRev Legal | Company",
@@ -49,6 +51,10 @@ function RouteDocumentTitle({ appName }) {
       document.title = PAGE_TITLES["/project/"];
       return;
     }
+    if (normalizedPath.startsWith("/tableselect/")) {
+      document.title = PAGE_TITLES["/tableselect/"];
+      return;
+    }
     document.title = PAGE_TITLES[normalizedPath] ?? appName;
   }, [appName, location.pathname]);
 
@@ -62,6 +68,10 @@ function PublicRoutes({ context }) {
       <Route path="/search/*" element={<Search context={context} />} />
       <Route path="/running/*" element={<Running context={context} />} />
       <Route path="/project/:projectId/*" element={<Project context={context} />} />
+      <Route
+        path="/tableselect/*"
+        element={<TableSelection context={context} />}
+      />
       <Route
         path="/historicalpage/*"
         element={<HistoricalPage context={context} />}

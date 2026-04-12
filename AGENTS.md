@@ -71,10 +71,11 @@ src/
       views.py             Remaining Django-template workflow views
       views_public.py      Generic frontend entry views for public and React-owned authenticated pages
       api/
-        views.py           DRF API endpoints for RAG/table-selection domains
+        views.py           DRF API endpoints for RAG domains
         search.py          DRF endpoints for search validation, preview, and project creation
         project_lists.py   DRF endpoints for running/historical project lists and lifecycle actions
         project_overview.py DRF endpoints for project overview, refinements, and cluster summary actions
+        table_selection.py DRF endpoints for table-selection state, iteration actions, export, and RAG hand-off
         serializers.py     DRF serializers
         permissions.py     Custom permission classes
       libs/                App-local helper modules and core business logic
@@ -85,6 +86,7 @@ src/
         search.py          Search validation, preview, and project-launch helpers
         project_listing.py Project list serialization, progress, sorting, and lifecycle helpers
         project_overview.py Project overview, refinements, filters, and cluster summary helpers
+        table_selection.py Table-selection state shaping, iteration actions, pagination, and rendered filter metadata
         nlp.py             NLP processing, topic descriptions
         rag_pdf.py         RAG answer generation (~1,945 lines)
         rag_classes.py     RAG wrapper classes
@@ -215,6 +217,10 @@ All models live in
 - Project overview/refinement endpoints live under
   `/api/project/projects/<id>/overview/`, `/filters/preview/`, `/refinements/`,
   `/clusters/<cluster_id>/summary/`, and `/ask-top-docs/`
+- Table-selection workspace endpoints live under
+  `/api/project/tableselect/<project_id>/<refinement_id>/` for state loading,
+  selection persistence, iteration activation/removal, iterate/reset actions,
+  bulk selection, export, and RAG hand-off
 - Serializers: `ProjectRAGSerializer`, `ProjectDocumentRAGSerializer` — see
   [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)
 

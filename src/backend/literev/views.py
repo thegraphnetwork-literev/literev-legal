@@ -1,24 +1,16 @@
 from __future__ import annotations
 
 import json
-import logging
 
 from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
-from django.http import (
-    HttpRequest,
-    HttpResponse,
-)
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from literev.libs.data_files import get_es_scores
 from literev.libs.document_content import highlight_sentences_fuzzy
 from literev.libs.project_workflows import remove_rag_history
-from literev.libs.select_functions import get_rendered_filters
-from literev.libs.tableselect_workflows import TableSelectHandler
 from literev.models import (
     Document,
     Project,
@@ -29,118 +21,6 @@ from literev.models import (
     TableChoice,
     User,
 )
-from literev.tasks import get_shared_projects_ids
-
-logging.basicConfig(level=logging.INFO)
-
-
-@login_required(login_url="/accounts/login/")
-def tableselect(
-    request: HttpRequest,
-    project_id: int,
-    refinement_id: int,
-    iteration_id: int = -1,
-    num: int = 1,
-    order_by: str = "es_score",
-) -> HttpResponse:
-    """
-    Handles table selection for a given project, refinement, and iteration.
-
-    Parameters
-    ----------
-    request : HttpRequest
-        The HTTP request object.
-    project_id : int
-        The project ID.
-    refinement_id : int
-        The refinement ID.
-    iteration_id : int, optional
-        The iteration ID (default is -1 for the latest iteration).
-    num : int, optional
-        Page number for pagination (default is 1).
-    order_by : str, optional
-        Sorting criteria (default is "es_score").
-    """
-    project = Project.objects.filter(
-        Q(id=project_id)
-        & (Q(user=request.user) | Q(id__in=get_shared_projects_ids()))
-    ).first()
-
-    if not project:
-        logging.warning(
-            f"Project not found or unauthorized access: {project_id}"
-        )
-        return redirect(reverse("search"))
-
-    if project.step_number == 50:
-        return render(
-            request,
-            "tableselect.html",
-            {"processing_filters": True, "project": project},
-        )
-
-    if order_by == "es_scores" and not get_es_scores(project):
-        return redirect(
-            reverse(
-                "tableselect",
-                kwargs={
-                    "project_id": project_id,
-                    "refinement_id": refinement_id,
-                    "iteration_id": iteration_id,
-                    "num": 1,
-                    "order_by": "-decision_date",
-                },
-            )
-        )
-
-    handler = TableSelectHandler(
-        request, project_id, refinement_id, iteration_id, num, order_by
-    )
-
-    context = handler.get_context()
-
-    if iteration_id == -1:
-        iteration_redirect = handler.get_iteration_redirect()
-        if iteration_redirect:
-            return iteration_redirect
-
-    if request.method == "POST":
-        response = handler.handle_post_actions()
-
-        if response:
-            return response
-
-    # Process refinement filters
-    refinement = ProjectRefinement.objects.filter(id=refinement_id).first()
-    if refinement:
-        try:
-            raw_filter = json.loads(refinement.filters)
-            if raw_filter and not isinstance(raw_filter, str):
-                context["union_sets_str"], context["excluded_set_str"] = (
-                    get_rendered_filters(raw_filter)
-                )
-        except Exception as e:
-            logging.error(f"Error processing refinement filters: {e}")
-            context["error_message"] = (
-                "An error occurred while processing filters. Please try again later."
-            )
-    step_not_valid_to_iterate = [
-        "getting_documents",
-        "question-answering",
-        "preparing",
-        "preprocessing",
-    ]
-    # Add project details to the context
-    context.update(
-        {
-            "project_id": project_id,
-            "iteration_id": iteration_id,
-            "project": project,
-            "sort_by": order_by,
-            "step_not_valid_to_iterate": step_not_valid_to_iterate,
-        }
-    )
-    return render(request, "tableselect.html", context)
 
 
 @login_required(login_url="/accounts/login/")
@@ -187,7 +67,6 @@ def contentdocumenthl(
     else:
         document_text = raw_document_text
 
-    context["document"] = document_rag.document
     context = {
         "document": document_rag.document,
         "document_text": document_text.replace("\n", "<br>"),
@@ -235,7 +114,6 @@ def rag(
             or "chambre_administrative" in project.selected_indices
         ):
             has_section_ans = True
-            project_rag.summary_answer
             answer_block = (
                 json.loads(project_rag.summary_answer)
                 if project_rag.summary_answer
@@ -243,9 +121,7 @@ def rag(
             )
 
             regle_droit = answer_block.get("regle_droit", "")
-
             key_elements = answer_block.get("key_elements", [])
-
             law_articles = answer_block.get("law_articles", [])
 
         stats = getattr(project_rag, "stats", None)
@@ -257,7 +133,12 @@ def rag(
                 percentages = stats.classification_stats.get("percentages", {})
             else:
                 counts = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
-                percentages = {"oui": 0, "non": 0, "peut_etre": 0, "mixte": 0}
+                percentages = {
+                    "oui": 0,
+                    "non": 0,
+                    "peut_etre": 0,
+                    "mixte": 0,
+                }
 
     table_choices = TableChoice.objects.filter(
         project=project, user=user, is_check=True
@@ -288,13 +169,11 @@ def rag(
     has_confidence_score = False
 
     if first_document_rag:
-        has_confidence_score = (
-            True if first_document_rag.confidence_score is not None else False
-        )
+        has_confidence_score = first_document_rag.confidence_score is not None
 
     summary_data = {}
     summary_text = ""
-    considerations = []
+    considerations: list[dict[str, Any]] = []
 
     if project_rag and project_rag.summary_answer:
         try:
@@ -309,20 +188,22 @@ def rag(
         summary_text = summary_data.get("summary", "")
         raw_considerations = summary_data.get("considerations", [])
 
-        # Normalize considerations
-        for c in raw_considerations:
-            if isinstance(c, dict):
+        for consideration in raw_considerations:
+            if isinstance(consideration, dict):
                 considerations.append(
                     {
-                        "text": c.get("text", "").strip(),
-                        "frequency": c.get("frequency", 0),
-                        "percent": c.get("percent", 0.0),
-                        "procedure_types": c.get("procedure_types", []),
+                        "text": consideration.get("text", "").strip(),
+                        "frequency": consideration.get("frequency", 0),
+                        "percent": consideration.get("percent", 0.0),
+                        "procedure_types": consideration.get(
+                            "procedure_types", []
+                        ),
                     }
                 )
 
     considerations.sort(
-        key=lambda c: float(c.get("percent", 0.0) or 0.0), reverse=True
+        key=lambda item: float(item.get("percent", 0.0) or 0.0),
+        reverse=True,
     )
 
     context = {
