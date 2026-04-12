@@ -3,7 +3,7 @@
 ## What The System Does
 
 `literev-legal` helps users search, normalize, cluster, refine, and question French legal decisions.
-The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes already render through a minimal Django generic template and are routed inside React, the authenticated workflow is still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
+The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes plus the authenticated `/search/` workflow already render through a minimal Django generic template and are routed inside React, the remaining authenticated workflow pages are still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
 
 ## Source Roots
 
@@ -88,7 +88,7 @@ The import-boundary check in `tests/import_boundaries/` enforces this rule in CI
 ```text
 Browser / API client
         |
-        +--> generic Django template mounting React
+        +--> generic Django template mounting React for `/`, `/team/`, `/product/`, `/company/`, `/blog/`, and `/search/`
         |
         v
 Django views + DRF endpoints
@@ -112,7 +112,8 @@ Pure libraries under libs/lr-*
 
 ```text
 User query
-  -> lr_query parses/validates Boolean syntax
+  -> React `/search/` page calls `/api/project/search/validate`, `/preview`, `/projects`, and `/convert-query/`
+  -> `literev.libs.search` parses/validates Boolean syntax and counts Elasticsearch hits
   -> lr_search builds Elasticsearch requests and extracts metadata
   -> Django app helpers persist Document rows
 ```

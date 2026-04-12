@@ -14,10 +14,12 @@ import Blog from "./pages/blog/blog";
 import Company from "./pages/company/company";
 import Home from "./pages/home/home";
 import Product from "./pages/product/product";
+import Search from "./pages/search/search";
 import Team from "./pages/team/team";
 
 const PAGE_TITLES = {
   "/": "LiteRev Legal",
+  "/search/": "LiteRev Legal | Search",
   "/team/": "LiteRev Legal | Team",
   "/product/": "LiteRev Legal | Product",
   "/company/": "LiteRev Legal | Company",
@@ -47,6 +49,7 @@ function PublicRoutes({ context }) {
   return (
     <Routes>
       <Route path="/" element={<Home urls={context.urls} />} />
+      <Route path="/search/*" element={<Search context={context} />} />
       <Route path="/team/*" element={<Team />} />
       <Route path="/product/*" element={<Product urls={context.urls} />} />
       <Route path="/company/*" element={<Company urls={context.urls} />} />

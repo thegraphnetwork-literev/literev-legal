@@ -1,7 +1,8 @@
 from django.http import HttpResponse
-from django.urls import include, path
+from django.urls import URLPattern, URLResolver, include, path
 from rest_framework.routers import DefaultRouter
 
+from literev.api import search as search_api
 from literev.api import views as views_api
 from literev.views import (
     contentdocument,
@@ -11,10 +12,11 @@ from literev.views import (
     projectpage,
     rag,
     running,
-    search,
     tableselect,
 )
-from literev.views_public import public_frontend_app
+from literev.views_public import public_frontend_app, search_frontend_app
+
+URL = URLPattern | URLResolver
 
 router = DefaultRouter()
 router.register(
@@ -27,12 +29,32 @@ router.register(
 )
 # router.register(r'project', views_api.ProjectViewSet, basename='project')
 
-api_urlpatterns = [
+api_urlpatterns: list[URL] = [
     path(r"", include(router.urls)),
+    path(
+        "search/convert-query/",
+        search_api.ConvertToBooleanQueryAPIView.as_view(),
+        name="api-search-convert-query",
+    ),
+    path(
+        "search/validate/",
+        search_api.SearchValidationAPIView.as_view(),
+        name="api-search-validate",
+    ),
+    path(
+        "search/preview/",
+        search_api.SearchPreviewAPIView.as_view(),
+        name="api-search-preview",
+    ),
+    path(
+        "search/projects/",
+        search_api.SearchProjectAPIView.as_view(),
+        name="api-search-projects",
+    ),
 ]
 
 
-urlpatterns = [
+urlpatterns: list[URL] = [
     # enable these for celery
     path(
         "status/",
@@ -40,7 +62,7 @@ urlpatterns = [
         name="status-view",
     ),
     path("", public_frontend_app, name="home"),
-    path("search/", search, name="search"),
+    path("search/", search_frontend_app, name="search"),
     path("running/", running, name="running"),
     path("historicalpage/", historicalpage, name="historicalpage"),
     path("project/<int:project_id>/", projectpage, name="projectpage"),
@@ -80,11 +102,6 @@ urlpatterns = [
         "api/project-rags-by-project/<int:project_id>/",
         views_api.ProjectRAGbyProjectIdAPIView.as_view(),
         name="projectrag-by-project",
-    ),
-    path(
-        "api/nl-to-bool-query/<str:natural_lenguage>/",
-        views_api.ConvertToBooleanQueryAPIView.as_view(),
-        name="nl-to-bool-query",
     ),
     path(
         (

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import logging
-
-from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
@@ -21,54 +18,6 @@ from literev.api.serializers import (
 from literev.libs.table_choice import update_check_list_iteration
 from literev.models import Project, ProjectDocumentRAG, ProjectRAG, TableChoice
 from literev.tasks import get_shared_projects_ids, task_rag_result_table
-from literev_core.boolean_query import convert_nl_to_boolean
-
-
-class ConvertToBooleanQueryAPIView(APIView):
-    """
-    Convert natural language queries to boolean queries for jurisprudence.
-    """
-
-    permission_classes = [IsAuthenticated]
-
-    def get(
-        self,
-        request: Request,
-        natural_lenguage: str,
-    ) -> Response:
-        """
-        Handles GET requests to translate a natural language query
-        into a boolean query.
-
-        Parameters
-        ----------
-        request : Request
-            The HTTP request object.
-        natural_lenguage : str
-            The natural language query string to convert.
-
-        Returns
-        -------
-        Response
-            A JSON response containing the translated boolean query.
-        """
-
-        try:
-            boolean_query = convert_nl_to_boolean(
-                natural_lenguage,
-                model_name="ollama/" + settings.OLLAMA_MODEL,
-                base_url=settings.OLLAMA_BASE_URL,
-            )
-
-            return Response(
-                {"query": boolean_query}, status=status.HTTP_200_OK
-            )
-        except Exception as e:
-            logging.error(f"Error generating boolean query: {e!s}")
-            return Response(
-                {"error": "An error occurred while processing the request"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
 
 class ProjectRAGbyProjectIdAPIView(APIView):

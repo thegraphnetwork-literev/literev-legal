@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpRequest
 from django.urls import reverse
 from django.views.generic import TemplateView
 
+from literev.libs.search import get_search_source_options
 from literev.templatetags.frontend import frontend_bundle_available
 
 
-def build_public_frontend_context(request: HttpRequest) -> dict[str, Any]:
+def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
     """Build the minimal bootstrap context passed from Django to React."""
     return {
         "appName": "LiteRev Legal",
@@ -20,6 +23,7 @@ def build_public_frontend_context(request: HttpRequest) -> dict[str, Any]:
         "urls": {
             "home": reverse("home"),
             "search": reverse("search"),
+            "running": reverse("running"),
             "team": reverse("team"),
             "product": reverse("product"),
             "company": reverse("company"),
@@ -27,19 +31,40 @@ def build_public_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "login": reverse("account_login"),
             "logout": reverse("account_logout"),
         },
+        "api": {
+            "searchConvertQuery": reverse("api-search-convert-query"),
+            "searchValidate": reverse("api-search-validate"),
+            "searchPreview": reverse("api-search-preview"),
+            "searchProjects": reverse("api-search-projects"),
+        },
+        "search": {
+            "clusteringMinDocuments": settings.CLUSTERING_MIN_DOCUMENTS,
+            "sources": get_search_source_options(),
+        },
     }
 
 
-class PublicFrontendView(TemplateView):
-    """Serve the minimal Django shell used by the React public app."""
+class FrontendView(TemplateView):
+    """Serve the minimal Django shell used by the React frontend app."""
 
     template_name = "generic.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        context["context"] = build_public_frontend_context(self.request)
+        context["context"] = build_frontend_context(self.request)
         context["frontend_bundle_available"] = frontend_bundle_available()
         return context
 
 
+class PublicFrontendView(FrontendView):
+    """Serve the generic frontend shell for public routes."""
+
+
+class AuthenticatedFrontendView(LoginRequiredMixin, FrontendView):
+    """Serve the generic frontend shell for authenticated routes."""
+
+    login_url = "/accounts/login/"
+
+
 public_frontend_app = PublicFrontendView.as_view()
+search_frontend_app = AuthenticatedFrontendView.as_view()

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 import { staticAsset } from "../../libs/static";
 
@@ -9,7 +9,9 @@ function navClassName({ isActive }) {
 
 function Navigation({ context }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const location = useLocation();
   const { urls, user } = context;
+  const isSearchActive = location.pathname.startsWith(urls.search);
 
   return (
     <header className="bg-dark fixed-top shadow-sm">
@@ -62,7 +64,10 @@ function Navigation({ context }) {
                 </NavLink>
               </li>
               <li className="nav-item">
-                <a className="nav-link fs-5" href={urls.search}>
+                <a
+                  className={`nav-link fs-5 ${isSearchActive ? "active" : ""}`.trim()}
+                  href={urls.search}
+                >
                   Search
                 </a>
               </li>

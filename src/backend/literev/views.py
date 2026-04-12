@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import datetime
 import json
 import logging
 
 from http import HTTPStatus
 from typing import Any, cast
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import (
@@ -18,7 +16,7 @@ from django.http import (
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from literev.forms import HistoricalForm, SearchForm
+from literev.forms import HistoricalForm
 from literev.libs.data_files import get_es_scores
 from literev.libs.document_content import highlight_sentences_fuzzy
 from literev.libs.historical_functions import (
@@ -48,9 +46,6 @@ from literev.libs.table_choice import (
     update_new_table_choice,
 )
 from literev.libs.tableselect_workflows import TableSelectHandler
-from literev.libs.utils import (
-    get_number_documents,
-)
 from literev.models import (
     Cluster,
     Document,
@@ -64,208 +59,11 @@ from literev.models import (
 )
 from literev.tasks import (
     get_shared_projects_ids,
-    launch_process,
     remove_all_finished_projects,
     running_delete,
 )
 
 logging.basicConfig(level=logging.INFO)
-
-
-def search_search(
-    request: HttpRequest, context: dict[str, Any]
-) -> dict[str, Any]:
-    """
-    Evaluate the search form and update the context with the total number of
-    documents and selected indices. If the search form is valid, the function
-    will also update the session with the new data.
-
-    Parameters
-    ----------
-    request : HttpRequest
-        The request object.
-    context : dict[str, Any]
-        The context dictionary.
-
-    Returns
-    -------
-    dict[str, Any]
-        The updated context.
-    """
-    context["clustering_min_documents"] = settings.CLUSTERING_MIN_DOCUMENTS
-
-    search_form = SearchForm(request.POST)
-    context["search_form"] = search_form
-
-    selected_indices = request.POST.get("selected_indices", "").split(",")
-    context["selected_indices"] = selected_indices
-
-    if search_form.is_valid():
-        project_name = search_form.cleaned_data["project_name"]
-        query = search_form.cleaned_data["query"]
-        natural_language_query = search_form.cleaned_data.get(
-            "natural_language_query", ""
-        )
-
-        range_begin_date = search_form.cleaned_data["range_begin_date"]
-        range_end_date = search_form.cleaned_data["range_end_date"]
-
-        total_documents = sum(
-            get_number_documents(
-                index_name, query, range_begin_date, range_end_date
-            )
-            for index_name in selected_indices
-        )
-
-        context["continue_message_box"] = True
-
-        new_data = {
-            "project_name": project_name,
-            "selected_indices": selected_indices,
-            "query": query,
-            "natural_language_query": natural_language_query,
-            "range_begin_date": range_begin_date.strftime("%Y/%m/%d"),
-            "range_end_date": range_end_date.strftime("%Y/%m/%d"),
-            "total_documents": total_documents,
-        }
-
-        logging.info(
-            "Updating request session with project details and selected indices."
-        )
-        context.update(new_data)
-        request.session.update(new_data)
-
-    return context
-
-
-def search_continue(
-    request: HttpRequest, context: dict[str, Any]
-) -> dict[str, Any]:
-    user = cast(User, request.user)
-    project_name = request.session["project_name"]
-    query = request.session["query"]
-    range_begin_date = datetime.datetime.strptime(
-        request.session["range_begin_date"], "%Y/%m/%d"
-    ).date()
-    range_end_date = datetime.datetime.strptime(
-        request.session["range_end_date"], "%Y/%m/%d"
-    ).date()
-
-    total_documents = request.session["total_documents"]
-
-    selected_indices = request.session["selected_indices"]
-
-    natural_language_query = request.session["natural_language_query"]
-
-    project = Project.objects.create(
-        user=user,
-        name=project_name,
-        creation_date=datetime.datetime.now(),
-        query=query,
-        natural_language_query=natural_language_query,
-        range_begin_date=range_begin_date,
-        range_end_date=range_end_date,
-        total_documents=total_documents,
-        selected_indices=selected_indices,
-    )
-
-    result = launch_process(project)
-
-    if result:
-        context["message_project_created"] = (
-            "You project has been created and is running"
-        )
-    else:
-        context["message_project_created"] = "error in launching project"
-
-    return context
-
-
-def search_evaluate(
-    request: HttpRequest, context: dict[str, Any]
-) -> dict[str, Any]:
-    """
-    Evaluate the search form and update the context with the total number of
-    documents and selected indices.
-
-    Parameters
-    ----------
-    request : HttpRequest
-        The request object.
-    context : dict[str, Any]
-        The context dictionary.
-
-    Returns
-    -------
-    dict[str, Any]
-        The updated context.
-    """
-    search_form = SearchForm(request.POST)
-    context["search_form"] = search_form
-
-    # Capture the selected indices from the POST request
-    selected_indices = request.POST.get("selected_indices", "").split(",")
-    context["selected_indices"] = selected_indices
-
-    if search_form.is_valid():
-        query = search_form.cleaned_data["query"]
-        range_begin_date = search_form.cleaned_data["range_begin_date"]
-        range_end_date = search_form.cleaned_data["range_end_date"]
-
-        # Calculate total documents for each selected index
-        total_documents = sum(
-            get_number_documents(
-                index_name, query, range_begin_date, range_end_date
-            )
-            for index_name in selected_indices
-        )
-
-        context["total_documents"] = total_documents
-
-    return context
-
-
-@login_required(login_url="/accounts/login/")
-def search(request: HttpRequest) -> HttpResponse:
-    context: dict[str, Any] = {}
-
-    # Actual form
-    search_form = SearchForm()
-    context["search_form"] = search_form
-
-    # Aditional variables
-    context["continue_message_box"] = False
-    context["project_created_message"] = ""
-
-    # if there no click in evaluate or create project
-    # total documents = -1
-    context["total_documents"] = -1
-
-    if request.method != "POST":
-        context["search_form"] = SearchForm()
-        return render(request, "search.html", context)
-
-    submit = request.POST["submit"]
-
-    if submit == "search":
-        context = search_search(request, context)
-
-    elif submit == "evaluate":
-        # TODO: Implement this
-        # return to the saved variables from
-        # request session
-        context = search_evaluate(request, context)
-
-    elif submit == "continue":
-        context = search_continue(request, context)
-
-    elif submit == "cancel":
-        # TODO: Implement this
-        # return to the saved variables from
-        # request session
-        pass
-
-    return render(request, "search.html", context)
 
 
 @login_required(login_url="/accounts/login/")

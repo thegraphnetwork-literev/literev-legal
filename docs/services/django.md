@@ -12,21 +12,21 @@ Keep these concerns in `src/backend/`:
 - Settings access and environment-backed configuration.
 - App-only adapters that translate between Django models and framework-free contracts.
 
-The `src/frontend/` folder now powers the first React-owned public routes through a minimal Django generic template (`generic.html`) plus React Router. The authenticated workflow pages still live under `src/backend/` until later migration stages land.
+The `src/frontend/` folder now powers the React-owned public routes plus the authenticated `/search/` page through a minimal Django generic template (`generic.html`) and React Router. The remaining authenticated workflow pages still live under `src/backend/` until later migration stages land.
 
 ## App-Layer Structure
 
 ```text
 src/backend/literev/
-  libs/          app-local Django-aware helper modules
-  api/           DRF endpoints and serializers
+  libs/          app-local Django-aware helper modules (for example `libs/search.py`)
+  api/           DRF endpoints and serializers (for example `api/search.py`)
   templatetags/  Django template tags for frontend asset resolution
-  views.py       legacy/template-heavy workflow views
-  views_public.py minimal generic frontend entry view
+  views.py       remaining Django-template workflow views
+  views_public.py generic frontend shell entry views
   tasks.py       Celery tasks
 ```
 
-The reusable logic lives in standalone folders under repo-root `libs/`, while Django-specific helper modules stay under `src/backend/literev/libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. Frontend asset resolution now happens through `literev.templatetags.frontend`, and `views_public.py` only provides minimal bootstrap context for the React app.
+The reusable logic lives in standalone folders under repo-root `libs/`, while Django-specific helper modules stay under `src/backend/literev/libs/`. Django entrypoints rely on the installed environment to resolve those libraries, rather than mutating `sys.path` at startup. Frontend asset resolution now happens through `literev.templatetags.frontend`, `views_public.py` only provides minimal bootstrap context for the React app, and the search workflow now exposes dedicated DRF endpoints under `/api/project/search/` for validation, preview, NL→boolean conversion, and project creation.
 
 ## Management Commands
 

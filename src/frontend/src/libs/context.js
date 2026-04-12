@@ -3,12 +3,23 @@ const DEFAULT_CONTEXT = {
   urls: {
     home: "/",
     search: "/search/",
+    running: "/running/",
     team: "/team/",
     product: "/product/",
     company: "/company/",
     blog: "/blog/",
     login: "/accounts/login/",
     logout: "/accounts/logout/",
+  },
+  api: {
+    searchConvertQuery: "/api/project/search/convert-query/",
+    searchValidate: "/api/project/search/validate/",
+    searchPreview: "/api/project/search/preview/",
+    searchProjects: "/api/project/search/projects/",
+  },
+  search: {
+    clusteringMinDocuments: 0,
+    sources: [],
   },
   user: {
     email: "",
@@ -23,6 +34,14 @@ function normalizeContext(context = {}) {
     urls: {
       ...DEFAULT_CONTEXT.urls,
       ...(context?.urls ?? {}),
+    },
+    api: {
+      ...DEFAULT_CONTEXT.api,
+      ...(context?.api ?? {}),
+    },
+    search: {
+      ...DEFAULT_CONTEXT.search,
+      ...(context?.search ?? {}),
     },
     user: {
       ...DEFAULT_CONTEXT.user,
