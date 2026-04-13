@@ -3,11 +3,12 @@ from django.urls import URLPattern, URLResolver, include, path
 from rest_framework.routers import DefaultRouter
 
 from literev.api import project_lists as project_lists_api
+from literev.api import document_content as document_content_api
 from literev.api import project_overview as project_overview_api
 from literev.api import search as search_api
 from literev.api import table_selection as table_selection_api
 from literev.api import views as views_api
-from literev.views import contentdocument, contentdocumenthl, rag
+from literev.views import rag
 from literev.views_public import (
     authenticated_frontend_app,
     public_frontend_app,
@@ -91,6 +92,16 @@ api_urlpatterns: list[URL] = [
         "projects/<int:project_id>/ask-top-docs/",
         project_overview_api.ProjectAskTopDocumentsAPIView.as_view(),
         name="api-project-ask-top-docs",
+    ),
+    path(
+        "documents/<int:document_id>/",
+        document_content_api.DocumentContentAPIView.as_view(),
+        name="api-document-content",
+    ),
+    path(
+        "documents/rag/<int:document_rag_id>/highlighted/",
+        document_content_api.HighlightedDocumentContentAPIView.as_view(),
+        name="api-document-content-highlighted",
     ),
     path(
         "tableselect/<int:project_id>/<int:refinement_id>/state/",
@@ -180,12 +191,12 @@ urlpatterns: list[URL] = [
     ),
     path(
         "contentdocument/<int:document_id>",
-        contentdocument,
+        authenticated_frontend_app,
         name="contentdocument",
     ),
     path(
         "contentdocument_highlighted/<int:document_rag_id>/",
-        contentdocumenthl,
+        authenticated_frontend_app,
         name="contentdocument_highlighted",
     ),
     path("rag/<int:project_id>/", rag, name="project-rag-page"),

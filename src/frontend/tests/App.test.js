@@ -8,6 +8,8 @@ const baseContext = {
     historicalProjects: "/api/project/historical/",
     projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
+    documentContentBase: "/api/project/documents/",
+    documentHighlightedBase: "/api/project/documents/rag/",
     tableSelectionBase: "/api/project/tableselect/",
     runningProjects: "/api/project/running/",
     searchConvertQuery: "/api/project/search/convert-query/",
@@ -39,6 +41,8 @@ const baseContext = {
     historicalpage: "/historicalpage/",
     home: "/",
     projectBase: "/project/",
+    contentdocumentBase: "/contentdocument/",
+    contentdocumentHighlightedBase: "/contentdocument_highlighted/",
     tableselectBase: "/tableselect/",
     login: "/accounts/login/",
     logout: "/accounts/logout/",
@@ -628,6 +632,64 @@ describe("App", () => {
       2,
       "/api/project/tableselect/5/9/check-all/",
       expect.objectContaining({ method: "POST" })
+    );
+  });
+
+  it("renders the document content page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
+        document: {
+          id: 12,
+          procedure_type: "Appeal",
+          decision_type: "Decision",
+          decision_date: "2020-01-01",
+          result: "ADMIS",
+          standards: "CEDH.6",
+        },
+        content: {
+          html_text: "<p>HTML document body</p>",
+          raw_text: "Raw document body",
+        },
+      })
+    );
+
+    renderAppAt("/contentdocument/12", authenticatedContext);
+
+    expect(await screen.findByRole("heading", { name: /document content/i })).toBeInTheDocument();
+    expect(screen.getByText(/appeal/i)).toBeInTheDocument();
+    expect(screen.getByText(/html document body/i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/project/documents/12/",
+      expect.any(Object)
+    );
+  });
+
+  it("renders the highlighted document content page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      jsonResponse({
+        document: {
+          id: 5,
+          procedure_type: "Appeal",
+          decision_type: "Decision",
+          decision_date: "2020-01-01",
+          result: "ADMIS",
+          standards: "CEDH.6",
+        },
+        content: {
+          html_text: "",
+          raw_text: "Raw document body",
+          highlighted_text: "<span style="background-color: #FFFF77">Highlight</span>",
+        },
+      })
+    );
+
+    renderAppAt("/contentdocument_highlighted/5/", authenticatedContext);
+
+    expect(await screen.findByRole("heading", { name: /document content/i })).toBeInTheDocument();
+    expect(screen.getByText(/highlight/i)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/project/documents/rag/5/highlighted/",
+      expect.any(Object)
     );
   });
 

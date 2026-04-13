@@ -221,6 +221,9 @@ All models live in
   `/api/project/tableselect/<project_id>/<refinement_id>/` for state loading,
   selection persistence, iteration activation/removal, iterate/reset actions,
   bulk selection, export, and RAG hand-off
+- Document content endpoints live under `/api/project/documents/<id>/` and
+  `/api/project/documents/rag/<rag_id>/highlighted/` for raw and highlighted
+  document rendering
 - Serializers: `ProjectRAGSerializer`, `ProjectDocumentRAGSerializer` — see
   [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)
 

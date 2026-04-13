@@ -6,6 +6,8 @@ const DEFAULT_CONTEXT = {
     running: "/running/",
     historicalpage: "/historicalpage/",
     projectBase: "/project/",
+    contentdocumentBase: "/contentdocument/",
+    contentdocumentHighlightedBase: "/contentdocument_highlighted/",
     tableselectBase: "/tableselect/",
     team: "/team/",
     product: "/product/",
@@ -24,6 +26,8 @@ const DEFAULT_CONTEXT = {
     historicalDeleteAll: "/api/project/historical/delete-all/",
     projectApiBase: "/api/project/projects/",
     projectDeleteBase: "/api/project/projects/",
+    documentContentBase: "/api/project/documents/",
+    documentHighlightedBase: "/api/project/documents/rag/",
     tableSelectionBase: "/api/project/tableselect/",
   },
   search: {

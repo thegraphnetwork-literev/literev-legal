@@ -69,6 +69,8 @@ class AuthenticatedFrontendRouteTests(TestCase):
             reverse("running"),
             reverse("historicalpage"),
             reverse("projectpage", args=[self.project.id]),
+            reverse("contentdocument", args=[1]),
+            reverse("contentdocument_highlighted", args=[1]),
             reverse(
                 "tableselect-default",
                 args=[self.project.id, self.refinement.id],
@@ -97,6 +99,14 @@ class AuthenticatedFrontendRouteTests(TestCase):
             (
                 reverse("projectpage", args=[self.project.id]),
                 f"/project/{self.project.id}/",
+            ),
+            (
+                reverse("contentdocument", args=[1]),
+                "/contentdocument/1",
+            ),
+            (
+                reverse("contentdocument_highlighted", args=[1]),
+                "/contentdocument_highlighted/1/",
             ),
             (
                 reverse(

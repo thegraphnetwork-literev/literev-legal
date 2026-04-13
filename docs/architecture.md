@@ -3,7 +3,7 @@
 ## What The System Does
 
 `literev-legal` helps users search, normalize, cluster, refine, and question French legal decisions.
-The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes plus the authenticated `/search/`, `/running/`, `/historicalpage/`, `/project/<id>/`, and `/tableselect/...` workflows already render through a minimal Django generic template and are routed inside React, the remaining authenticated workflow pages are still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
+The repository now has a split application layout: `src/backend/` contains the Django application, while `src/frontend/` contains the React frontend used for the gradual hybrid migration away from Django templates. Public marketing routes plus the authenticated `/search/`, `/running/`, `/historicalpage/`, `/project/<id>/`, `/tableselect/...`, `/contentdocument/<id>`, and `/contentdocument_highlighted/<rag_id>/` workflows already render through a minimal Django generic template and are routed inside React, the remaining authenticated workflow pages are still Django-first, and the core reusable algorithms live in standalone libraries under repo-root `libs/` so they can be tested without importing Django.
 
 ## Source Roots
 
@@ -88,7 +88,7 @@ The import-boundary check in `tests/import_boundaries/` enforces this rule in CI
 ```text
 Browser / API client
         |
-        +--> generic Django template mounting React for `/`, `/team/`, `/product/`, `/company/`, `/blog/`, `/search/`, `/running/`, `/historicalpage/`, `/project/<id>/`, and `/tableselect/...`
+        +--> generic Django template mounting React for `/`, `/team/`, `/product/`, `/company/`, `/blog/`, `/search/`, `/running/`, `/historicalpage/`, `/project/<id>/`, `/tableselect/...`, `/contentdocument/<id>`, and `/contentdocument_highlighted/<rag_id>/`
         |
         v
 Django views + DRF endpoints
@@ -127,6 +127,8 @@ Project overview and refinement
 
 Table selection workspace
   -> React `/tableselect/...` calls `/api/project/tableselect/<project_id>/<refinement_id>/state/`, `/selection/`, `/iterations/<iteration_id>/activate/`, `/iterate/`, `/reset/`, `/check-all/`, `/export/`, and `/ask-selected/`
+  -> React `/contentdocument/<id>` calls `/api/project/documents/<id>/`
+  -> React `/contentdocument_highlighted/<rag_id>/` calls `/api/project/documents/rag/<rag_id>/highlighted/`
   -> `literev.libs.table_selection` shapes iteration resolution, pagination, sorting, rendered filter metadata, and action URLs while `literev.libs.table_choice` keeps the low-level refinement state transitions
 ```
 

@@ -9,10 +9,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from literev.libs.document_content import highlight_sentences_fuzzy
 from literev.libs.project_workflows import remove_rag_history
 from literev.models import (
-    Document,
     Project,
     ProjectDocumentRAG,
     ProjectRAG,
@@ -24,58 +22,6 @@ from literev.models import (
 
 
 @login_required(login_url="/accounts/login/")
-def contentdocument(request: HttpRequest, document_id: int) -> HttpResponse:
-    context: dict[str, Any] = {}
-
-    if not document_id:
-        return redirect(reverse("search"))
-
-    document = Document.objects.get(pk=document_id)
-
-    context["document"] = document
-    context["html_text"] = document.document_html_text
-
-    return render(request, "contentdocument.html", context)
-
-
-@login_required(login_url="/accounts/login/")
-def contentdocumenthl(
-    request: HttpRequest, document_rag_id: int
-) -> HttpResponse:
-    context: dict[str, Any] = {}
-
-    if not document_rag_id:
-        return redirect(reverse("search"))
-
-    document_rag = get_object_or_404(ProjectDocumentRAG, id=document_rag_id)
-
-    highlight_sents = document_rag.citation_context.get("Mineure-Faits", [])
-    highlight_sents += document_rag.citation_context.get(
-        "Mineure-Subsommation", []
-    )
-    raw_document_text = cast(str, document_rag.document.raw_document_text)
-    html_text = cast(str, document_rag.document.document_html_text)
-
-    document_text: str
-    if highlight_sents:
-        document_text = cast(
-            str,
-            highlight_sentences_fuzzy(
-                raw_document_text.replace("\n", "<br>"), highlight_sents
-            ),
-        )
-    else:
-        document_text = raw_document_text
-
-    context = {
-        "document": document_rag.document,
-        "document_text": document_text.replace("\n", "<br>"),
-        "html_text": html_text,
-    }
-
-    return render(request, "hldocument.html", context)
-
-
 def rag(
     request: HttpRequest, project_id: int, rag_id: int = 0
 ) -> HttpResponse:

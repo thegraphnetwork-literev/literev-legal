@@ -12,6 +12,8 @@ import PublicLayout from "./components/public/layout";
 import getContext from "./libs/context";
 import Blog from "./pages/blog/blog";
 import Company from "./pages/company/company";
+import ContentDocument from "./pages/contentdocument/contentdocument";
+import HighlightedDocument from "./pages/hldocument/hldocument";
 import HistoricalPage from "./pages/historicalpage/historicalpage";
 import Home from "./pages/home/home";
 import Product from "./pages/product/product";
@@ -27,6 +29,8 @@ const PAGE_TITLES = {
   "/running/": "LiteRev Legal | Running Projects",
   "/historicalpage/": "LiteRev Legal | Historical Search",
   "/project/": "LiteRev Legal | Project",
+  "/contentdocument/": "LiteRev Legal | Document Content",
+  "/contentdocument_highlighted/": "LiteRev Legal | Document Content",
   "/tableselect/": "LiteRev Legal | Results Table",
   "/team/": "LiteRev Legal | Team",
   "/product/": "LiteRev Legal | Product",
@@ -55,6 +59,14 @@ function RouteDocumentTitle({ appName }) {
       document.title = PAGE_TITLES["/tableselect/"];
       return;
     }
+    if (normalizedPath.startsWith("/contentdocument/")) {
+      document.title = PAGE_TITLES["/contentdocument/"];
+      return;
+    }
+    if (normalizedPath.startsWith("/contentdocument_highlighted/")) {
+      document.title = PAGE_TITLES["/contentdocument_highlighted/"];
+      return;
+    }
     document.title = PAGE_TITLES[normalizedPath] ?? appName;
   }, [appName, location.pathname]);
 
@@ -68,6 +80,14 @@ function PublicRoutes({ context }) {
       <Route path="/search/*" element={<Search context={context} />} />
       <Route path="/running/*" element={<Running context={context} />} />
       <Route path="/project/:projectId/*" element={<Project context={context} />} />
+      <Route
+        path="/contentdocument/:documentId/*"
+        element={<ContentDocument context={context} />}
+      />
+      <Route
+        path="/contentdocument_highlighted/:documentRagId/*"
+        element={<HighlightedDocument context={context} />}
+      />
       <Route
         path="/tableselect/*"
         element={<TableSelection context={context} />}

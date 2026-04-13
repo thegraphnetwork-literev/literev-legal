@@ -26,6 +26,12 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "running": reverse("running"),
             "historicalpage": reverse("historicalpage"),
             "projectBase": reverse("projectpage", args=[0]).removesuffix("0/"),
+            "contentdocumentBase": reverse(
+                "contentdocument", args=[0]
+            ).removesuffix("0"),
+            "contentdocumentHighlightedBase": reverse(
+                "contentdocument_highlighted", args=[0]
+            ).removesuffix("0/"),
             "tableselectBase": reverse(
                 "tableselect-default", args=[0, 0]
             ).removesuffix("0/0/"),
@@ -53,6 +59,12 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "tableSelectionBase": reverse(
                 "api-tableselect-state", args=[0, 0]
             ).removesuffix("0/0/state/"),
+            "documentContentBase": reverse(
+                "api-document-content", args=[0]
+            ).removesuffix("0/"),
+            "documentHighlightedBase": reverse(
+                "api-document-content-highlighted", args=[0]
+            ).removesuffix("0/highlighted/"),
         },
         "search": {
             "clusteringMinDocuments": settings.CLUSTERING_MIN_DOCUMENTS,
