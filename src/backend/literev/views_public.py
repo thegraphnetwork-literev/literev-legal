@@ -35,6 +35,9 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "tableselectBase": reverse(
                 "tableselect-default", args=[0, 0]
             ).removesuffix("0/0/"),
+            "ragBase": reverse("project-rag-page", args=[0]).removesuffix(
+                "0/"
+            ),
             "team": reverse("team"),
             "product": reverse("product"),
             "company": reverse("company"),
@@ -65,6 +68,19 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
             "documentHighlightedBase": reverse(
                 "api-document-content-highlighted", args=[0]
             ).removesuffix("0/highlighted/"),
+            "ragContextBase": reverse(
+                "api-rag-context", args=[0]
+            ).removesuffix("0/context/"),
+            "ragDeleteBase": reverse(
+                "api-rag-delete", args=[0, 0]
+            ).removesuffix("0/0/"),
+            "ragStatusBase": reverse(
+                "projectrag-by-project-rag-id", args=[0, 0]
+            ).removesuffix("0/0/"),
+            "ragCreateBase": reverse(
+                "projectrag-by-project", args=[0]
+            ).removesuffix("0/"),
+            "ragDocumentsBase": reverse("projectdocumentsrag-list"),
         },
         "search": {
             "clusteringMinDocuments": settings.CLUSTERING_MIN_DOCUMENTS,

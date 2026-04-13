@@ -18,6 +18,7 @@ import HistoricalPage from "./pages/historicalpage/historicalpage";
 import Home from "./pages/home/home";
 import Product from "./pages/product/product";
 import Project from "./pages/project/project";
+import RagPage from "./pages/rag/rag";
 import Running from "./pages/running/running";
 import Search from "./pages/search/search";
 import Team from "./pages/team/team";
@@ -29,6 +30,7 @@ const PAGE_TITLES = {
   "/running/": "LiteRev Legal | Running Projects",
   "/historicalpage/": "LiteRev Legal | Historical Search",
   "/project/": "LiteRev Legal | Project",
+  "/rag/": "LiteRev Legal | RAG",
   "/contentdocument/": "LiteRev Legal | Document Content",
   "/contentdocument_highlighted/": "LiteRev Legal | Document Content",
   "/tableselect/": "LiteRev Legal | Results Table",
@@ -59,6 +61,10 @@ function RouteDocumentTitle({ appName }) {
       document.title = PAGE_TITLES["/tableselect/"];
       return;
     }
+    if (normalizedPath.startsWith("/rag/")) {
+      document.title = PAGE_TITLES["/rag/"];
+      return;
+    }
     if (normalizedPath.startsWith("/contentdocument/")) {
       document.title = PAGE_TITLES["/contentdocument/"];
       return;
@@ -80,6 +86,8 @@ function PublicRoutes({ context }) {
       <Route path="/search/*" element={<Search context={context} />} />
       <Route path="/running/*" element={<Running context={context} />} />
       <Route path="/project/:projectId/*" element={<Project context={context} />} />
+      <Route path="/rag/:projectId/*" element={<RagPage context={context} />} />
+      <Route path="/rag/:projectId/:ragId/*" element={<RagPage context={context} />} />
       <Route
         path="/contentdocument/:documentId/*"
         element={<ContentDocument context={context} />}

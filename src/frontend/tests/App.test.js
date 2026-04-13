@@ -11,6 +11,11 @@ const baseContext = {
     documentContentBase: "/api/project/documents/",
     documentHighlightedBase: "/api/project/documents/rag/",
     tableSelectionBase: "/api/project/tableselect/",
+    ragContextBase: "/api/project/rag/",
+    ragDeleteBase: "/api/project/rag/",
+    ragStatusBase: "/api/project-rags-by-project/",
+    ragCreateBase: "/api/project-rags-by-project/",
+    ragDocumentsBase: "/api/project-documents-rag/",
     runningProjects: "/api/project/running/",
     searchConvertQuery: "/api/project/search/convert-query/",
     searchPreview: "/api/project/search/preview/",
@@ -41,6 +46,7 @@ const baseContext = {
     historicalpage: "/historicalpage/",
     home: "/",
     projectBase: "/project/",
+    ragBase: "/rag/",
     contentdocumentBase: "/contentdocument/",
     contentdocumentHighlightedBase: "/contentdocument_highlighted/",
     tableselectBase: "/tableselect/",
@@ -691,6 +697,94 @@ describe("App", () => {
       "/api/project/documents/rag/5/highlighted/",
       expect.any(Object)
     );
+  });
+
+  it("renders the rag page from router state", async () => {
+    global.fetch = jest.fn().mockResolvedValueOnce(
+      jsonResponse({
+        project: { id: 3, name: "RAG Project", natural_language_query: "" },
+        current: null,
+        history: [],
+        documents_ids: [10, 11],
+        number_documents: 2,
+        refinement: { id: 7, iteration_id: 2 },
+        urls: { back: "/project/3/", rag_base: "/rag/3/" },
+      })
+    );
+
+    renderAppAt("/rag/3/", authenticatedContext);
+
+    expect(
+      await screen.findByRole("heading", { name: /ask the documents/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/number of selected documents/i)).toHaveTextContent("2");
+  });
+
+  it("renders the rag results page from router state", async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          project: { id: 3, name: "RAG Project", natural_language_query: "" },
+          current: {
+            id: 5,
+            query: "Question",
+            status: "completed",
+            status_display: "Completed",
+            summary_text: "Summary",
+            considerations: [],
+            regle_droit: "",
+            key_elements: [],
+            law_articles: [],
+            show_closed_stats: false,
+            counts: { oui: 0, non: 0, peut_etre: 0, mixte: 0 },
+            percentages: { oui: 0, non: 0, peut_etre: 0, mixte: 0 },
+            has_section_ans: false,
+            has_confidence_score: false,
+            valid_answer_count: 1,
+            num_documents: 1,
+          },
+          history: [],
+          documents_ids: [10],
+          number_documents: 1,
+          refinement: { id: 7, iteration_id: 2 },
+          urls: { back: "/project/3/", rag_base: "/rag/3/" },
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: 5,
+          project: 3,
+          query: "Question",
+          status: "completed",
+          status_display: "Completed",
+          valid_answer_count: 1,
+          num_documents: 1,
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse([
+          {
+            id: 99,
+            answer: "Answer",
+            citation: "Citation",
+            confidence_score: null,
+            document: {
+              url_document: "/contentdocument_highlighted/99/",
+              procedure_type: "Appeal",
+              decision_type: "Decision",
+              decision_date: "2020-01-01",
+              result: "ADMIS",
+              standards: "",
+            },
+          },
+        ])
+      );
+
+    renderAppAt("/rag/3/5", authenticatedContext);
+
+    expect(await screen.findByText(/question:/i)).toBeInTheDocument();
+    expect(await screen.findByText(/answer/i)).toBeInTheDocument();
   });
 
   it("renders the migrated team page from router state", () => {

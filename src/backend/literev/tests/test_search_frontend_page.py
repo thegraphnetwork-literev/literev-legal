@@ -69,6 +69,8 @@ class AuthenticatedFrontendRouteTests(TestCase):
             reverse("running"),
             reverse("historicalpage"),
             reverse("projectpage", args=[self.project.id]),
+            reverse("project-rag-page", args=[self.project.id]),
+            reverse("project-rag-id-page", args=[self.project.id, 1]),
             reverse("contentdocument", args=[1]),
             reverse("contentdocument_highlighted", args=[1]),
             reverse(
@@ -98,6 +100,8 @@ class AuthenticatedFrontendRouteTests(TestCase):
             (reverse("historicalpage"), "/historicalpage/"),
             (
                 reverse("projectpage", args=[self.project.id]),
+                reverse("project-rag-page", args=[self.project.id]),
+                reverse("project-rag-id-page", args=[self.project.id, 1]),
                 f"/project/{self.project.id}/",
             ),
             (
@@ -183,6 +187,30 @@ class AuthenticatedFrontendRouteTests(TestCase):
             response.context["context"]["api"]["projectApiBase"],
             "/api/project/projects/",
         )
+        self.assertEqual(
+            response.context["context"]["urls"]["ragBase"],
+            "/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragContextBase"],
+            "/api/project/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragDeleteBase"],
+            "/api/project/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragStatusBase"],
+            "/api/project-rags-by-project/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragCreateBase"],
+            "/api/project-rags-by-project/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragDocumentsBase"],
+            "/api/project-documents-rag/",
+        )
 
     def test_historical_route_exposes_historical_apis(self) -> None:
         self.client.force_login(self.user)
@@ -219,6 +247,30 @@ class AuthenticatedFrontendRouteTests(TestCase):
         self.assertEqual(
             response.context["context"]["api"]["projectApiBase"],
             "/api/project/projects/",
+        )
+        self.assertEqual(
+            response.context["context"]["urls"]["ragBase"],
+            "/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragContextBase"],
+            "/api/project/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragDeleteBase"],
+            "/api/project/rag/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragStatusBase"],
+            "/api/project-rags-by-project/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragCreateBase"],
+            "/api/project-rags-by-project/",
+        )
+        self.assertEqual(
+            response.context["context"]["api"]["ragDocumentsBase"],
+            "/api/project-documents-rag/",
         )
 
     def test_tableselect_route_exposes_tableselect_base_urls(self) -> None:

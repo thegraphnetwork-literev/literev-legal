@@ -5,10 +5,10 @@ from rest_framework.routers import DefaultRouter
 from literev.api import project_lists as project_lists_api
 from literev.api import document_content as document_content_api
 from literev.api import project_overview as project_overview_api
+from literev.api import rag_workspace as rag_workspace_api
 from literev.api import search as search_api
 from literev.api import table_selection as table_selection_api
 from literev.api import views as views_api
-from literev.views import rag
 from literev.views_public import (
     authenticated_frontend_app,
     public_frontend_app,
@@ -92,6 +92,21 @@ api_urlpatterns: list[URL] = [
         "projects/<int:project_id>/ask-top-docs/",
         project_overview_api.ProjectAskTopDocumentsAPIView.as_view(),
         name="api-project-ask-top-docs",
+    ),
+    path(
+        "rag/<int:project_id>/context/",
+        rag_workspace_api.RagContextAPIView.as_view(),
+        name="api-rag-context",
+    ),
+    path(
+        "rag/<int:project_id>/context/<int:rag_id>/",
+        rag_workspace_api.RagContextAPIView.as_view(),
+        name="api-rag-context-detail",
+    ),
+    path(
+        "rag/<int:project_id>/<int:rag_id>/",
+        rag_workspace_api.RagDeleteAPIView.as_view(),
+        name="api-rag-delete",
     ),
     path(
         "documents/<int:document_id>/",
@@ -199,8 +214,16 @@ urlpatterns: list[URL] = [
         authenticated_frontend_app,
         name="contentdocument_highlighted",
     ),
-    path("rag/<int:project_id>/", rag, name="project-rag-page"),
-    path("rag/<int:project_id>/<int:rag_id>", rag, name="project-rag-id-page"),
+    path(
+        "rag/<int:project_id>/",
+        authenticated_frontend_app,
+        name="project-rag-page",
+    ),
+    path(
+        "rag/<int:project_id>/<int:rag_id>",
+        authenticated_frontend_app,
+        name="project-rag-id-page",
+    ),
     path(
         "api/project-rags-by-project/<int:project_id>/<int:rag_id>/",
         views_api.ProjectRAGbyProjectIdAPIView.as_view(),

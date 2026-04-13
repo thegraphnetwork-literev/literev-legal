@@ -224,6 +224,9 @@ All models live in
 - Document content endpoints live under `/api/project/documents/<id>/` and
   `/api/project/documents/rag/<rag_id>/highlighted/` for raw and highlighted
   document rendering
+- RAG workspace endpoints live under `/api/project/rag/<project_id>/context/`
+  plus `/api/project-rags-by-project/<project_id>/` (create/status) and
+  `/api/project-documents-rag/?project_rag=<id>` for answer lists
 - Serializers: `ProjectRAGSerializer`, `ProjectDocumentRAGSerializer` — see
   [src/backend/literev/api/serializers.py](src/backend/literev/api/serializers.py)
 
