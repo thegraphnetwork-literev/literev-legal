@@ -58,7 +58,9 @@ export function fetchHighlightedDocumentContent(apiUrls, documentRagId) {
   );
 }
 
-export default {
+const documentContentApi = {
   fetchDocumentContent,
   fetchHighlightedDocumentContent,
 };
+
+export default documentContentApi;

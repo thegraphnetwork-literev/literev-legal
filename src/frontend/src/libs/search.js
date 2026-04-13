@@ -72,9 +72,11 @@ export function createSearchProject(apiUrls, payload) {
   return postJSON(apiUrls.searchProjects, payload);
 }
 
-export default {
+const searchApi = {
   convertToBooleanQuery,
   createSearchProject,
   previewSearch,
   validateSearch,
 };
+
+export default searchApi;

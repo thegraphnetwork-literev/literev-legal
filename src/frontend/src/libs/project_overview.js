@@ -110,7 +110,7 @@ export function askTopDocuments(apiUrls, projectId) {
   });
 }
 
-export default {
+const projectOverviewApi = {
   askTopDocuments,
   createProjectRefinement,
   deleteProjectRefinement,
@@ -118,3 +118,5 @@ export default {
   generateProjectClusterSummary,
   previewProjectFilters,
 };
+
+export default projectOverviewApi;

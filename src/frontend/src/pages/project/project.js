@@ -461,7 +461,7 @@ function Project({ context }) {
   const [excludeFilters, setExcludeFilters] = useState([]);
   const [yearRangeError, setYearRangeError] = useState("");
 
-  const filterTypes = overview?.filters?.types ?? [];
+  const filterTypes = useMemo(() => overview?.filters?.types ?? [], [overview?.filters?.types]);
   const currentFilterType = useMemo(
     () =>
       filterTypes.find((filterType) => filterType.value === draft.type) ||

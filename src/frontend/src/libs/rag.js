@@ -86,10 +86,12 @@ export function fetchRagDocuments(apiUrls, ragId) {
   });
 }
 
-export default {
+const ragApi = {
   fetchRagContext,
   deleteRagEntry,
   createRagEntry,
   fetchRagStatus,
   fetchRagDocuments,
 };
+
+export default ragApi;

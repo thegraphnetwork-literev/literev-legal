@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -324,7 +324,7 @@ function TableSelection({ context }) {
     [selectionState]
   );
 
-  async function loadState() {
+  const loadState = useCallback(async () => {
     if (!projectId || !refinementId) {
       setErrors(["Invalid table-selection route."]);
       return;
@@ -354,11 +354,20 @@ function TableSelection({ context }) {
     } catch (error) {
       setErrors(error.messages ?? [error.message]);
     }
-  }
+  }, [
+    context.api,
+    projectId,
+    refinementId,
+    numericIterationId,
+    numericPage,
+    requestedOrderBy,
+    location.pathname,
+    navigate,
+  ]);
 
   useEffect(() => {
     loadState();
-  }, [projectId, refinementId, numericIterationId, numericPage, requestedOrderBy]);
+  }, [loadState]);
 
   useEffect(() => {
     const rows = payload?.table?.rows ?? [];
@@ -373,14 +382,7 @@ function TableSelection({ context }) {
       return () => window.clearInterval(intervalId);
     }
     return undefined;
-  }, [
-    payload?.processing_filters,
-    projectId,
-    refinementId,
-    numericIterationId,
-    numericPage,
-    requestedOrderBy,
-  ]);
+  }, [payload?.processing_filters, loadState]);
 
   useEffect(() => {
     if (payload?.project?.name) {

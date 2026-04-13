@@ -494,7 +494,6 @@ function RagPage({ context }) {
   const [status, setStatus] = useState(null);
 
   const current = payload?.current || null;
-  const project = payload?.project || {};
   const history = payload?.history || [];
 
   const sortedDocuments = useMemo(() => {

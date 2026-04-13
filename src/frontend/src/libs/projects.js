@@ -88,10 +88,12 @@ export function deleteAllFinishedProjects(apiUrls) {
   });
 }
 
-export default {
+const projectsApi = {
   deleteAllFinishedProjects,
   deleteProject,
   fetchHistoricalProjects,
   fetchRunningProjects,
   restartRunningProject,
 };
+
+export default projectsApi;

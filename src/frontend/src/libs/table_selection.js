@@ -212,7 +212,7 @@ export function askSelectedTableDocuments(
   );
 }
 
-export default {
+const tableSelectionApi = {
   activateTableSelectionIteration,
   askSelectedTableDocuments,
   deleteTableSelectionIteration,
@@ -223,3 +223,5 @@ export default {
   setAllTableSelection,
   updateTableSelection,
 };
+
+export default tableSelectionApi;

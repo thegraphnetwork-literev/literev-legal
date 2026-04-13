@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   deleteAllFinishedProjects,
@@ -199,29 +199,32 @@ function HistoricalPage({ context }) {
   const [successMessage, setSuccessMessage] = useState("");
   const [busyProjectId, setBusyProjectId] = useState(null);
 
-  async function loadProjects(nextSearch = formState.search, nextSortType = formState.sortType) {
-    setErrors([]);
-    try {
-      const response = await fetchHistoricalProjects(context.api, {
-        search: nextSearch,
-        sortType: nextSortType,
-      });
-      setProjects(response.projects ?? []);
-      setQueryFilter(response.query_filter ?? "");
-      setFormState({
-        search: nextSearch,
-        sortType: response.sort_type ?? nextSortType,
-      });
-    } catch (error) {
-      setErrors(error.messages ?? [error.message]);
-    } finally {
-      setIsLoading(false);
-    }
-  }
+  const loadProjects = useCallback(
+    async (nextSearch = formState.search, nextSortType = formState.sortType) => {
+      setErrors([]);
+      try {
+        const response = await fetchHistoricalProjects(context.api, {
+          search: nextSearch,
+          sortType: nextSortType,
+        });
+        setProjects(response.projects ?? []);
+        setQueryFilter(response.query_filter ?? "");
+        setFormState({
+          search: nextSearch,
+          sortType: response.sort_type ?? nextSortType,
+        });
+      } catch (error) {
+        setErrors(error.messages ?? [error.message]);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [context.api, formState.search, formState.sortType]
+  );
 
   useEffect(() => {
     loadProjects();
-  }, []);
+  }, [loadProjects]);
 
   async function handleSubmit(event) {
     event.preventDefault();

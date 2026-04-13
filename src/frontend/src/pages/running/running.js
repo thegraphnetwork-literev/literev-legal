@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   deleteProject,
@@ -183,7 +183,7 @@ function Running({ context }) {
   const [successMessage, setSuccessMessage] = useState("");
   const [busyProjectId, setBusyProjectId] = useState(null);
 
-  async function loadProjects() {
+  const loadProjects = useCallback(async () => {
     setErrors([]);
     try {
       const response = await fetchRunningProjects(context.api);
@@ -193,7 +193,7 @@ function Running({ context }) {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [context.api]);
 
   useEffect(() => {
     loadProjects();
@@ -202,7 +202,7 @@ function Running({ context }) {
     }, 10000);
 
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [loadProjects]);
 
   async function handleRestart(project) {
     setErrors([]);
