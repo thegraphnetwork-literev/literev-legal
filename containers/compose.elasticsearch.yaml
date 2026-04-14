@@ -50,7 +50,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1"
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
         ]
       interval: 15s
       timeout: 10s
@@ -107,7 +107,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1"
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
         ]
       interval: 15s
       timeout: 10s
@@ -164,7 +164,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1"
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
         ]
       interval: 15s
       timeout: 10s
