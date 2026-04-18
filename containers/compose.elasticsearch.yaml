@@ -12,6 +12,7 @@ services:
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - xpack.security.enabled=false
       - action.destructive_requires_name=true
       # Disk watermark protections
@@ -35,7 +36,7 @@ services:
       - esdata1:/usr/share/elasticsearch/data
       - es_snapshots:/usr/share/elasticsearch/snapshots
     ports:
-      - "9200:9200"
+      - "9201:9200"
     depends_on:
       - es-legal-2
       - es-legal-3
@@ -64,6 +65,7 @@ services:
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - xpack.security.enabled=false
       - action.destructive_requires_name=true
       # Disk watermark protections
@@ -111,6 +113,7 @@ services:
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
       # Assign roles explicitly to reduce overhead.
       - node.roles=master,data,data_hot,ingest,ml,transform
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - xpack.security.enabled=false
       - action.destructive_requires_name=true
       # Disk watermark protections
@@ -189,17 +192,13 @@ services:
 volumes:
   esdata1:
     driver: local
-    name: es_legal_data_1
   esdata2:
     driver: local
-    name: es_legal_data_2
   esdata3:
     driver: local
-    name: es_legal_data_3
 
   es_snapshots:
     driver: local
-    name: es_legal_snapshots
 
 networks:
   literev:
