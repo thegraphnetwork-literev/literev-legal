@@ -108,7 +108,7 @@ class AuthenticatedFrontendRouteTests(TestCase):
             ),
             (
                 reverse("project-rag-id-page", args=[self.project.id, 1]),
-                f"/rag/{self.project.id}/1/",
+                f"/rag/{self.project.id}/1",
             ),
             (
                 reverse("contentdocument", args=[1]),
