@@ -138,7 +138,7 @@ class AuthenticatedFrontendRouteTests(TestCase):
                 ),
                 (
                     f"/tableselect/{self.project.id}/{self.refinement.id}/"
-                    "1/page=1/order_by=decision_date/"
+                    "1/page%253D1/order_by%253Ddecision_date/"
                 ),
             ),
         ]
