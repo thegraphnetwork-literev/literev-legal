@@ -9,14 +9,15 @@ jest.mock("react-router-dom", () => {
   const React = require("react");
   return {
     ...actual,
-    BrowserRouter: ({ children }) =>
+    BrowserRouter: ({ children, ...props }) =>
       React.createElement(
         actual.MemoryRouter,
-        { initialEntries: [mockInitialPath] },
+        { ...props, initialEntries: [mockInitialPath] },
         children
       ),
   };
 });
+
 
 const baseContext = {
   api: {
@@ -121,13 +122,14 @@ describe("App", () => {
   });
 
   it("redirects unauthenticated users from React-owned authenticated routes", async () => {
-    const originalLocation = window.location;
-    const assignSpy = jest.fn();
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: { ...window.location, assign: assignSpy },
-    });
+  const originalLocation = window.location;
+  const assignSpy = jest.fn();
+  Object.defineProperty(window, "location", {
+    writable: true,
+    value: { ...window.location, assign: assignSpy },
+  });
 
+  try {
     renderAppAt("/running/");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -138,12 +140,14 @@ describe("App", () => {
         "/accounts/login/?next=%2Frunning%2F"
       );
     });
-
+  } finally {
     Object.defineProperty(window, "location", {
       writable: true,
       value: originalLocation,
     });
+  }
   });
+
 
   it("renders the migrated search page from router state", () => {
     renderAppAt("/search/", authenticatedContext);
