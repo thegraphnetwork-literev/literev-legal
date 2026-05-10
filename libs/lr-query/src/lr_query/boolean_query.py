@@ -94,7 +94,7 @@ def convert_nl_to_boolean(
     max_tokens: int = 2048,
     temperature: float = 0,
 ) -> str:
-    """Convert a French natural-language legal query into a boolena query."""
+    """Convert a French natural-language legal query into a boolean query."""
 
     try:
         kwargs: dict = {
