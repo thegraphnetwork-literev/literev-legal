@@ -88,24 +88,30 @@ Retourne **uniquement la requête booléenne finale en français**, sur une seul
 def convert_nl_to_boolean(
     text: str,
     *,
-    model_name: str = "ollama/mistral:7b",
-    base_url: str = "http://literev-ollama:11434",
+    model_name: str,
+    base_url: str | None = None,
+    api_key: str | None = None,
     max_tokens: int = 2048,
     temperature: float = 0,
 ) -> str:
     """Convert a French natural-language legal query into a boolena query."""
 
     try:
-        response = litellm.completion(
-            model=model_name,
-            messages=[
+        kwargs: dict = {
+            "model": model_name,
+            "messages": [
                 {"role": "system", "content": PROMPT_TEMPLATE},
                 {"role": "user", "content": text},
             ],
-            api_base=base_url,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if base_url:
+            kwargs["api_base"] = base_url
+        if api_key:
+            kwargs["api_key"] = api_key
+
+        response = litellm.completion(**kwargs)
         return response.choices[0].message.content.strip()
     except Exception as e:
         logger.exception("Error generating boolean query")
