@@ -78,7 +78,7 @@ class ConvertToBooleanQueryAPIView(APIView):
         )
 
         try:
-            if getattr(settings, "USE_HACTAR_LLM", False):
+            if getattr(settings, "USE_HACTAR_LLM_FOR_BOOLEAN_QUERY", False):
                 boolean_query = convert_nl_to_boolean(
                     natural_language_query,
                     model_name=f"openai/{settings.HACTAR_BOOLEAN_QUERY_MODEL}",

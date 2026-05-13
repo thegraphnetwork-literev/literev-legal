@@ -130,7 +130,7 @@ class SearchApiTests(APITestCase):
         mocked_get_number_documents.assert_called_once()
 
     @override_settings(
-        USE_HACTAR_LLM=True,
+        USE_HACTAR_LLM_FOR_BOOLEAN_QUERY=True,
         HACTAR_BOOLEAN_QUERY_MODEL="test-model",
         HACTAR_BASE_URL="http://hactar.local",
         HACTAR_API_KEY="test-key",
