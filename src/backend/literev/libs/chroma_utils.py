@@ -43,15 +43,9 @@ class LazyChromaClient:
     def _get_client(self) -> Any:
         if self._client is None:
             from chromadb import PersistentClient
-            from chromadb.config import Settings
 
-            # Use SegmentAPI to bypass Rust bindings bugs in some environments.
-            chroma_settings = Settings(
-                chroma_api_impl="chromadb.api.segment.SegmentAPI"
-            )
             self._client = PersistentClient(
                 path=str(self._path),
-                settings=chroma_settings,
             )
         return self._client
 
