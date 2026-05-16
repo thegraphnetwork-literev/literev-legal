@@ -5,6 +5,8 @@ import tempfile
 
 from pathlib import Path
 
+from django.contrib import messages
+from django.contrib.messages.storage.base import BaseStorage, Message
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import resolve, reverse
 
@@ -12,9 +14,49 @@ from config import __version__
 from literev.views_public import (
     HomeFrontendView,
     PublicFrontendView,
+    build_frontend_context,
     home_frontend_app,
     public_frontend_app,
 )
+
+
+class ListMessageStorage(BaseStorage):
+    """In-memory message storage for RequestFactory-only tests."""
+
+    def _get(
+        self, *args: object, **kwargs: object
+    ) -> tuple[list[Message], bool]:
+        """Return no loaded messages.
+
+        Returns
+        -------
+        tuple[list, bool]
+            Empty loaded message list and all-retrieved flag.
+        """
+        return [], True
+
+    def _store(
+        self,
+        messages: list[Message],
+        response: object,
+        *args: object,
+        **kwargs: object,
+    ) -> list[Message]:
+        """Store no messages because tests only inspect immediate iteration.
+
+        Parameters
+        ----------
+        messages
+            Messages that would be persisted.
+        response
+            Response object, unused.
+
+        Returns
+        -------
+        list
+            Empty unstored message list.
+        """
+        return []
 
 
 class PublicReactPageRouteTests(SimpleTestCase):
@@ -32,6 +74,7 @@ class PublicReactPageRouteTests(SimpleTestCase):
             [
                 "account/base.html",
                 "account/login.html",
+                "account/logout.html",
                 "account/signup.html",
                 "generic.html",
                 "registration/base.html",
@@ -102,6 +145,34 @@ class PublicReactPageRouteTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("search"))
+
+    def test_frontend_context_consumes_django_messages(self) -> None:
+        """React-owned pages should consume Django messages exactly once."""
+        request = RequestFactory().get(reverse("home"))
+        request.session = {}
+        request._messages = ListMessageStorage(request)
+        request.user = type(
+            "User",
+            (),
+            {"email": "", "is_authenticated": False},
+        )()
+        messages.success(request, "Successfully signed out.")
+
+        storage = request._messages
+        context = build_frontend_context(request)
+
+        self.assertEqual(
+            context["messages"],
+            [
+                {
+                    "level": messages.SUCCESS,
+                    "levelTag": "success",
+                    "message": "Successfully signed out.",
+                    "tags": "success",
+                }
+            ],
+        )
+        self.assertTrue(storage.used)
 
     def test_team_route_renders_generic_frontend_template(self) -> None:
         """The team route should render the generic React entry template."""

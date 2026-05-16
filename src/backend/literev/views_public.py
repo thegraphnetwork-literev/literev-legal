@@ -4,6 +4,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.messages import get_messages
 from django.http import HttpRequest
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -19,6 +20,15 @@ def build_frontend_context(request: HttpRequest) -> dict[str, Any]:
     return {
         "appName": "LiteRev Legal",
         "appVersion": __version__,
+        "messages": [
+            {
+                "level": message.level,
+                "levelTag": message.level_tag,
+                "message": str(message),
+                "tags": message.tags,
+            }
+            for message in get_messages(request)
+        ],
         "user": {
             "isAuthenticated": bool(request.user.is_authenticated),
             "email": getattr(request.user, "email", ""),
