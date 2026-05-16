@@ -39,6 +39,20 @@
               }
             ],
             "countMatches": true
+          },
+          {
+            "files": ["src/frontend/tests/App.test.js"],
+            "from": "appVersion: \".*\", // semantic-release",
+            "to": "appVersion: \"${nextRelease.version}\", // semantic-release",
+            "results": [
+              {
+                "file": "src/frontend/tests/App.test.js",
+                "hasChanged": true,
+                "numMatches": 1,
+                "numReplacements": 1
+              }
+            ],
+            "countMatches": true
           }
         ]
       }
@@ -63,7 +77,8 @@
         "assets": [
           "pyproject.toml",
           "docs/changelog.md",
-          "src/backend/config/__init__.py"
+          "src/backend/config/__init__.py",
+          "src/frontend/tests/App.test.js"
         ],
         "message": "chore(release): ${nextRelease.version}"
       }
