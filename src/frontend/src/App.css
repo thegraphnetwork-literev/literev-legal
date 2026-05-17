@@ -79,11 +79,13 @@
 }
 
 .react-shell__sidebar {
+  border-top-left-radius: 1rem;
   width: 240px;
-  min-height: calc(100vh - var(--react-shell-navbar-height));
+}
+
+.react-shell__sidebar-content {
   position: sticky;
   top: var(--react-shell-navbar-height);
-  align-self: flex-start;
 }
 
 .react-shell__main-column {
