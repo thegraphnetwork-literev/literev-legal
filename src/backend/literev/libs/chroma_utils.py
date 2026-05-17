@@ -224,9 +224,7 @@ def llm_answer(question: str, blocks: dict[str, list[str]]) -> str:
     return answer if answer else ""
 
 
-def get_best_section_chunks(
-    record_key, question, embedded_question, collection
-):
+def get_best_section_chunks(record_key, embedded_question, collection):
     blocks: dict[str, list[str]] = {}
     for section in DOCUMENT_SECTIONS:
         results = collection.query(

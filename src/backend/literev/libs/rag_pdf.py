@@ -1450,7 +1450,7 @@ def get_answer_document_worker(
             f"Getting best chunks from chroma db, record key:{record_key}"
         )
         block_section = get_best_section_chunks(
-            record_key, question, embedded_question, collection
+            record_key, embedded_question, collection
         )
         logging.info(
             f"DONE Getting best chunks from chroma db , record key:{record_key}"
