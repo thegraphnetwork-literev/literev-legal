@@ -238,8 +238,16 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_SERIALIZER = "pickle"
 CELERY_RESULT_SERIALIZER = "pickle"
 CELERY_ACCEPT_CONTENT = ["pickle"]
-CELERY_WORKER_CONCURRENCY = os.getenv("CELERY_WORKER_CONCURRENCY", "4")
+CELERY_WORKER_CONCURRENCY = env.int("CELERY_WORKER_CONCURRENCY", default=4)
+CELERY_WORKER_PREFETCH_MULTIPLIER = env.int(
+    "CELERY_WORKER_PREFETCH_MULTIPLIER", default=1
+)
 CELERY_WORKER_POOL_RESTARTS = True
+
+# Keep Chroma-backed RAG parallelism bounded per Celery task. This protects
+# production from nested fan-out (many Celery tasks each spawning many document
+# workers) while still allowing parallel document answering in a single RAG run.
+RAG_MAX_WORKERS = env.int("RAG_MAX_WORKERS", default=6)
 
 
 # STATIC / MEDIA

@@ -20,6 +20,7 @@ from literev.libs.data_files import get_es_scores
 from literev.libs.pipeline import (
     update_pp_document,
 )
+from literev.libs.rag_job_control import project_rag_task_id
 from literev.libs.utils import (
     get_shared_projects_ids,
     save_documents_to_db,
@@ -458,8 +459,17 @@ def task_rag_result_table(
     document_ids: list[int],
 ) -> int:
     """Run RAG for the data from result table."""
+    project_rag = ProjectRAG.objects.filter(id=project_rag_id).first()
+    if not project_rag:
+        logging.info(
+            "[task_rag_result_table] ProjectRAG #%s no longer exists; "
+            "skipping task %s.",
+            project_rag_id,
+            project_rag_task_id(project_rag_id),
+        )
+        return project_rag_id
+
     try:
-        project_rag = ProjectRAG.objects.get(id=project_rag_id)
         if (
             "chambre_penale" in project_rag.project.selected_indices
             or "chambre_civile" in project_rag.project.selected_indices

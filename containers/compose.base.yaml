@@ -81,7 +81,9 @@ services:
     hostname: literev-celery
     command: >
       celery -A config worker -l INFO
-      --pool=threads --concurrency=${CELERY_WORKER_CONCURRENCY:-4}
+      --pool=${CELERY_WORKER_POOL:-prefork}
+      --concurrency=${CELERY_WORKER_CONCURRENCY:-4}
+      --prefetch-multiplier=${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
     env_file:
       - ../.env
     depends_on:

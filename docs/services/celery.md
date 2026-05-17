@@ -151,16 +151,22 @@ celery -A config.celery worker --loglevel=info --pool=prefork --concurrency=4
 
 ### Production (Docker)
 
-The `literev-celery` service in `docker-compose.prod.yaml` runs:
+The `literev-celery` service in the Compose configuration runs:
 
 ```
 celery -A config.celery worker \
   --loglevel=info \
-  --pool=prefork \
-  --concurrency=${NUMBER_THREADS_ALLOWED}
+  --pool=${CELERY_WORKER_POOL:-prefork} \
+  --concurrency=${CELERY_WORKER_CONCURRENCY:-4} \
+  --prefetch-multiplier=${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
 ```
 
 The worker process shares the same Docker image as the Django app but runs a separate entrypoint.
+
+Chroma-backed RAG tasks also use bounded in-task document parallelism via
+`RAG_MAX_WORKERS` (default: `6`). This keeps one RAG answer run reasonably fast
+while preventing many queued RAG jobs from multiplying into hundreds of Chroma
+query threads.
 
 ### Pool selection
 
@@ -259,4 +265,7 @@ Sentry SDK is configured in `prod.py` and automatically captures unhandled task 
 | `REDIS_URL` | Full Redis URL (overrides HOST/PORT/DB if set) |
 | `REDIS_USERNAME` | Redis ACL username |
 | `REDIS_PASSWORD` | Redis ACL password |
-| `NUMBER_THREADS_ALLOWED` | Celery worker concurrency |
+| `CELERY_WORKER_POOL` | Celery worker pool; default container value is `prefork` |
+| `CELERY_WORKER_CONCURRENCY` | Celery worker concurrency; default is `4` |
+| `CELERY_WORKER_PREFETCH_MULTIPLIER` | reserved tasks per worker slot; default is `1` for long-running jobs |
+| `RAG_MAX_WORKERS` | per-task document worker limit for Chroma-backed RAG; default is `6` |

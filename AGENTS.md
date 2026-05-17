@@ -294,6 +294,9 @@ Select via `DJANGO_SETTINGS_MODULE`:
 | `HACTAR_API_KEY` / `USE_HACTAR_LLM`                   | Alternative LLM backend           |
 | `LITEREV_CACHE_DIR`                                   | RAG file cache directory          |
 | `NUMBER_THREADS_ALLOWED`                              | Parallelism for NLP/clustering    |
+| `CELERY_WORKER_POOL` / `CELERY_WORKER_CONCURRENCY`    | Celery worker pool and slots      |
+| `CELERY_WORKER_PREFETCH_MULTIPLIER`                   | Celery task reservation limit     |
+| `RAG_MAX_WORKERS`                                     | Per-task Chroma RAG workers       |
 | `NUMBER_TRIALS` / `NUMBER_OPTUNA_JOBS`                | Hyperparameter optimization       |
 | `NUMBA_CACHE_DIR`                                     | Writable Numba/PacMAP cache dir   |
 | `SENTRY_DSN`                                          | Sentry error tracking (prod only) |

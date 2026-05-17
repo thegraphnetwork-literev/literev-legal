@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 
 from typing import Any, TypedDict
 
+from celery.result import AsyncResult
 from django.urls import reverse
 
 from literev.libs.project_workflows import validate_project_access
+from literev.libs.rag_job_control import project_rag_task_id
 from literev.models import (
     Document,
     Project,
@@ -18,6 +21,8 @@ from literev.models import (
     TableChoice,
     User,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class RagHistoryEntry(TypedDict):
@@ -269,6 +274,15 @@ def delete_rag_entry(user: User, project_id: int, rag_id: int) -> bool:
     project = validate_project_access(user, project_id)
     if not project:
         return False
+
+    try:
+        AsyncResult(project_rag_task_id(rag_id)).revoke(terminate=True)
+    except Exception as exc:
+        logger.warning(
+            "Unable to revoke RAG task for ProjectRAG #%s: %s",
+            rag_id,
+            exc,
+        )
 
     deleted, _ = ProjectRAG.objects.filter(project=project, id=rag_id).delete()
     return deleted > 0

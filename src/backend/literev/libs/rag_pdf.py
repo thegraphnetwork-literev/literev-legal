@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import json
 import logging
+import time
 
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
@@ -20,12 +23,9 @@ from typing import (
 )
 from zoneinfo import ZoneInfo
 
-import joblib
-
 from django.conf import settings
 from django.db.models import F
 from django.db.models.query import QuerySet
-from joblib import Parallel, delayed
 from pydantic import BaseModel
 from rago import Rago
 from rago.augmented import OpenAIAug
@@ -118,7 +118,7 @@ DOCUMENT_CACHE = CacheFile(target_dir=CACHE_DIR / "documents")
 FAITH_CACHE = CacheFile(target_dir=CACHE_DIR / f"faith_{MODULE_NAME}")
 
 EMBEDDING_MODEL = "text-embedding-3-large"
-MAX_WORKERS_RAG = 10
+MAX_WORKERS_RAG = max(1, int(getattr(settings, "RAG_MAX_WORKERS", 6)))
 
 
 def ret_cache(func: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
@@ -1440,26 +1440,41 @@ class RAGClassificationBuilder:
 
 
 def get_answer_document_worker(
-    payload, question, embedded_question, collection
-):
+    payload: dict[str, Any],
+    question: str,
+    embedded_question: list[float],
+    collection: Any,
+) -> tuple[int, dict[str, Any], str]:
     record_key = payload["record_key"]
     block_section: dict[str, Any] = {}
     answer = ""
+    started_at = time.perf_counter()
     try:
         logging.info(
             f"Getting best chunks from chroma db, record key:{record_key}"
         )
+        chroma_started_at = time.perf_counter()
         block_section = get_best_section_chunks(
             record_key, embedded_question, collection
         )
+        chroma_seconds = time.perf_counter() - chroma_started_at
         logging.info(
-            f"DONE Getting best chunks from chroma db , record key:{record_key}"
+            "DONE Getting best chunks from chroma db, "
+            "record key:%s, duration=%.3fs",
+            record_key,
+            chroma_seconds,
         )
         logging.info(f"Getting answers from document record key:{record_key}")
+        llm_started_at = time.perf_counter()
         answer = llm_answer(question, block_section)
+        llm_seconds = time.perf_counter() - llm_started_at
         _ = json.loads(answer)
         logging.info(
-            f"DONE Getting answers from document record key:{record_key}"
+            "DONE Getting answers from document record key:%s, "
+            "llm_duration=%.3fs, total_duration=%.3fs",
+            record_key,
+            llm_seconds,
+            time.perf_counter() - started_at,
         )
     except Exception as e:
         logging.info(f"Error during generating answer: {e}")
@@ -1485,6 +1500,85 @@ def get_answer_document_worker(
             block_section = block_section_fallback
 
     return payload["id"], block_section, answer
+
+
+def iter_answer_document_results(
+    payloads: Iterable[dict[str, Any]],
+    question: str,
+    embedded_question: list[float],
+    collection: Any,
+    max_workers: int,
+) -> Iterator[tuple[int, dict[str, Any], str]]:
+    """Yield document answers as soon as bounded worker futures complete."""
+
+    def submit_next(
+        executor: concurrent.futures.ThreadPoolExecutor,
+        payload_iterator: Iterator[dict[str, Any]],
+        in_flight: dict[
+            concurrent.futures.Future[tuple[int, dict[str, Any], str]],
+            dict[str, Any],
+        ],
+    ) -> None:
+        try:
+            payload = next(payload_iterator)
+        except StopIteration:
+            return
+
+        future = executor.submit(
+            get_answer_document_worker,
+            payload,
+            question,
+            embedded_question,
+            collection,
+        )
+        in_flight[future] = payload
+
+    payload_iterator = iter(payloads)
+    worker_count = max(1, max_workers)
+    in_flight: dict[
+        concurrent.futures.Future[tuple[int, dict[str, Any], str]],
+        dict[str, Any],
+    ] = {}
+
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=worker_count,
+        thread_name_prefix="rag-document",
+    ) as executor:
+        for _ in range(worker_count):
+            submit_next(executor, payload_iterator, in_flight)
+
+        while in_flight:
+            done, _ = concurrent.futures.wait(
+                in_flight,
+                return_when=concurrent.futures.FIRST_COMPLETED,
+            )
+            for future in done:
+                payload = in_flight.pop(future)
+                try:
+                    yield future.result()
+                except Exception as exc:
+                    logger.exception(
+                        "Unhandled RAG document worker failure for "
+                        "document_id=%s record_key=%s: %s",
+                        payload.get("id"),
+                        payload.get("record_key"),
+                        exc,
+                    )
+                    yield (
+                        payload["id"],
+                        {
+                            "Majeure": [],
+                            "Mineure-Faits": [],
+                            "Mineure-Subsommation": [],
+                            "Conclusion": [],
+                        },
+                        """{
+                            "Examen des faits": [],
+                            "Analyse juridique (subsomption)": [],
+                            "Décision finale": []
+                        }""",
+                    )
+                submit_next(executor, payload_iterator, in_flight)
 
 
 class CustomRagAnswersGenerator:
@@ -1726,6 +1820,14 @@ class CustomRagAnswersGenerator:
         payloads = [
             {"id": d.id, "record_key": d.record_key} for d in documents
         ]
+        worker_count = min(MAX_WORKERS_RAG, max(1, len(payloads)))
+        logging.info(
+            "Starting Chroma-backed RAG for project_rag_id=%s, "
+            "documents=%s, workers=%s",
+            self.project_rag.id,
+            len(payloads),
+            worker_count,
+        )
 
         embedded_query = (
             openai_client.embeddings.create(
@@ -1737,15 +1839,13 @@ class CustomRagAnswersGenerator:
 
         collection = get_chamber_collection(chroma_client, self.chambre_name)
 
-        with joblib.parallel_backend("threading", n_jobs=MAX_WORKERS_RAG):
-            results = Parallel()(
-                delayed(get_answer_document_worker)(
-                    pl, question, embedded_query, collection
-                )
-                for pl in payloads
-            )
-        logging.info("DONE Getting answers from documents")
-        for doc_id, block_section, answer in results:
+        for doc_id, block_section, answer in iter_answer_document_results(
+            payloads,
+            question,
+            embedded_query,
+            collection,
+            worker_count,
+        ):
             ProjectDocumentRAG.objects.create(
                 project_rag=self.project_rag,
                 document_id=doc_id,  # or document=Document.objects.get(id=doc_id)
@@ -1757,6 +1857,7 @@ class CustomRagAnswersGenerator:
             ProjectRAG.objects.filter(pk=self.project_rag.pk).update(
                 valid_answer_count=F("valid_answer_count") + 1
             )
+        logging.info("DONE Getting answers from documents")
 
         # Implement answers for missing
         documents_rags = ProjectDocumentRAG.objects.filter(
