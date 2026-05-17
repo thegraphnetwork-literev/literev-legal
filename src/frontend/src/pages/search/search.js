@@ -140,7 +140,7 @@ function SearchAlerts({ errors, preview, success }) {
           {preview.total_documents} document
           {preview.total_documents !== 1 ? "s" : ""} evaluated
           {!preview.can_cluster && preview.total_documents > 0
-            ? ` — fewer than the ${preview.clustering_min_documents} required for clustering.`
+            ? ` - fewer than the ${preview.clustering_min_documents} required for clustering.`
             : "."}
         </div>
       ) : null}
@@ -267,6 +267,7 @@ function Search({ context }) {
     try {
       const response = await createSearchProject(context.api, buildPayload());
       setSuccess(response);
+      setPreview(null);
       setConfirmation(null);
     } catch (error) {
       handleRequestError(error);
