@@ -156,7 +156,7 @@ The `literev-celery` service in the Compose configuration runs:
 ```
 celery -A config.celery worker \
   --loglevel=info \
-  --pool=${CELERY_WORKER_POOL:-prefork} \
+  --pool=${CELERY_WORKER_POOL:-threads} \
   --concurrency=${CELERY_WORKER_CONCURRENCY:-4} \
   --prefetch-multiplier=${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
 ```
@@ -172,9 +172,18 @@ query threads.
 
 | Pool | Use case |
 |---|---|
-| `prefork` | CPU-bound tasks (NLP, clustering) — default |
-| `threads` | I/O-bound tasks (API calls) |
+| `threads` | Default container pool; avoids known fork/OMP issues and is suitable for I/O-heavy RAG/API calls |
+| `prefork` | CPU-bound tasks (NLP, clustering), but only use with native thread caps such as `OMP_NUM_THREADS=1` |
 | `gevent` | High-concurrency I/O (not used by default) |
+
+The Celery container sets native-thread caps by default:
+`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`,
+`NUMEXPR_NUM_THREADS=1`, and `TOKENIZERS_PARALLELISM=false`. Keep these caps
+when testing `prefork`; otherwise PaCMAP/HDBSCAN/scikit-learn/BLAS/Numba-backed
+code can multiply threads per child process and destabilize the server.
+The Celery app also sets the same defaults in code with `os.environ.setdefault`,
+so local Celery runs keep the safe values unless a developer explicitly
+overrides them.
 
 ---
 
@@ -265,7 +274,9 @@ Sentry SDK is configured in `prod.py` and automatically captures unhandled task 
 | `REDIS_URL` | Full Redis URL (overrides HOST/PORT/DB if set) |
 | `REDIS_USERNAME` | Redis ACL username |
 | `REDIS_PASSWORD` | Redis ACL password |
-| `CELERY_WORKER_POOL` | Celery worker pool; default container value is `prefork` |
+| `CELERY_WORKER_POOL` | Celery worker pool; default container value is `threads` |
 | `CELERY_WORKER_CONCURRENCY` | Celery worker concurrency; default is `4` |
 | `CELERY_WORKER_PREFETCH_MULTIPLIER` | reserved tasks per worker slot; default is `1` for long-running jobs |
 | `RAG_MAX_WORKERS` | per-task document worker limit for Chroma-backed RAG; default is `6` |
+| `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, `NUMEXPR_NUM_THREADS` | native math/OpenMP thread caps for Celery; default container value is `1` |
+| `TOKENIZERS_PARALLELISM` | tokenizer parallelism switch for Celery; default container value is `false` |

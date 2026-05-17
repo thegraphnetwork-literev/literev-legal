@@ -281,28 +281,30 @@ Select via `DJANGO_SETTINGS_MODULE`:
 
 ### Key Environment Variables
 
-| Variable                                              | Purpose                           |
-| ----------------------------------------------------- | --------------------------------- |
-| `DJANGO_SETTINGS_MODULE`                              | Settings module selector          |
-| `DJANGO_SECRET_KEY`                                   | Django secret key                 |
-| `DEBUG`                                               | `True` / `False`                  |
-| `ALLOWED_HOSTS`                                       | Comma-separated hostnames         |
-| `POSTGRES_HOST` / `PORT` / `DB` / `USER` / `PASSWORD` | App DB credentials                |
-| `REDIS_HOST` / `PORT`                                 | Celery broker                     |
-| `ES_HOST_URL` / `ES_USERNAME` / `ES_PASSWORD`         | Elasticsearch                     |
-| `OPENAI_API_KEY`                                      | OpenAI API access                 |
-| `HACTAR_API_KEY` / `USE_HACTAR_LLM`                   | Alternative LLM backend           |
-| `LITEREV_CACHE_DIR`                                   | RAG file cache directory          |
-| `NUMBER_THREADS_ALLOWED`                              | Parallelism for NLP/clustering    |
-| `CELERY_WORKER_POOL` / `CELERY_WORKER_CONCURRENCY`    | Celery worker pool and slots      |
-| `CELERY_WORKER_PREFETCH_MULTIPLIER`                   | Celery task reservation limit     |
-| `RAG_MAX_WORKERS`                                     | Per-task Chroma RAG workers       |
-| `NUMBER_TRIALS` / `NUMBER_OPTUNA_JOBS`                | Hyperparameter optimization       |
-| `NUMBA_CACHE_DIR`                                     | Writable Numba/PacMAP cache dir   |
-| `SENTRY_DSN`                                          | Sentry error tracking (prod only) |
-| `CERTBOT_DOMAIN` / `CERTBOT_EMAIL`                    | SSL certificate (prod only)       |
-| `LOGGING_LEVEL`                                       | `INFO` or `DEBUG`                 |
-| `HOST_UID` / `HOST_GID`                               | Docker user mapping               |
+| Variable                                                                               | Purpose                           |
+| -------------------------------------------------------------------------------------- | --------------------------------- |
+| `DJANGO_SETTINGS_MODULE`                                                               | Settings module selector          |
+| `DJANGO_SECRET_KEY`                                                                    | Django secret key                 |
+| `DEBUG`                                                                                | `True` / `False`                  |
+| `ALLOWED_HOSTS`                                                                        | Comma-separated hostnames         |
+| `POSTGRES_HOST` / `PORT` / `DB` / `USER` / `PASSWORD`                                  | App DB credentials                |
+| `REDIS_HOST` / `PORT`                                                                  | Celery broker                     |
+| `ES_HOST_URL` / `ES_USERNAME` / `ES_PASSWORD`                                          | Elasticsearch                     |
+| `OPENAI_API_KEY`                                                                       | OpenAI API access                 |
+| `HACTAR_API_KEY` / `USE_HACTAR_LLM`                                                    | Alternative LLM backend           |
+| `LITEREV_CACHE_DIR`                                                                    | RAG file cache directory          |
+| `NUMBER_THREADS_ALLOWED`                                                               | Parallelism for NLP/clustering    |
+| `CELERY_WORKER_POOL` / `CELERY_WORKER_CONCURRENCY`                                     | Celery worker pool and slots      |
+| `CELERY_WORKER_PREFETCH_MULTIPLIER`                                                    | Celery task reservation limit     |
+| `RAG_MAX_WORKERS`                                                                      | Per-task Chroma RAG workers       |
+| `OMP_NUM_THREADS` / `OPENBLAS_NUM_THREADS` / `MKL_NUM_THREADS` / `NUMEXPR_NUM_THREADS` | Native thread caps                |
+| `TOKENIZERS_PARALLELISM`                                                               | Tokenizer parallelism switch      |
+| `NUMBER_TRIALS` / `NUMBER_OPTUNA_JOBS`                                                 | Hyperparameter optimization       |
+| `NUMBA_CACHE_DIR`                                                                      | Writable Numba/PacMAP cache dir   |
+| `SENTRY_DSN`                                                                           | Sentry error tracking (prod only) |
+| `CERTBOT_DOMAIN` / `CERTBOT_EMAIL`                                                     | SSL certificate (prod only)       |
+| `LOGGING_LEVEL`                                                                        | `INFO` or `DEBUG`                 |
+| `HOST_UID` / `HOST_GID`                                                                | Docker user mapping               |
 
 All variables are loaded from a `.env` file (not committed — copy from template
 in `docs/contributing.md`).
