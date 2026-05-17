@@ -15,8 +15,12 @@ from literev.api.serializers import (
     ProjectDocumentRAGSerializer,
     ProjectRAGSerializer,
 )
+from literev.libs.rag_job_control import (
+    ACTIVE_RAG_STATUSES,
+    project_rag_task_id,
+)
 from literev.libs.utils import get_shared_projects_ids
-from literev.models import Project, ProjectDocumentRAG, ProjectRAG
+from literev.models import Document, Project, ProjectDocumentRAG, ProjectRAG
 
 
 class ProjectRAGbyProjectIdAPIView(APIView):
@@ -57,11 +61,16 @@ class ProjectRAGbyProjectIdAPIView(APIView):
         query = request.data.get("query", "")
         document_ids = request.data.get("documents_ids", [])
 
-        if not project_id or not isinstance(document_ids, list) or not query:
+        if (
+            not project_id
+            or not isinstance(document_ids, list)
+            or not document_ids
+            or not query
+        ):
             return Response(
                 {
                     "error": (
-                        "project_id, query, and a list of document ids are required."
+                        "project_id, query, and a non-empty list of document ids are required."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -76,6 +85,55 @@ class ProjectRAGbyProjectIdAPIView(APIView):
                 "You do not have permission to access this project."
             )
 
+        active_project_rag = (
+            ProjectRAG.objects.filter(
+                project=project,
+                status__in=ACTIVE_RAG_STATUSES,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if active_project_rag:
+            return Response(
+                {
+                    "detail": (
+                        "A RAG job is already running for this project. "
+                        "Please wait for it to finish or remove it before "
+                        "starting another one."
+                    ),
+                    "active_rag_id": active_project_rag.id,
+                    "status": active_project_rag.status,
+                    "status_display": active_project_rag.get_status_display(),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            normalized_document_ids = list(
+                dict.fromkeys(int(doc_id) for doc_id in document_ids)
+            )
+        except (TypeError, ValueError):
+            return Response(
+                {"error": "documents_ids must contain valid document ids."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        valid_document_ids = set(
+            Document.objects.filter(
+                project=project, id__in=normalized_document_ids
+            ).values_list("id", flat=True)
+        )
+        if len(valid_document_ids) != len(normalized_document_ids):
+            return Response(
+                {
+                    "error": (
+                        "documents_ids must all belong to the requested "
+                        "project."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         project_rag = ProjectRAG.objects.create(
             query=query.strip(),
             project=project,
@@ -84,7 +142,9 @@ class ProjectRAGbyProjectIdAPIView(APIView):
 
         from literev.tasks import task_rag_result_table
 
-        task_rag_result_table.s(project_rag.id, document_ids).apply_async()
+        task_rag_result_table.s(
+            project_rag.id, normalized_document_ids
+        ).apply_async(task_id=project_rag_task_id(project_rag.id))
 
         serializer = ProjectRAGSerializer(project_rag)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

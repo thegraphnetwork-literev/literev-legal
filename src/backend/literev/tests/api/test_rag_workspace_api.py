@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import json
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from literev.libs.rag_job_control import project_rag_task_id
 from literev.models import (
     Document,
     Project,
@@ -117,7 +120,10 @@ class RagWorkspaceApiTests(APITestCase):
         self.assertEqual(payload["current"]["id"], self.project_rag.id)
         self.assertEqual(payload["current"]["summary_text"], "Summary text")
 
-    def test_rag_delete_endpoint_removes_entry(self) -> None:
+    @patch("literev.libs.rag_workspace.AsyncResult")
+    def test_rag_delete_endpoint_removes_entry(
+        self, mocked_async_result
+    ) -> None:
         response = self.client.delete(
             reverse(
                 "api-rag-delete",
@@ -129,3 +135,54 @@ class RagWorkspaceApiTests(APITestCase):
         self.assertFalse(
             ProjectRAG.objects.filter(id=self.project_rag.id).exists()
         )
+        mocked_async_result.assert_called_once_with(
+            project_rag_task_id(self.project_rag.id)
+        )
+        mocked_async_result.return_value.revoke.assert_called_once_with(
+            terminate=True
+        )
+
+    @patch("literev.tasks.task_rag_result_table")
+    def test_rag_create_queues_single_task_with_deduped_document_ids(
+        self, mocked_rag_task
+    ) -> None:
+        response = self.client.post(
+            reverse("projectrag-by-project", args=[self.project.id]),
+            {
+                "query": "What is the answer?",
+                "documents_ids": [self.document.id, self.document.id],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        project_rag = ProjectRAG.objects.latest("id")
+        mocked_rag_task.s.assert_called_once_with(
+            project_rag.id, [self.document.id]
+        )
+        mocked_rag_task.s.return_value.apply_async.assert_called_once_with(
+            task_id=project_rag_task_id(project_rag.id)
+        )
+
+    @patch("literev.tasks.task_rag_result_table")
+    def test_rag_create_rejects_duplicate_active_project_job(
+        self, mocked_rag_task
+    ) -> None:
+        active_rag = ProjectRAG.objects.create(
+            project=self.project,
+            query="Already running",
+            status="questioning_documents",
+        )
+
+        response = self.client.post(
+            reverse("projectrag-by-project", args=[self.project.id]),
+            {
+                "query": "What is the answer?",
+                "documents_ids": [self.document.id],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.json()["active_rag_id"], active_rag.id)
+        mocked_rag_task.s.assert_not_called()

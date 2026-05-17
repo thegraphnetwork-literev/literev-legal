@@ -74,12 +74,18 @@ DJANGO_SETTINGS_MODULE=config.settings.dev
 | `HACTAR_API_KEY` | Hactar authentication key |
 | `HACTAR_BASE_URL` | Hactar service base URL |
 | `LITEREV_CACHE_DIR` | cache directory for retrieval/generation artifacts |
+| `RAG_MAX_WORKERS` | maximum Chroma-backed document-answer workers inside one RAG task; defaults to `6` |
 
 ### Performance and Clustering
 
 | Variable | Description |
 |---|---|
 | `NUMBER_THREADS_ALLOWED` | multiprocessing and worker parallelism |
+| `CELERY_WORKER_POOL` | Celery worker pool used by the container command; defaults to `threads` |
+| `CELERY_WORKER_CONCURRENCY` | Celery worker process/thread concurrency; defaults to `4` |
+| `CELERY_WORKER_PREFETCH_MULTIPLIER` | number of tasks each worker process/thread reserves ahead; defaults to `1` for long-running jobs |
+| `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, `NUMEXPR_NUM_THREADS` | native math/OpenMP thread caps for Celery; default container value is `1` |
+| `TOKENIZERS_PARALLELISM` | tokenizer parallelism switch for Celery; default container value is `false` |
 | `NUMBER_TRIALS` | Optuna trials for clustering optimization |
 | `NUMBER_OPTUNA_JOBS` | parallel Optuna workers |
 | `NUMBA_CACHE_DIR` | writable cache directory for Numba/PacMAP compiled functions; defaults to `/tmp/literev/numba-cache` |
