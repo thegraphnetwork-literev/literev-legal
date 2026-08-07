@@ -8,24 +8,31 @@ services:
       - ../.env
     environment:
       - node.name=es-legal-1
-      - cluster.name=docker-cluster
+      - cluster.name=literev-staging-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
-      # Assign roles explicitly to reduce overhead.
-      - node.roles=master,data,data_hot,ingest,ml,transform
+      - node.roles=master,data,data_hot,data_content,ingest
+      - bootstrap.memory_lock=true
+
       - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - xpack.ml.enabled=false
+
+      - ELASTIC_PASSWORD=${ES_PASSWORD}
+
       - action.destructive_requires_name=true
-      # Disk watermark protections
-      - cluster.routing.allocation.disk.watermark.low=75%
-      - cluster.routing.allocation.disk.watermark.high=85%
+
+      - cluster.routing.allocation.disk.watermark.low=85%
+      - cluster.routing.allocation.disk.watermark.high=90%
       - cluster.routing.allocation.disk.watermark.flood_stage=95%
       - cluster.info.update.interval=1m
-      # Cluster formation and data safety
+
       - gateway.recover_after_data_nodes=2
       - gateway.expected_data_nodes=3
-      # Heap dump on crash
-      - ES_JAVA_OPTS=-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
-      # Snapshot repo path
+
       - path.repo=/usr/share/elasticsearch/snapshots
+
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
     ulimits:
       memlock:
         soft: -1
@@ -41,8 +48,11 @@ services:
       - es-legal-3
     healthcheck:
       test:
-        ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health || exit 1"]
-      interval: 10s
+        [
+          "CMD-SHELL",
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
+        ]
+      interval: 15s
       timeout: 10s
       retries: 120
     restart: always
@@ -60,24 +70,31 @@ services:
       - ../.env
     environment:
       - node.name=es-legal-2
-      - cluster.name=docker-cluster
+      - cluster.name=literev-staging-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
-      # Assign roles explicitly to reduce overhead.
-      - node.roles=master,data,data_hot,ingest,ml,transform
+      - node.roles=master,data,data_hot,data_content,ingest
+      - bootstrap.memory_lock=true
+
       - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - xpack.ml.enabled=false
+
+      - ELASTIC_PASSWORD=${ES_PASSWORD}
+
       - action.destructive_requires_name=true
-      # Disk watermark protections
-      - cluster.routing.allocation.disk.watermark.low=75%
-      - cluster.routing.allocation.disk.watermark.high=85%
+
+      - cluster.routing.allocation.disk.watermark.low=85%
+      - cluster.routing.allocation.disk.watermark.high=90%
       - cluster.routing.allocation.disk.watermark.flood_stage=95%
       - cluster.info.update.interval=1m
-      # Cluster formation and data safety
+
       - gateway.recover_after_data_nodes=2
       - gateway.expected_data_nodes=3
-      # Heap dump on crash
-      - ES_JAVA_OPTS=-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
-      # Snapshot repo path
+
       - path.repo=/usr/share/elasticsearch/snapshots
+
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
     ulimits:
       memlock:
         soft: -1
@@ -88,8 +105,11 @@ services:
       - es_snapshots:/usr/share/elasticsearch/snapshots
     healthcheck:
       test:
-        ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health || exit 1"]
-      interval: 10s
+        [
+          "CMD-SHELL",
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
+        ]
+      interval: 15s
       timeout: 10s
       retries: 120
     restart: always
@@ -107,24 +127,31 @@ services:
       - ../.env
     environment:
       - node.name=es-legal-3
-      - cluster.name=docker-cluster
+      - cluster.name=literev-staging-cluster
+      - cluster.initial_master_nodes=es-legal-1,es-legal-2,es-legal-3
       - discovery.seed_hosts=es-legal-1,es-legal-2,es-legal-3
-      # Assign roles explicitly to reduce overhead.
-      - node.roles=master,data,data_hot,ingest,ml,transform
+      - node.roles=master,data,data_hot,data_content,ingest
+      - bootstrap.memory_lock=true
+
       - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - xpack.ml.enabled=false
+
+      - ELASTIC_PASSWORD=${ES_PASSWORD}
+
       - action.destructive_requires_name=true
-      # Disk watermark protections
-      - cluster.routing.allocation.disk.watermark.low=75%
-      - cluster.routing.allocation.disk.watermark.high=85%
+
+      - cluster.routing.allocation.disk.watermark.low=85%
+      - cluster.routing.allocation.disk.watermark.high=90%
       - cluster.routing.allocation.disk.watermark.flood_stage=95%
       - cluster.info.update.interval=1m
-      # Cluster formation and data safety
+
       - gateway.recover_after_data_nodes=2
       - gateway.expected_data_nodes=3
-      # Heap dump on crash
-      - ES_JAVA_OPTS=-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
-      # Snapshot repo path
+
       - path.repo=/usr/share/elasticsearch/snapshots
+
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/usr/share/elasticsearch/data
     ulimits:
       memlock:
         soft: -1
@@ -135,8 +162,11 @@ services:
       - es_snapshots:/usr/share/elasticsearch/snapshots
     healthcheck:
       test:
-        ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health || exit 1"]
-      interval: 10s
+        [
+          "CMD-SHELL",
+          "curl -s http://localhost:9200/_cluster/health > /dev/null || exit 1",
+        ]
+      interval: 15s
       timeout: 10s
       retries: 120
     restart: always
@@ -147,44 +177,39 @@ services:
 
   es-legal-setup:
     image: curlimages/curl:8.13.0
-    depends_on: [es-legal-1]
-    command: >
-      sh -c '
-        echo "[*] Waiting for cluster readiness..." &&
-        until curl -u elastic:${ES_PASSWORD} -s http://es-legal-1:9200/_cluster/health?wait_for_status=yellow; do sleep 2; done &&
-        echo "[*] Disabling ILM..." &&
-        curl -u elastic:${ES_PASSWORD} -X POST http://es-legal-1:9200/_ilm/stop &&
-        echo "[*] Blocking write/deletion on core indexes..." &&
-        for idx in chambre_penale chambre_civile chambre_administrative; do
-          curl -u elastic:${ES_PASSWORD} -X PUT http://es-legal-1:9200/$$idx/_settings -H "Content-Type: application/json" \
-            -d "{\"index.blocks.write\": true, \"index.blocks.read_only_allow_delete\": false}"
-        done
-      '
-    networks:
-      - literev
-
-  es-restore:
-    image: python:3.12-slim
-    container_name: es-restore
-    command: >
-      sh -c "
-        pip install --no-cache-dir requests &&
-        while true; do
-          python /app/restore_if_missing.py;
-          sleep 60;
-        done
-      "
-    volumes:
-      - ./elasticsearch_restore:/app
-    environment:
-      - ES_URL=http://es-legal-1:9200
-      - SNAPSHOT_REPO=literev_backup
-      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+    container_name: es-legal-setup
+    env_file:
+      - ../.env
     depends_on:
       - es-legal-1
+    command: >
+      sh -eu -c '
+        echo "[*] Waiting for cluster readiness..." &&
+        until curl -s -u elastic:${ES_PASSWORD} \
+          "http://es-legal-1:9200/_cluster/health?wait_for_status=yellow&timeout=60s" \
+          > /dev/null; do
+          sleep 5;
+        done &&
+
+        echo "[*] Registering snapshot repository..." &&
+        curl -s -u elastic:${ES_PASSWORD} \
+          -X PUT "http://es-legal-1:9200/_snapshot/literev_backup" \
+          -H "Content-Type: application/json" \
+          -d "{
+            \"type\": \"fs\",
+            \"settings\": {
+              \"location\": \"/usr/share/elasticsearch/snapshots\",
+              \"compress\": true
+            }
+          }" &&
+
+        echo "[*] Verifying snapshot repository..." &&
+        curl -s -u elastic:${ES_PASSWORD} \
+          "http://es-legal-1:9200/_snapshot/literev_backup/_verify?pretty"
+      '
+    restart: "always"
     networks:
       - literev
-    restart: always
 
 volumes:
   esdata1:
@@ -196,10 +221,10 @@ volumes:
   esdata3:
     driver: local
     name: es_legal_data_3
-
   es_snapshots:
     driver: local
     name: es_legal_snapshots
 
 networks:
   literev:
+    driver: bridge
